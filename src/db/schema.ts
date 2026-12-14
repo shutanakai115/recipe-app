@@ -95,6 +95,53 @@ export const cookLogCooks = sqliteTable(
   (t) => [primaryKey({ columns: [t.logId, t.memberId] })],
 )
 
+// 献立の予定。記録とは別の表で、一覧の平均★・回数・最後に作った日には入れない。
+// 状態の列は持たず、cook_log_id が入っていれば「作った」。記録を消すと空に戻り、予定に戻る
+export const mealPlans = sqliteTable(
+  'meal_plans',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    dishId: text('dish_id')
+      .notNull()
+      .references(() => dishes.id, { onDelete: 'cascade' }),
+    plannedOn: text('planned_on').notNull(),
+    note: text('note'),
+    // 1つの記録に結ぶ予定は1つまで
+    cookLogId: text('cook_log_id')
+      .unique()
+      .references(() => cookLogs.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('meal_plans_household_planned_on_idx').on(t.householdId, t.plannedOn),
+    index('meal_plans_dish_idx').on(t.dishId),
+  ],
+)
+
+// 家で1つの買い物リスト。予定を消すと meal_plan_id は空になり「その他」に移る。
+// 印は updated_at の新しい方を残す(オフラインで付けた印をあとで送るため)
+export const shoppingItems = sqliteTable(
+  'shopping_items',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    text: text('text').notNull(),
+    mealPlanId: text('meal_plan_id').references(() => mealPlans.id, { onDelete: 'set null' }),
+    checkedAt: integer('checked_at'),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('shopping_items_household_idx').on(t.householdId),
+    index('shopping_items_meal_plan_idx').on(t.mealPlanId),
+  ],
+)
+
 // ログイン中の端末。Cookie には乱数の token だけを置き、ここには SHA-256 のハッシュを持つ
 export const sessions = sqliteTable(
   'sessions',
