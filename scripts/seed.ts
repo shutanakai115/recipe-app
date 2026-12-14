@@ -6,7 +6,7 @@
 //   SEED_ORIGIN=http://localhost:3212 pnpm db:seed:local   (招待 URL の頭。省略時は http://localhost:3210)
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { formatInviteCode } from '../src/lib/auth.ts'
-import { parseIngredientText } from '../src/lib/ingredients.ts'
+import { lineKey, parseIngredientText } from '../src/lib/ingredients.ts'
 import {
   PHOTO_LONG_SIDE,
   THUMB_LONG_SIDE,
@@ -169,7 +169,7 @@ function cooksOf(logNumber: number): string[] {
 }
 
 const lines: string[] = [
-  `DELETE FROM shopping_item_plans WHERE item_id IN (SELECT id FROM shopping_items WHERE household_id = ${q(HOUSEHOLD)});`,
+  `DELETE FROM shopping_marks WHERE meal_plan_id IN (SELECT id FROM meal_plans WHERE household_id = ${q(HOUSEHOLD)});`,
   `DELETE FROM shopping_items WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM meal_plans WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM invites WHERE household_id = ${q(HOUSEHOLD)};`,
@@ -246,41 +246,49 @@ if (seedDishes.length !== 10 || logCount !== 30) {
   throw new Error(`料理10件・記録30件のはずが ${seedDishes.length} 件・${logCount} 件`)
 }
 
-// 献立の予定。[id, 何日前(負なら先), 料理の番号, 人数, 結ぶ記録, 材料を買い物リストに足したか]
-//   今日: 豚の生姜焼き / 明日: 回鍋肉(記録0件の料理・買い物リストに足し済み) / 3日後の鮭(足し済み)・5日後の肉じゃが(3人分)
+// 献立の予定。[id, 何日前(負なら先), 料理の番号, 人数, 結ぶ記録]
+//   今日: 豚の生姜焼き / 明日: 回鍋肉(記録0件の料理) / 3日後の鮭・5日後の肉じゃが(3人分)
 //   2日前の親子丼は作らなかった予定、6日前の麻婆豆腐はその日の記録と結んである
-const seedPlans: [string, number, number, number, string | null, boolean][] = [
-  ['p_demo_01', 0, 2, 2, null, false],
-  ['p_demo_02', -1, 10, 2, null, true],
-  ['p_demo_03', -3, 5, 2, null, true],
-  ['p_demo_04', -5, 4, 3, null, false],
-  ['p_demo_05', 2, 7, 2, null, false],
-  ['p_demo_06', 6, 3, 2, 'l_demo_12', false],
+const seedPlans: [string, number, number, number, string | null][] = [
+  ['p_demo_01', 0, 2, 2, null],
+  ['p_demo_02', -1, 10, 2, null],
+  ['p_demo_03', -3, 5, 2, null],
+  ['p_demo_04', -5, 4, 3, null],
+  ['p_demo_05', 2, 7, 2, null],
+  ['p_demo_06', 6, 3, 2, 'l_demo_12'],
 ]
-seedPlans.forEach(([id, ago, dish, servings, logId, listed], i) => {
+seedPlans.forEach(([id, ago, dish, servings, logId], i) => {
   const dishId = `d_demo_${String(dish).padStart(2, '0')}`
   lines.push(
-    `INSERT INTO meal_plans (id, household_id, dish_id, planned_on, servings, cook_log_id, listed_at, created_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(dishId)}, ${q(daysAgo(ago))}, ${servings}, ${q(logId)}, ${listed ? 1 : 'NULL'}, ${i});`,
+    `INSERT INTO meal_plans (id, household_id, dish_id, planned_on, servings, cook_log_id, created_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(dishId)}, ${q(daysAgo(ago))}, ${servings}, ${q(logId)}, ${i});`,
   )
 })
 
-// 買い物リスト。[名前, 量, 単位, 予定, 買ったか]。時刻は固定の小さな値にして、何度流しても同じ並びにする
-const seedItems: [string, number | null, string | null, string | null, boolean][] = [
-  ['キャベツ', 0.25, '個', 'p_demo_02', false],
-  ['ピーマン', 2, '個', 'p_demo_02', false],
-  ['豚バラ肉', 200, 'g', 'p_demo_02', true],
-  ['鮭', 2, '切れ', 'p_demo_03', false],
-  ['しめじ', 1, 'パック', 'p_demo_03', false],
-  ['牛乳', null, null, null, false],
-  ['卵', null, null, null, true],
+// 材料の key の区切り(\x01)は、SQL の文字には char(1) で書く
+const sqlKey = (key: string) => q(key).replace(/\u0001/g, "' || char(1) || '")
+
+// 買い物リストの印。予定の材料は予定から計算するので、印だけを入れる。[予定, 材料の名前, 単位, 量があるか, 印]
+//   明日の回鍋肉の豚バラ肉は買った、塩こしょうは家にある
+const seedMarks: [string, string, string | null, boolean, 'bought' | 'home'][] = [
+  ['p_demo_02', '豚バラ肉', 'g', true, 'bought'],
+  ['p_demo_02', '塩こしょう', '少々', false, 'home'],
 ]
-seedItems.forEach(([text, amount, unit, planId, checked], i) => {
-  const at = i + 1
-  const id = `s_demo_${String(at).padStart(2, '0')}`
+seedMarks.forEach(([planId, name, unit, hasAmount, state], i) => {
   lines.push(
-    `INSERT INTO shopping_items (id, household_id, text, amount, unit, checked_at, created_at, updated_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(text)}, ${amount ?? 'NULL'}, ${q(unit)}, ${checked ? at : 'NULL'}, ${at}, ${at});`,
+    `INSERT INTO shopping_marks (meal_plan_id, ingredient_key, state, updated_at) VALUES (${q(planId)}, ${sqlKey(lineKey(name, unit, hasAmount))}, ${q(state)}, ${i + 1});`,
   )
-  if (planId) lines.push(`INSERT INTO shopping_item_plans (item_id, meal_plan_id) VALUES (${q(id)}, ${q(planId)});`)
+})
+
+// 手で足した物。[名前, 買ったか]。時刻は固定の小さな値にして、何度流しても同じ並びにする
+const seedItems: [string, boolean][] = [
+  ['牛乳', false],
+  ['卵', true],
+]
+seedItems.forEach(([text, bought], i) => {
+  const at = i + 1
+  lines.push(
+    `INSERT INTO shopping_items (id, household_id, text, state, created_at, updated_at) VALUES (${q(`s_demo_${String(at).padStart(2, '0')}`)}, ${q(HOUSEHOLD)}, ${q(text)}, ${bought ? "'bought'" : 'NULL'}, ${at}, ${at});`,
+  )
 })
 
 const invite = await inviteSql(q(HOUSEHOLD))
@@ -294,5 +302,5 @@ writeFileSync(
 )
 writeFileSync('.wrangler/seed-photos.json', `${JSON.stringify(photoObjects, null, 2)}\n`)
 console.log(
-  `.wrangler/seed.sql: メンバー${MEMBERS.length}人・料理${seedDishes.length}件・記録${logCount}件・写真${photoObjects.length / 2}枚・予定${seedPlans.length}件・買い物${seedItems.length}品`,
+  `.wrangler/seed.sql: メンバー${MEMBERS.length}人・料理${seedDishes.length}件・記録${logCount}件・写真${photoObjects.length / 2}枚・予定${seedPlans.length}件・買い物の印${seedMarks.length}件・手で足した物${seedItems.length}品`,
 )

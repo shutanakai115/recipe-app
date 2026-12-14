@@ -127,8 +127,6 @@ export const mealPlans = sqliteTable(
     note: text('note'),
     // 何人分作るか。材料の量は 予定の人数 / 料理の人数 倍にする
     servings: integer('servings').notNull().default(2),
-    // 「買い物リストを作る」で材料を足した時刻。同じ予定の材料を二度足さないための印
-    listedAt: integer('listed_at'),
     // 1つの記録に結ぶ予定は1つまで
     cookLogId: text('cook_log_id')
       .unique()
@@ -141,7 +139,8 @@ export const mealPlans = sqliteTable(
   ],
 )
 
-// 家で1つの買い物リスト。手で足した物は文字だけ、予定の材料から足した物は量と単位も持つ。
+// 買い物リストの手で足した品目(家で1つ)。予定の材料は保存せず、予定から計算する(shopping_marks に印だけを持つ)。
+// 量と単位は、前の版で予定の材料から足して、今の予定に移せなかった物だけが持つ。
 // 印は updated_at の新しい方を残す(オフラインで付けた印をあとで送るため)
 export const shoppingItems = sqliteTable(
   'shopping_items',
@@ -154,29 +153,28 @@ export const shoppingItems = sqliteTable(
     text: text('text').notNull(),
     amount: real('amount'),
     unit: text('unit'),
-    checkedAt: integer('checked_at'),
+    // 印。'bought' 買った / 'home' 家にある / null まだ(src/lib/shopping.ts の MarkState)
+    state: text('state').$type<'bought' | 'home'>(),
     createdAt: createdAt(),
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [index('shopping_items_household_idx').on(t.householdId)],
 )
 
-// 品目をどの予定の材料から足したか。いくつかの料理の材料を合計した品目は2行以上。
-// 予定を消すとこの行だけ消え、品目は残る
-export const shoppingItemPlans = sqliteTable(
-  'shopping_item_plans',
+// 予定の材料の印。買い物リストの予定の材料は保存せず予定から計算するので、印だけを「どの予定の、どの材料の分か」ごとに持つ。
+// ingredient_key は src/lib/shopping.ts の lineKey(名前・単位・量があるか)。予定を消すと印も消える。
+// state は 'bought' 買った / 'home' 家にある / 'cleared' 買った物を消した / null まだ。印を外しても行は残し、updated_at の新しい方を残す
+export const shoppingMarks = sqliteTable(
+  'shopping_marks',
   {
-    itemId: text('item_id')
-      .notNull()
-      .references(() => shoppingItems.id, { onDelete: 'cascade' }),
     mealPlanId: text('meal_plan_id')
       .notNull()
       .references(() => mealPlans.id, { onDelete: 'cascade' }),
+    ingredientKey: text('ingredient_key').notNull(),
+    state: text('state').$type<'bought' | 'home' | 'cleared'>(),
+    updatedAt: integer('updated_at').notNull(),
   },
-  (t) => [
-    primaryKey({ columns: [t.itemId, t.mealPlanId] }),
-    index('shopping_item_plans_meal_plan_idx').on(t.mealPlanId),
-  ],
+  (t) => [primaryKey({ columns: [t.mealPlanId, t.ingredientKey] })],
 )
 
 // ログイン中の端末。Cookie には乱数の token だけを置き、ここには SHA-256 のハッシュを持つ
