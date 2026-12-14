@@ -1,5 +1,5 @@
 import { useNavigate, useSearchParams } from '@solidjs/router'
-import { For, Show, createMemo, createSignal } from 'solid-js'
+import { For, Show, createMemo, createSignal, untrack } from 'solid-js'
 import { addMonths, formatMonth, monthGrid, monthOf } from '~/lib/calendar'
 import { addDays, daysBetween, formatDay, isIsoDate, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
@@ -18,7 +18,7 @@ export function MakeListPage() {
   const today = localToday()
   const from = () => (isIsoDate(params.from) ? params.from : today)
   const to = () => (isIsoDate(params.to) && params.to >= from() ? params.to : addDays(from(), DRAFT_DAYS - 1))
-  const [month, setMonth] = createSignal(monthOf(from()))
+  const [month, setMonth] = createSignal(untrack(() => monthOf(from())))
   // 1回目に押した日が始まり、2回目に押した日が終わり
   const [pickingEnd, setPickingEnd] = createSignal(false)
 

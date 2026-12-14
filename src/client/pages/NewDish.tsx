@@ -1,5 +1,5 @@
 import { useNavigate, useSearchParams } from '@solidjs/router'
-import { Show, createSignal } from 'solid-js'
+import { Show, createSignal, untrack } from 'solid-js'
 import { DEFAULT_DISH_SERVINGS, dishLabel } from '~/lib/dishes'
 import { client, send } from '../api'
 import { Title } from '../components/Boundary'
@@ -12,7 +12,8 @@ export function NewDishPage() {
   const navigate = useNavigate()
   const [saved, setSaved] = createSignal<{ id: string; name: string } | null>(null)
   const [picking, setPicking] = createSignal(false)
-  const sharedUrl = typeof params.url === 'string' ? params.url : ''
+  // 共有から来たリンクは開いたときの値だけを使う
+  const sharedUrl = untrack(() => (typeof params.url === 'string' ? params.url : ''))
 
   return (
     <main class="px-4 pt-4">

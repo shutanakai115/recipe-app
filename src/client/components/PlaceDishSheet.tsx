@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createSignal, flush } from 'solid-js'
-import { daysAgoText, formatDay } from '~/lib/dates'
+import { daysAgoText, formatDay, localToday } from '~/lib/dates'
 import { client, errorMessage, getChoices, send } from '../api'
 import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
@@ -32,6 +32,7 @@ export function PlaceDishSheet(props: { date: string; onClose: () => void }) {
 
 function PlaceDish(props: { date: string; onDone: () => void }) {
   const data = createMemo(() => getChoices(props.date))
+  const today = localToday()
   const [query, setQuery] = createSignal('')
   const [offset, setOffset] = createSignal(0)
   const [busy, setBusy] = createSignal(false)
@@ -89,7 +90,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
   }
 
   const detail = (d: Choice) =>
-    d.count === 0 ? '未記録' : `${d.count}回${d.lastCookedOn ? `・${daysAgoText(d.lastCookedOn, props.date)}` : ''}`
+    d.count === 0 ? '未記録' : `${d.count}回${d.lastCookedOn ? `・${daysAgoText(d.lastCookedOn, today)}` : ''}`
 
   return (
     <div class="flex flex-col gap-4">

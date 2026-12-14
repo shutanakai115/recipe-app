@@ -114,9 +114,8 @@ export function DishForm(props: {
       </div>
 
       <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">料理名</span>
+        <span class="text-sm font-medium text-stone-600">料理名(リンクがあれば、あとでもよい)</span>
         <input
-          required
           maxlength={100}
           placeholder="例: 回鍋肉"
           class={inputClass}
@@ -144,7 +143,7 @@ export function DishForm(props: {
 
       <button
         type="submit"
-        disabled={saving() || !name().trim()}
+        disabled={saving() || (!name().trim() && !url().trim())}
         class="min-h-12 rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
       >
         {saving() ? '保存中…' : props.submitLabel}

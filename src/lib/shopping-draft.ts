@@ -73,7 +73,7 @@ export function draftLines(plans: DraftPlan[]): DraftLine[] {
   )
 }
 
-const PLANS_PER_DRAFT = 100
+const PLANS_PER_DRAFT = 60
 
 // 足す予定と、外した行(家にある物)の key。量はサーバーで計算し直す
 export type AddDraftInput = { planIds: string[]; skip: string[] }

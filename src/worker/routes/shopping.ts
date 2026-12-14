@@ -13,7 +13,7 @@ import {
   resolveMark,
 } from '~/lib/shopping'
 import { type AddDraftInput, DRAFT_DAYS, draftLines, isUnlisted, parseDraftInput } from '~/lib/shopping-draft'
-import { listPlans } from '../queries'
+import { chunkRows, listPlans } from '../queries'
 import { type AppEnv, jsonBody, requireSession } from '../session'
 
 // 家で1つの買い物リスト
@@ -59,17 +59,16 @@ export const shoppingRoutes = new Hono<AppEnv>()
     const { texts } = c.req.valid('json')
     const { householdId } = c.var.auth
     const now = Date.now()
-    await getDb()
-      .insert(shoppingItems)
-      .values(
-        texts.map((text, i) => ({
-          id: crypto.randomUUID(),
-          householdId,
-          text,
-          createdAt: now + i,
-          updatedAt: now,
-        })),
-      )
+    const rows = texts.map((text, i) => ({
+      id: crypto.randomUUID(),
+      householdId,
+      text,
+      createdAt: now + i,
+      updatedAt: now,
+    }))
+    const db = getDb()
+    const [first, ...rest] = chunkRows(rows).map((chunk) => db.insert(shoppingItems).values(chunk))
+    if (first) await db.batch([first, ...rest])
     return c.json({ ok: true as const }, 200)
   })
   // 「買い物リストを作る」の中身。from〜to(両端を含む)のまだ作っていない予定と、その料理の材料。
@@ -107,6 +106,15 @@ export const shoppingRoutes = new Hono<AppEnv>()
     const now = Date.now()
     const items = lines.map((line, i) => ({ id: crypto.randomUUID(), line, createdAt: now + i }))
     const links = items.flatMap(({ id, line }) => line.sources.map((s) => ({ itemId: id, mealPlanId: s.planId })))
+    const itemRows = items.map(({ id, line, createdAt }) => ({
+      id,
+      householdId,
+      text: line.name,
+      amount: line.amount,
+      unit: line.unit,
+      createdAt,
+      updatedAt: now,
+    }))
     await db.batch([
       db
         .update(mealPlans)
@@ -121,22 +129,8 @@ export const shoppingRoutes = new Hono<AppEnv>()
             isNull(mealPlans.listedAt),
           ),
         ),
-      ...(items.length > 0
-        ? [
-            db.insert(shoppingItems).values(
-              items.map(({ id, line, createdAt }) => ({
-                id,
-                householdId,
-                text: line.name,
-                amount: line.amount,
-                unit: line.unit,
-                createdAt,
-                updatedAt: now,
-              })),
-            ),
-          ]
-        : []),
-      ...(links.length > 0 ? [db.insert(shoppingItemPlans).values(links)] : []),
+      ...chunkRows(itemRows).map((rows) => db.insert(shoppingItems).values(rows)),
+      ...chunkRows(links).map((rows) => db.insert(shoppingItemPlans).values(rows)),
     ])
     return c.json({ ok: true as const, added: items.length, plans: open.length }, 200)
   })

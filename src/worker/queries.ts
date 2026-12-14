@@ -124,12 +124,10 @@ export const nextPlannedOn = (from: string) =>
   >`(select min(p.planned_on) from meal_plans p where p.dish_id = dishes.id and p.cook_log_id is null and p.planned_on >= ${from})`
 
 // 料理を名前で作る(記録0件・材料なし・2人分)。同じ名前の料理があれば何もしない。
-// 名前の重複の索引は名前のある料理だけに効くので、衝突の対象にも同じ条件を付ける
+// 名前の重複の索引は名前のある料理だけに効く部分索引で、衝突の対象を書くには同じ条件が要る。
+// drizzle はその条件を正しい位置に書けないので、対象を書かずに衝突をすべて無視する(id は乱数なので重ならない)
 export function ensureDish(db: Db, householdId: string, name: string) {
-  return db
-    .insert(dishes)
-    .values({ id: crypto.randomUUID(), householdId, name })
-    .onConflictDoNothing({ target: [dishes.householdId, dishes.name], where: sql`name <> ''` })
+  return db.insert(dishes).values({ id: crypto.randomUUID(), householdId, name }).onConflictDoNothing()
 }
 
 // 同じバッチで ensureDish した料理の id
@@ -186,4 +184,13 @@ export async function listPlans(db: Db, householdId: string, where?: SQL): Promi
     .where(and(eq(mealPlans.householdId, householdId), where))
     .orderBy(asc(mealPlans.plannedOn), asc(mealPlans.createdAt))
   return rows.map((row) => ({ ...row, ingredients: readIngredients(row.ingredients) }))
+}
+
+// D1 は1つの文に渡せる値が100個まで。複数行の insert は、1行の列の数から割った行数ずつに分ける
+const D1_MAX_PARAMS = 100
+
+export function chunkRows<T extends Record<string, unknown>>(rows: T[]): T[][] {
+  const columns = Math.max(1, ...rows.map((r) => Object.keys(r).length))
+  const size = Math.max(1, Math.floor(D1_MAX_PARAMS / columns))
+  return Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => rows.slice(i * size, (i + 1) * size))
 }

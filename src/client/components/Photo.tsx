@@ -1,3 +1,4 @@
+import { Portal } from '@solidjs/web'
 import { Show, createSignal } from 'solid-js'
 import { photoUrl } from '~/lib/photos'
 import { errorMessage } from '../api'
@@ -23,24 +24,27 @@ export function PhotoThumb(props: { photoKey: string; alt: string; class?: strin
         />
       </button>
       <Show when={open()}>
-        <div
-          role="dialog"
-          aria-label={props.alt}
-          class="fixed inset-0 z-40 flex items-center justify-center bg-black/85 p-3"
-          onClick={() => setOpen(false)}
-        >
-          <img
-            src={photoUrl(props.photoKey, 'full')}
-            alt={props.alt}
-            class="max-h-full max-w-full rounded-lg object-contain"
-          />
-          <button
-            type="button"
-            class="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] min-h-11 rounded-full bg-white/90 px-4 text-sm"
+        {/* カードの中から開いても上に重なるよう、body の直下に出す */}
+        <Portal>
+          <div
+            role="dialog"
+            aria-label={props.alt}
+            class="fixed inset-0 z-40 flex items-center justify-center bg-black/85 p-3"
+            onClick={() => setOpen(false)}
           >
-            閉じる
-          </button>
-        </div>
+            <img
+              src={photoUrl(props.photoKey, 'full')}
+              alt={props.alt}
+              class="max-h-full max-w-full rounded-lg object-contain"
+            />
+            <button
+              type="button"
+              class="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] min-h-11 rounded-full bg-white/90 px-4 text-sm"
+            >
+              閉じる
+            </button>
+          </div>
+        </Portal>
       </Show>
     </>
   )

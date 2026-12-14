@@ -15,9 +15,8 @@ const matches = (pathname: string, path: string) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`)
 
 // 買い物のタブに、まだ買っていない物の数を出す(端末に貯めた印も重ねる)
-function ShoppingCount() {
-  const data = createMemo(() => getShopping())
-  const left = () => applyMarks(data().items, pendingMarks()).filter((i) => i.checkedAt === null).length
+function ShoppingCount(props: { items: () => Awaited<ReturnType<typeof getShopping>>['items'] }) {
+  const left = () => applyMarks(props.items(), pendingMarks()).filter((i) => i.checkedAt === null).length
   return (
     <Show when={left() > 0}>
       <span
@@ -33,6 +32,8 @@ function ShoppingCount() {
 export function TabBar() {
   const location = useLocation()
   const active = (paths: readonly string[]) => paths.some((p) => matches(location.pathname, p))
+  // 読み込みはタブの外で始め、数字を出す所だけが待つ
+  const shopping = createMemo(() => getShopping())
   return (
     <nav class="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur [view-transition-name:tab-bar]">
       <ul class="mx-auto grid max-w-xl grid-cols-3">
@@ -52,7 +53,7 @@ export function TabBar() {
                   <Show when={tab.to === '/shopping'}>
                     <Errored fallback={null}>
                       <Loading fallback={null}>
-                        <ShoppingCount />
+                        <ShoppingCount items={() => shopping().items} />
                       </Loading>
                     </Errored>
                   </Show>

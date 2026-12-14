@@ -41,7 +41,9 @@ export function HomePage() {
       <div class="mb-3 flex items-center justify-between gap-2">
         <h1 class="min-w-0 truncate text-xl font-bold">
           {dayTitle(day(), today)}
-          <span class="ml-2 text-sm font-normal text-stone-500">{formatDay(day())}</span>
+          <Show when={dayTitle(day(), today) !== formatDay(day())}>
+            <span class="ml-2 text-sm font-normal text-stone-500">{formatDay(day())}</span>
+          </Show>
         </h1>
         <div class="flex shrink-0 items-center">
           <Show when={day() !== today}>
@@ -144,12 +146,13 @@ function PlanCard(props: { plan: PlanEntry; past: boolean }) {
       <div class="mb-2 flex items-start gap-3">
         <DishThumb photoKey={props.plan.photoKey} name={props.plan.dishName} url={props.plan.referenceUrl} />
         <div class="min-w-0 flex-1">
-          <p class="text-xs text-stone-500">{props.past ? '作らなかった予定' : '予定'}</p>
+          <p class="text-xs text-stone-500">{props.past ? 'まだ記録していない予定' : '予定'}</p>
           <a
             href={`/dishes/${encodeURIComponent(props.plan.dishId)}`}
             class="block text-xl font-bold break-words text-stone-900"
           >
-            <DishName name={props.plan.dishName} url={props.plan.referenceUrl} />
+            {/* リンクのバッジは下の「レシピを開く」に出る */}
+            <DishName name={props.plan.dishName} url={null} />
           </a>
           <Show when={props.plan.note}>
             <p class="text-sm text-stone-500">{props.plan.note}</p>

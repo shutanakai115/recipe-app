@@ -24,7 +24,7 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
   return (
     <div class="flex flex-col gap-2">
       <Show when={props.rows.length > 0}>
-        <div class="grid grid-cols-[1fr_4rem_4.5rem_2.75rem] gap-1.5 text-xs text-stone-500" aria-hidden="true">
+        <div class="grid grid-cols-[1fr_4.75rem_4.25rem_2.75rem] gap-1.5 text-xs text-stone-500" aria-hidden="true">
           <span>名前</span>
           <span>量</span>
           <span>単位</span>
@@ -33,7 +33,7 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
         <ul class="flex flex-col gap-1.5" aria-label="材料">
           <For each={props.rows} keyed={false}>
             {(row, i) => (
-              <li class="grid grid-cols-[1fr_4rem_4.5rem_2.75rem] items-center gap-1.5" data-ingredient-row>
+              <li class="grid grid-cols-[1fr_4.75rem_4.25rem_2.75rem] items-center gap-1.5" data-ingredient-row>
                 <input
                   aria-label={`${i + 1}行目の名前`}
                   class={cell}

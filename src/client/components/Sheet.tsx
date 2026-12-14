@@ -1,7 +1,8 @@
-import type { JSX } from '@solidjs/web'
+import { type JSX, Portal } from '@solidjs/web'
 import { onSettled } from 'solid-js'
 
-// 下から出るシート。背景か「閉じる」か Escape で閉じる。panel はシートの本体(共有要素の動きに使う)
+// 下から出るシート。背景か「閉じる」か Escape で閉じる。panel はシートの本体(共有要素の動きに使う)。
+// カードの中から開いても上に重なるよう、body の直下に出す(view-transition-name の付いたカードは重なりの層を作るため)
 export function Sheet(props: {
   title: string
   onClose: () => void
@@ -18,37 +19,39 @@ export function Sheet(props: {
   })
 
   return (
-    <div class="fixed inset-0 z-40 flex items-end justify-center">
-      <button
-        type="button"
-        aria-label="閉じる"
-        class="absolute inset-0 bg-stone-900/40"
-        onClick={() => props.onClose()}
-      />
-      <div
-        ref={(el) => {
-          panel = el
-          props.panelRef?.(el)
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-label={props.title}
-        tabindex="-1"
-        class="relative max-h-[88dvh] w-full max-w-xl overflow-y-auto overflow-x-hidden rounded-t-2xl bg-stone-50 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 outline-none"
-      >
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="min-w-0 truncate text-lg font-bold">{props.title}</h2>
-          <button
-            type="button"
-            class="min-h-11 shrink-0 rounded-lg px-3 text-sm text-stone-500 active:bg-stone-100"
-            onClick={() => props.onClose()}
-          >
-            閉じる
-          </button>
+    <Portal>
+      <div class="fixed inset-0 z-40 flex items-end justify-center">
+        <button
+          type="button"
+          aria-label="閉じる"
+          class="absolute inset-0 bg-stone-900/40"
+          onClick={() => props.onClose()}
+        />
+        <div
+          ref={(el) => {
+            panel = el
+            props.panelRef?.(el)
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={props.title}
+          tabindex="-1"
+          class="relative max-h-[88dvh] w-full max-w-xl overflow-y-auto overflow-x-hidden rounded-t-2xl bg-stone-50 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 outline-none"
+        >
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <h2 class="min-w-0 truncate text-lg font-bold">{props.title}</h2>
+            <button
+              type="button"
+              class="min-h-11 shrink-0 rounded-lg px-3 text-sm text-stone-500 active:bg-stone-100"
+              onClick={() => props.onClose()}
+            >
+              閉じる
+            </button>
+          </div>
+          {props.children}
         </div>
-        {props.children}
       </div>
-    </div>
+    </Portal>
   )
 }
 

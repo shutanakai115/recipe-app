@@ -61,7 +61,7 @@ export function DishPage() {
           data-dish-title={dish().id}
           style={{ 'view-transition-name': 'dish-name' }}
         >
-          <DishName name={dish().name} url={dish().referenceUrl} />
+          <DishName name={dish().name} url={null} />
         </h1>
 
         <Show when={dish().referenceUrl}>

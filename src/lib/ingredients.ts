@@ -216,9 +216,9 @@ export function ingredientLabel(i: Ingredient): string {
   return [i.name, amount].filter(Boolean).join(' ') + (i.note ? `(${i.note})` : '')
 }
 
-// 買い物の量の丸め。g・ml は整数、大さじ・カップは 1/2、ほかは 1/4 刻み。0 にはしない
+// 買い物の量の丸め。g・ml・cm は整数、大さじ・カップは 1/2、ほかは 1/4 刻み。0 にはしない
 function stepOf(unit: string | null): number {
-  if (unit === 'g' || unit === 'ml' || unit === 'mg') return 1
+  if (unit === 'g' || unit === 'ml' || unit === 'mg' || unit === 'cm') return 1
   if (unit === 'kg' || unit === 'L') return 0.1
   if (unit === '大さじ' || unit === 'カップ') return 0.5
   return 0.25
