@@ -1,0 +1,21 @@
+import { expect, test } from 'vitest'
+import { agoLabel, formatDay, isIsoDate } from './dates'
+
+test('isIsoDate は実在する日付だけ通す', () => {
+  expect(isIsoDate('2026-12-14')).toBe(true)
+  expect(isIsoDate('2026-02-30')).toBe(false)
+  expect(isIsoDate('2026-1-1')).toBe(false)
+  expect(isIsoDate(20261214)).toBe(false)
+})
+
+test('formatDay は月/日(曜)', () => {
+  expect(formatDay('2026-12-14')).toBe('12/14(月)')
+})
+
+test('agoLabel', () => {
+  expect(agoLabel('2026-12-14', '2026-12-14')).toBe('今日')
+  expect(agoLabel('2026-12-13', '2026-12-14')).toBe('昨日')
+  expect(agoLabel('2026-12-10', '2026-12-14')).toBe('4日前')
+  expect(agoLabel('2026-11-30', '2026-12-14')).toBe('2週間前')
+  expect(agoLabel('2026-09-20', '2026-12-14')).toBe('2か月前')
+})

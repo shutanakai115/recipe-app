@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
+import { Route as AppRecordRouteImport } from './routes/_app/record'
 import { Route as AppDishesIndexRouteImport } from './routes/_app/dishes.index'
+import { Route as AppDishesIdIndexRouteImport } from './routes/_app/dishes.$id.index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,9 +36,19 @@ const LogoutRoute = LogoutRouteImport.update({
   path: '/logout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppRecordRoute = AppRecordRouteImport.update({
+  id: '/record',
+  path: '/record',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDishesIndexRoute = AppDishesIndexRouteImport.update({
   id: '/dishes/',
   path: '/dishes/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDishesIdIndexRoute = AppDishesIdIndexRouteImport.update({
+  id: '/dishes/$id/',
+  path: '/dishes/$id/',
   getParentRoute: () => AppRoute,
 } as any)
 
@@ -44,13 +56,17 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/record': typeof AppRecordRoute
   '/dishes/': typeof AppDishesIndexRoute
+  '/dishes/$id/': typeof AppDishesIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/record': typeof AppRecordRoute
   '/dishes': typeof AppDishesIndexRoute
+  '/dishes/$id': typeof AppDishesIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -58,14 +74,25 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/_app/record': typeof AppRecordRoute
   '/_app/dishes/': typeof AppDishesIndexRoute
+  '/_app/dishes/$id/': typeof AppDishesIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/logout' | '/dishes/'
+  fullPaths:
+    '/' | '/login' | '/logout' | '/record' | '/dishes/' | '/dishes/$id/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/logout' | '/dishes'
-  id: '__root__' | '/' | '/_app' | '/login' | '/logout' | '/_app/dishes/'
+  to: '/' | '/login' | '/logout' | '/record' | '/dishes' | '/dishes/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app'
+    | '/login'
+    | '/logout'
+    | '/_app/record'
+    | '/_app/dishes/'
+    | '/_app/dishes/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -105,6 +132,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof LogoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/record': {
+      id: '/_app/record'
+      path: '/record'
+      fullPath: '/record'
+      preLoaderRoute: typeof AppRecordRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/dishes/': {
       id: '/_app/dishes/'
       path: '/dishes'
@@ -112,15 +146,26 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppDishesIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/dishes/$id/': {
+      id: '/_app/dishes/$id/'
+      path: '/dishes/$id'
+      fullPath: '/dishes/$id/'
+      preLoaderRoute: typeof AppDishesIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppRecordRoute: typeof AppRecordRoute
   AppDishesIndexRoute: typeof AppDishesIndexRoute
+  AppDishesIdIndexRoute: typeof AppDishesIdIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppRecordRoute: AppRecordRoute,
   AppDishesIndexRoute: AppDishesIndexRoute,
+  AppDishesIdIndexRoute: AppDishesIdIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
