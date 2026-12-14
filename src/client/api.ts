@@ -1,0 +1,102 @@
+import { query, revalidate } from '@solidjs/router'
+import { hc } from 'hono/client'
+import type { ClientResponse } from 'hono/client'
+import type { SuccessStatusCode } from 'hono/utils/http-status'
+import { createSignal } from 'solid-js'
+import type { DishesSearch } from '~/lib/dishes'
+import type { AppType } from '~/worker'
+
+export const client = hc<AppType>('/')
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+export const OFFLINE_MESSAGE = 'オフラインなので送れませんでした。つながるところでもう一度送ってください'
+
+// 401 を受けたら「招待リンクから開いてください」の画面に切り替える
+export const [signedOut, setSignedOut] = createSignal(false)
+
+type OkBody<R> = R extends ClientResponse<infer T, infer S, 'json'>
+  ? S extends SuccessStatusCode
+    ? T
+    : never
+  : never
+
+async function readError(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null
+  return typeof body?.error === 'string' ? body.error : 'うまくいきませんでした。もう一度試してください'
+}
+
+// API を呼んで、成功のときの本体を返す。失敗はどれも ApiError(画面にはその message を出す)
+export async function call<R extends ClientResponse<unknown, number, 'json'>>(
+  request: Promise<R>,
+): Promise<OkBody<R>> {
+  let res: R
+  try {
+    res = await request
+  } catch {
+    throw new ApiError(0, OFFLINE_MESSAGE)
+  }
+  if (res.status === 401) {
+    setSignedOut(true)
+    throw new ApiError(401, await readError(res as unknown as Response))
+  }
+  if (!res.ok) throw new ApiError(res.status, await readError(res as unknown as Response))
+  return (await res.json()) as OkBody<R>
+}
+
+// 書き込み。オフラインなら送る前に断る(後で送る仕組みは無い)。通ったら画面の読み込みを全部やり直す
+export async function send<R extends ClientResponse<unknown, number, 'json'>>(
+  request: () => Promise<R>,
+): Promise<OkBody<R>> {
+  if (!navigator.onLine) throw new ApiError(0, OFFLINE_MESSAGE)
+  const result = await call(request())
+  revalidate()
+  return result
+}
+
+export const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : 'うまくいきませんでした。もう一度試してください'
+
+export const getMe = query(() => call(client.api.me.$get()), 'me')
+
+export const getDishes = query(
+  (search: DishesSearch) => call(client.api.dishes.$get({ query: search })),
+  'dishes',
+)
+
+export const getDish = query(
+  (id: string) => call(client.api.dishes[':id'].$get({ param: { id } })),
+  'dish',
+)
+
+export const getRecord = query(
+  (date: string | undefined) => call(client.api.record.$get({ query: { date } })),
+  'record',
+)
+
+export const getDays = query(
+  (month: string | undefined) => call(client.api.days.$get({ query: { month: month ?? '' } })),
+  'days',
+)
+
+export const getSessions = query(() => call(client.api.sessions.$get()), 'sessions')
+
+// ログアウトしたら、この端末に残した前回の内容と写真を消す
+export async function clearOfflineCaches() {
+  query.clear()
+  if (!('caches' in window)) return
+  await Promise.all(['api', 'photos'].map((name) => caches.delete(name).catch(() => false)))
+}
+
+export async function forgetPhotoCache(urls: string[]) {
+  if (!('caches' in window)) return
+  const cache = await caches.open('photos').catch(() => null)
+  await Promise.all(urls.map((url) => cache?.delete(url)))
+}

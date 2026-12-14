@@ -10,6 +10,8 @@ export type SaveLogInput = {
   ingredients: string[]
   comment: string
   ratings: RatingInput[]
+  // 作った人の member id。0人でもよい
+  cooks: string[]
 }
 
 export type ValidLog = {
@@ -19,6 +21,7 @@ export type ValidLog = {
   ingredients: string[]
   comment: string | null
   ratings: RatingInput[]
+  cooks: string[]
 }
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -66,6 +69,10 @@ export function validateLogInput(raw: unknown): Validation<ValidLog> {
   }
   if (ratings.length === 0) return { ok: false, error: '少なくとも1人の★を付けてください' }
 
+  const cooks = Array.isArray(raw.cooks)
+    ? [...new Set(raw.cooks.filter((v): v is string => typeof v === 'string' && v !== ''))]
+    : []
+
   const comment = typeof raw.comment === 'string' ? raw.comment.trim() : ''
   return {
     ok: true,
@@ -76,6 +83,7 @@ export function validateLogInput(raw: unknown): Validation<ValidLog> {
       ingredients: parseIngredients(raw.ingredients),
       comment: comment || null,
       ratings,
+      cooks,
     },
   }
 }

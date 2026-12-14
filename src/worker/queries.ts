@@ -1,8 +1,8 @@
 import { type SQL, and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Db } from '~/db/client'
-import { cookLogs, dishes, logRatings, members } from '~/db/schema'
+import { cookLogCooks, cookLogs, dishes, logRatings, members } from '~/db/schema'
 
-// archived は外したメンバー。名前は過去の★の表示に使うので、外しても読む
+// archived は外したメンバー。名前は過去の★と作った人の表示に使うので、外しても読む
 export type Member = { id: string; name: string; archived: boolean }
 
 export type LogEntry = {
@@ -13,6 +13,8 @@ export type LogEntry = {
   comment: string | null
   photoKey: string | null
   ratings: { memberId: string; rating: number }[]
+  // 作った人の member id。メンバーの並び順
+  cooks: string[]
 }
 
 // 外していないメンバーを並び順で先に、外したメンバーをそのあとに返す
@@ -30,8 +32,19 @@ export function listMembers(db: Db, householdId: string): Promise<Member[]> {
 
 export const activeOnly = (list: Member[]) => list.filter((m) => !m.archived)
 
+function groupBy<T extends { logId: string }, V>(rows: T[], pick: (row: T) => V) {
+  const byLog = new Map<string, V[]>()
+  for (const row of rows) {
+    const list = byLog.get(row.logId) ?? []
+    list.push(pick(row))
+    byLog.set(row.logId, list)
+  }
+  return byLog
+}
+
 // その家の記録を新しい順に読む。where で日付や料理を足して絞る
 export async function listLogs(db: Db, householdId: string, where?: SQL): Promise<LogEntry[]> {
+  const inHousehold = and(eq(dishes.householdId, householdId), where)
   const logs = await db
     .select({
       id: cookLogs.id,
@@ -43,29 +56,35 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
     })
     .from(cookLogs)
     .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
-    .where(and(eq(dishes.householdId, householdId), where))
+    .where(inHousehold)
     .orderBy(desc(cookLogs.cookedOn), desc(cookLogs.createdAt))
   if (logs.length === 0) return []
 
-  const ratings = await db
-    .select({
-      logId: logRatings.logId,
-      memberId: logRatings.memberId,
-      rating: logRatings.rating,
-    })
-    .from(logRatings)
-    .innerJoin(cookLogs, eq(cookLogs.id, logRatings.logId))
-    .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
-    .innerJoin(members, eq(members.id, logRatings.memberId))
-    .where(and(eq(dishes.householdId, householdId), where))
-    .orderBy(asc(members.sortOrder))
-  const byLog = new Map<string, LogEntry['ratings']>()
-  for (const { logId, memberId, rating } of ratings) {
-    const list = byLog.get(logId) ?? []
-    list.push({ memberId, rating })
-    byLog.set(logId, list)
-  }
-  return logs.map((log) => ({ ...log, ratings: byLog.get(log.id) ?? [] }))
+  const [ratings, cooks] = await Promise.all([
+    db
+      .select({ logId: logRatings.logId, memberId: logRatings.memberId, rating: logRatings.rating })
+      .from(logRatings)
+      .innerJoin(cookLogs, eq(cookLogs.id, logRatings.logId))
+      .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
+      .innerJoin(members, eq(members.id, logRatings.memberId))
+      .where(inHousehold)
+      .orderBy(asc(members.sortOrder)),
+    db
+      .select({ logId: cookLogCooks.logId, memberId: cookLogCooks.memberId })
+      .from(cookLogCooks)
+      .innerJoin(cookLogs, eq(cookLogs.id, cookLogCooks.logId))
+      .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
+      .innerJoin(members, eq(members.id, cookLogCooks.memberId))
+      .where(inHousehold)
+      .orderBy(asc(members.sortOrder)),
+  ])
+  const ratingsByLog = groupBy(ratings, ({ memberId, rating }) => ({ memberId, rating }))
+  const cooksByLog = groupBy(cooks, (c) => c.memberId)
+  return logs.map((log) => ({
+    ...log,
+    ratings: ratingsByLog.get(log.id) ?? [],
+    cooks: cooksByLog.get(log.id) ?? [],
+  }))
 }
 
 // その家の記録 id だけに当たる条件。他の家の記録 id を渡されたら何にも当たらない

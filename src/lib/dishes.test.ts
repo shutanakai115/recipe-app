@@ -67,14 +67,15 @@ describe('rankDishes', () => {
 
 describe('parseDishesSearch', () => {
   test('知らない sort・範囲外の min・空の q は捨てる', () => {
-    expect(parseDishesSearch({ sort: 'x', min: '9', q: '  ' })).toEqual({})
+    expect(parseDishesSearch({ sort: 'x', min: '9', q: '  ', cook: '' })).toEqual({})
   })
 
   test('有効な値は残す', () => {
-    expect(parseDishesSearch({ sort: 'stale', min: '4', q: ' 豆腐 ' })).toEqual({
+    expect(parseDishesSearch({ sort: 'stale', min: '4', q: ' 豆腐 ', cook: 'm1' })).toEqual({
       sort: 'stale',
       min: 4,
       q: '豆腐',
+      cook: 'm1',
     })
   })
 })

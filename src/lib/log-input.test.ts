@@ -8,6 +8,7 @@ const base = {
   ingredients: ['豆腐', ' 豆腐 ', ''],
   comment: '  ',
   ratings: [{ memberId: 'm1', rating: 5 }],
+  cooks: ['m1', 'm2', 'm1', 3],
 }
 
 describe('validateLogInput', () => {
@@ -21,8 +22,16 @@ describe('validateLogInput', () => {
         ingredients: ['豆腐'],
         comment: null,
         ratings: [{ memberId: 'm1', rating: 5 }],
+        cooks: ['m1', 'm2'],
       },
     })
+  })
+
+  test('作った人は0人でも保存する', () => {
+    const result = validateLogInput({ ...base, cooks: [] })
+    expect(result.ok && result.value.cooks).toEqual([])
+    const missing = validateLogInput({ ...base, cooks: undefined })
+    expect(missing.ok && missing.value.cooks).toEqual([])
   })
 
   test('★が1件も無ければ保存しない', () => {

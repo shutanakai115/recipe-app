@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite'
 import { cloudflare } from '@cloudflare/vite-plugin'
-import { tanstackStart } from '@tanstack/solid-start/plugin/vite'
 import viteSolid from '@solidjs/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   server: {
@@ -12,18 +12,61 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
-  environments: {
-    // 事前バンドルに solid-js の写しが入ると、SSR で Solid が2つ動いて lazy() が落ちる
-    ssr: {
-      optimizeDeps: {
-        exclude: ['solid-js', '@solidjs/web', '@solidjs/meta', '@tanstack/solid-router', '@tanstack/solid-start'],
-      },
-    },
-  },
   plugins: [
     tailwindcss(),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
-    tanstackStart(),
-    viteSolid({ ssr: true }),
+    cloudflare(),
+    viteSolid(),
+    VitePWA({
+      // 新しい版は勝手に入れ替えず、画面下の「更新」で入れ替える
+      registerType: 'prompt',
+      injectRegister: false,
+      includeAssets: ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
+      manifest: {
+        name: 'じすいログ',
+        short_name: 'じすいログ',
+        description: '2人で作った料理を記録して、次の献立を選ぶ',
+        lang: 'ja',
+        start_url: '/dishes',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#fafaf9',
+        theme_color: '#d66e34',
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // アプリの外枠(HTML・JS・CSS・アイコン)を precache する。画面の URL はどれも index.html で開く
+        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/photos\//],
+        runtimeCaching: [
+          {
+            // 読む API は通信を先に試し、つながらなければ前回の内容を出す
+            urlPattern: ({ url, request, sameOrigin }) =>
+              sameOrigin && request.method === 'GET' && url.pathname.startsWith('/api/'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api',
+              networkTimeoutSeconds: 5,
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 200, maxAgeSeconds: 30 * 24 * 60 * 60 },
+            },
+          },
+          {
+            // 写真の URL は差し替えるたびに変わるので、一度読んだものはそのまま使う
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/photos/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'photos',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 500, maxAgeSeconds: 365 * 24 * 60 * 60 },
+            },
+          },
+        ],
+      },
+    }),
   ],
 })

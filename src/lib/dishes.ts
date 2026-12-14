@@ -1,7 +1,8 @@
 export const SORT_KEYS = ['rating', 'stale', 'count'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
 
-export type DishesSearch = { sort?: SortKey; q?: string; min?: number }
+// cook はその人が作った記録のある料理だけに絞る
+export type DishesSearch = { sort?: SortKey; q?: string; min?: number; cook?: string }
 
 export type MemberAverage = { memberId: string; avg: number }
 
@@ -19,10 +20,12 @@ export function parseDishesSearch(search: Record<string, unknown>): DishesSearch
   const sort = SORT_KEYS.find((k) => k === search.sort)
   const q = typeof search.q === 'string' && search.q.trim() ? search.q.trim() : undefined
   const min = Number(search.min)
+  const cook = typeof search.cook === 'string' && search.cook ? search.cook : undefined
   return {
     ...(sort ? { sort } : {}),
     ...(q ? { q } : {}),
     ...(Number.isFinite(min) && min >= 1 && min <= 5 ? { min } : {}),
+    ...(cook ? { cook } : {}),
   }
 }
 
