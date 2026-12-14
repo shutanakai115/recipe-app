@@ -67,10 +67,12 @@ export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
 // In は画面から送る形(型付きクライアントの引数になる)、Out は検証を通ったあとの形
 export function jsonBody<In, Out>(
   parse: (raw: unknown) => Validation<Out>,
+  statusOf: (error: string) => 400 | 404 = () => 400,
 ) {
   const handler = validator('json', (value, c) => {
     const result = parse(value)
-    return result.ok ? result.value : c.json({ ok: false as const, error: result.error }, 400)
+    if (result.ok) return result.value
+    return c.json({ ok: false as const, error: result.error }, statusOf(result.error))
   })
   return handler as unknown as MiddlewareHandler<
     AppEnv,

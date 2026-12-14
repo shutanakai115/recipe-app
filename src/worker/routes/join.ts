@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { type Context, Hono } from 'hono'
 import { validator } from 'hono/validator'
-import { type Db, getDb } from '~/db/client'
+import { type Db, batchSql, getDb } from '~/db/client'
 import { households } from '~/db/schema'
 import {
   INVITE_UNUSABLE,
@@ -24,6 +24,9 @@ import { insertMemberSql } from './members'
 
 type JoinRequest = ({ token: string } | { code: string }) &
   ({ memberId: string } | { newMemberName: string }) & { deviceName?: string }
+
+// 形の違う token やコードも、期限切れ・使用済み・存在しない招待と同じ 404 にする
+const inviteStatus = (error: string) => (error === INVITE_UNUSABLE ? 404 : 400)
 
 // 「あなたは誰ですか」に出す家の名前と、外していないメンバー
 async function preview(db: Db, c: Context, invite: UsableInvite) {
@@ -62,13 +65,13 @@ export const joinRoutes = new Hono()
     },
   )
   // ホーム画面のアプリでコードを打ったとき
-  .post('/lookup', jsonBody<{ code: string }, InviteRef>(parseInviteRef), async (c) => {
+  .post('/lookup', jsonBody<{ code: string }, InviteRef>(parseInviteRef, inviteStatus), async (c) => {
     const { invite, error } = await check(c, c.req.valid('json'))
     if (error) return error
     return c.json(await preview(getDb(), c, invite), 200)
   })
   // 招待を使って、この端末のセッションを作る。新しい人の追加・セッション作成・招待の消費は1つのバッチ
-  .post('/', jsonBody<JoinRequest, JoinInput>(parseJoinInput), async (c) => {
+  .post('/', jsonBody<JoinRequest, JoinInput>(parseJoinInput, inviteStatus), async (c) => {
     const input = c.req.valid('json')
     const { invite, error } = await check(c, input.invite)
     if (error) return error
@@ -80,19 +83,18 @@ export const joinRoutes = new Hono()
     const memberId = input.as.kind === 'member' ? input.as.memberId : crypto.randomUUID()
     const token = newToken()
     const usable = sql`exists (select 1 from invites where id = ${invite.id} and used_at is null and expires_at > ${now})`
-    const addMember = db.run(
-      input.as.kind === 'new' ? insertMemberSql(householdId, memberId, input.as.name, usable) : sql`select 1`,
-    )
-    const results = await db.batch([
-      addMember,
-      db.run(sql`
+    const results = await batchSql([
+      ...(input.as.kind === 'new'
+        ? [insertMemberSql(householdId, memberId, input.as.name, usable)]
+        : []),
+      sql`
         insert into sessions (id, household_id, member_id, name, token_hash, created_at, last_used_at)
         select ${sessionId}, ${householdId}, ${memberId}, ${input.deviceName}, ${await hashToken(token)}, ${now}, ${now}
         where ${usable} and exists (
-          select 1 from members where id = ${memberId} and household_id = ${householdId} and archived_at is null)`),
-      db.run(sql`
+          select 1 from members where id = ${memberId} and household_id = ${householdId} and archived_at is null)`,
+      sql`
         update invites set used_at = ${now}
-        where id = ${invite.id} and used_at is null and exists (select 1 from sessions where id = ${sessionId})`),
+        where id = ${invite.id} and used_at is null and exists (select 1 from sessions where id = ${sessionId})`,
     ])
     const consumed = results.at(-1)!.meta.changes === 1
     // 招待がまだ使えるなら、通らなかったのはメンバーの側(8人いる・選んだ人がいない)

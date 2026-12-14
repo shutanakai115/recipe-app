@@ -112,7 +112,7 @@ function MembersSection(props: { members: Member[] }) {
         </span>
       </div>
       <ul class="flex flex-col gap-2">
-        <For each={active()}>
+        <For keyed={(item) => item.id} each={active()}>
           {(member, i) => (
             <li class="flex items-center gap-1">
               <input
@@ -120,8 +120,8 @@ function MembersSection(props: { members: Member[] }) {
                 maxlength={20}
                 aria-label={`${i() + 1}人目の名前`}
                 class={inputClass}
-                value={member.name}
-                onChange={(e) => rename(member, e.currentTarget.value)}
+                value={member().name}
+                onChange={(e) => rename(member(), e.currentTarget.value)}
               />
               <button
                 type="button"
@@ -149,8 +149,8 @@ function MembersSection(props: { members: Member[] }) {
                   onConfirm={() =>
                     run(
                       () =>
-                        send(() => client.api.members[':id'].archive.$post({ param: { id: member.id } })),
-                      `${member.name}を外しました`,
+                        send(() => client.api.members[':id'].archive.$post({ param: { id: member().id } })),
+                      `${member().name}を外しました`,
                     )
                   }
                 />
@@ -195,10 +195,10 @@ function MembersSection(props: { members: Member[] }) {
       <Show when={archived().length > 0}>
         <h3 class="mt-2 text-xs font-semibold text-stone-500">外したメンバー</h3>
         <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
-          <For each={archived()}>
+          <For keyed={(item) => item.id} each={archived()}>
             {(member) => (
               <li class="flex items-center justify-between gap-2 px-3 py-1">
-                <span class="min-w-0 truncate text-sm text-stone-500">{member.name}</span>
+                <span class="min-w-0 truncate text-sm text-stone-500">{member().name}</span>
                 <button
                   type="button"
                   disabled={busy() || full()}
@@ -206,8 +206,8 @@ function MembersSection(props: { members: Member[] }) {
                   onClick={() =>
                     run(
                       () =>
-                        send(() => client.api.members[':id'].restore.$post({ param: { id: member.id } })),
-                      `${member.name}を戻しました`,
+                        send(() => client.api.members[':id'].restore.$post({ param: { id: member().id } })),
+                      `${member().name}を戻しました`,
                     )
                   }
                 >
@@ -270,7 +270,7 @@ function DevicesSection() {
             value={me().session.memberId}
             onChange={(e) => updateCurrent({ memberId: e.currentTarget.value }, '使う人を変えました')}
           >
-            <For each={activeMembers()}>{(m) => <option value={m.id}>{m.name}</option>}</For>
+            <For keyed={(item) => item.id} each={activeMembers()}>{(m) => <option value={m().id}>{m().name}</option>}</For>
           </select>
         </label>
       </div>
@@ -320,27 +320,27 @@ function DevicesSection() {
 
       <h2 class="mt-4 text-sm font-semibold text-stone-600">ログイン中の端末</h2>
       <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white" data-sessions>
-        <For each={sessions()}>
+        <For keyed={(item) => item.id} each={sessions()}>
           {(session) => (
             <li class="flex items-center justify-between gap-2 px-3 py-2">
               <div class="min-w-0">
                 <p class="truncate text-sm font-medium">
-                  {session.name ?? '名前なし'}
-                  <Show when={session.current}>
+                  {session().name ?? '名前なし'}
+                  <Show when={session().current}>
                     <span class="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-700">この端末</span>
                   </Show>
                 </p>
                 <p class="text-xs text-stone-500">
-                  {session.memberName}・最後に使った日 {formatDay(japanDay(session.lastUsedAt))}(
-                  {agoLabel(japanDay(session.lastUsedAt), today)})
+                  {session().memberName}・最後に使った日 {formatDay(japanDay(session().lastUsedAt))}(
+                  {agoLabel(japanDay(session().lastUsedAt), today)})
                 </p>
               </div>
-              <Show when={!session.current}>
+              <Show when={!session().current}>
                 <ConfirmButton
                   label="ログアウトさせる"
                   confirmLabel="ログアウトさせる"
                   class="shrink-0"
-                  onConfirm={() => revoke(session.id)}
+                  onConfirm={() => revoke(session().id)}
                 />
               </Show>
             </li>

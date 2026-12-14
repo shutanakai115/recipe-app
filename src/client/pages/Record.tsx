@@ -194,17 +194,17 @@ export function RecordPage() {
             </Show>
             <Show when={suggestOpen() && suggestions().length > 0}>
               <ul class="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-lg">
-                <For each={suggestions()}>
+                <For keyed={(item) => item.id} each={suggestions()}>
                   {(dish) => (
                     <li>
                       <button
                         type="button"
                         class="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2.5 text-left active:bg-stone-100"
                         onPointerDown={(e) => e.preventDefault()}
-                        onClick={() => pick(dish)}
+                        onClick={() => pick(dish())}
                       >
-                        <span class="truncate">{dish.name}</span>
-                        <Show when={dish.referenceUrl}>{(u) => <LinkBadge url={u()} />}</Show>
+                        <span class="truncate">{dish().name}</span>
+                        <Show when={dish().referenceUrl}>{(u) => <LinkBadge url={u()} />}</Show>
                       </button>
                     </li>
                   )}
@@ -237,12 +237,12 @@ export function RecordPage() {
 
           <fieldset class="flex flex-col rounded-xl border border-stone-200 bg-white px-3 py-1">
             <legend class="px-1 text-sm font-medium text-stone-600">★(食べた人だけ)</legend>
-            <For each={activeMembers()}>
+            <For keyed={(item) => item.id} each={activeMembers()}>
               {(member) => (
                 <StarsInput
-                  label={member.name}
-                  value={ratings()[member.id]}
-                  onChange={(v) => setRating(member.id, v)}
+                  label={member().name}
+                  value={ratings()[member().id]}
+                  onChange={(v) => setRating(member().id, v)}
                 />
               )}
             </For>
@@ -251,21 +251,21 @@ export function RecordPage() {
           <fieldset class="flex flex-col gap-1">
             <legend class="mb-1 text-sm font-medium text-stone-600">作った人</legend>
             <div class="flex flex-wrap gap-2">
-              <For each={activeMembers()}>
+              <For keyed={(item) => item.id} each={activeMembers()}>
                 {(member) => (
                   <button
                     type="button"
-                    aria-pressed={cooks().includes(member.id) ? 'true' : 'false'}
+                    aria-pressed={cooks().includes(member().id) ? 'true' : 'false'}
                     class={[
                       'min-h-11 rounded-full border px-4 text-sm',
-                      cooks().includes(member.id)
+                      cooks().includes(member().id)
                         ? 'border-brand-500 bg-brand-50 font-semibold text-brand-700'
                         : 'border-stone-300 bg-white text-stone-600',
                     ]}
-                    onClick={() => toggleCook(member.id)}
+                    onClick={() => toggleCook(member().id)}
                   >
-                    {cooks().includes(member.id) ? '✓ ' : ''}
-                    {member.name}
+                    {cooks().includes(member().id) ? '✓ ' : ''}
+                    {member().name}
                   </button>
                 )}
               </For>
@@ -334,25 +334,25 @@ export function RecordPage() {
             fallback={<p class="text-sm text-stone-400">まだありません</p>}
           >
             <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
-              <For each={data().dayLogs}>
+              <For keyed={(item) => item.id} each={data().dayLogs}>
                 {(log) => (
                   <li class="flex items-start gap-3 px-3 py-2.5">
-                    <Show when={log.photoKey}>
-                      {(key) => <PhotoThumb photoKey={key()} alt={log.dishName} />}
+                    <Show when={log().photoKey}>
+                      {(key) => <PhotoThumb photoKey={key()} alt={log().dishName} />}
                     </Show>
                     <div class="min-w-0 flex-1">
                       <a
-                        href={`/dishes/${encodeURIComponent(log.dishId)}`}
+                        href={`/dishes/${encodeURIComponent(log().dishId)}`}
                         class="font-medium text-stone-900"
                       >
-                        {log.dishName}
+                        {log().dishName}
                       </a>
-                      <LogRatings ratings={log.ratings} members={data().members} />
-                      <LogCooks cooks={log.cooks} members={data().members} />
-                      <Show when={log.comment}>
-                        <p class="mt-0.5 text-sm text-stone-500">{log.comment}</p>
+                      <LogRatings ratings={log().ratings} members={data().members} />
+                      <LogCooks cooks={log().cooks} members={data().members} />
+                      <Show when={log().comment}>
+                        <p class="mt-0.5 text-sm text-stone-500">{log().comment}</p>
                       </Show>
-                      <LogPhotoActions logId={log.id} photoKey={log.photoKey} />
+                      <LogPhotoActions logId={log().id} photoKey={log().photoKey} />
                     </div>
                   </li>
                 )}

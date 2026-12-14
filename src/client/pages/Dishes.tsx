@@ -4,7 +4,7 @@ import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
 import { type DishesSearch, type SortKey, parseDishesSearch } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
 import { getDishes } from '../api'
-import { Boundary } from '../components/Boundary'
+import { Boundary, Title } from '../components/Boundary'
 import { LinkBadge } from '../components/LinkBadge'
 import { StarsValue } from '../components/Stars'
 
@@ -57,6 +57,7 @@ export function DishesPage() {
 
   return (
     <main class="px-4 pt-4">
+      <Title text="料理" />
       <div class="mb-3 flex items-center justify-between">
         <h1 class="text-xl font-bold">料理</h1>
         <a href="/record" class="flex min-h-11 items-center pl-3 text-sm font-semibold text-brand-600">
@@ -114,14 +115,14 @@ export function DishesPage() {
             >
               作った人すべて
             </button>
-            <For each={data().members}>
+            <For keyed={(item) => item.id} each={data().members}>
               {(member) => (
                 <button
                   type="button"
-                  class={chip(search().cook === member.id)}
-                  onClick={() => update({ cook: member.id })}
+                  class={chip(search().cook === member().id)}
+                  onClick={() => update({ cook: member().id })}
                 >
-                  {member.name}が作った
+                  {member().name}が作った
                 </button>
               )}
             </For>
@@ -133,23 +134,23 @@ export function DishesPage() {
           fallback={<p class="py-10 text-center text-sm text-stone-400">見つかりませんでした</p>}
         >
           <ul class="flex flex-col gap-2">
-            <For each={data().dishes}>
+            <For keyed={(item) => item.id} each={data().dishes}>
               {(dish) => (
                 <li>
                   <a
-                    href={`/dishes/${encodeURIComponent(dish.id)}`}
+                    href={`/dishes/${encodeURIComponent(dish().id)}`}
                     class="block rounded-xl border border-stone-200 bg-white px-3 py-3 active:bg-stone-50"
                   >
                     <div class="flex items-start gap-3">
                       {/* 写真の無い料理も同じ幅を空けて、名前の左端をそろえる */}
                       <Show
-                        when={dish.photoKey}
+                        when={dish().photoKey}
                         fallback={
                           <span
                             aria-hidden="true"
                             class="flex size-14 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-lg font-semibold text-brand-700"
                           >
-                            {Array.from(dish.name)[0]}
+                            {Array.from(dish().name)[0]}
                           </span>
                         }
                       >
@@ -164,9 +165,9 @@ export function DishesPage() {
                       </Show>
                       <div class="min-w-0 flex-1">
                         <p class="truncate font-semibold" data-dish-name>
-                          {dish.name}
+                          {dish().name}
                         </p>
-                        <Show when={dish.referenceUrl}>
+                        <Show when={dish().referenceUrl}>
                           {(url) => (
                             <div class="mt-1">
                               <LinkBadge url={url()} />
@@ -174,19 +175,19 @@ export function DishesPage() {
                           )}
                         </Show>
                         <Show
-                          when={dish.count > 0}
+                          when={dish().count > 0}
                           fallback={<p class="mt-1 text-xs text-stone-400">未記録</p>}
                         >
                           <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
-                            <span>{dish.count}回</span>
-                            <Show when={dish.lastCookedOn}>
+                            <span>{dish().count}回</span>
+                            <Show when={dish().lastCookedOn}>
                               {(last) => (
                                 <span>
                                   最後 {formatDay(last())}・{agoLabel(last(), today)}
                                 </span>
                               )}
                             </Show>
-                            <For each={dish.memberAverages}>
+                            <For each={dish().memberAverages}>
                               {(m) => (
                                 <span>
                                   {memberName(m.memberId)} ★{m.avg.toFixed(1)}
@@ -196,7 +197,7 @@ export function DishesPage() {
                           </div>
                         </Show>
                       </div>
-                      <StarsValue value={dish.avgRating} class="text-lg font-semibold" />
+                      <StarsValue value={dish().avgRating} class="text-lg font-semibold" />
                     </div>
                   </a>
                 </li>

@@ -129,23 +129,23 @@ export function DaysPage() {
                 fallback={<p class="py-4 text-sm text-stone-400">この日の記録はありません</p>}
               >
                 <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
-                  <For each={selectedLogs()}>
+                  <For keyed={(item) => item.id} each={selectedLogs()}>
                     {(log) => (
                       <li class="flex items-start gap-3 px-3 py-2.5">
-                        <Show when={log.photoKey}>
-                          {(key) => <PhotoThumb photoKey={key()} alt={log.dishName} />}
+                        <Show when={log().photoKey}>
+                          {(key) => <PhotoThumb photoKey={key()} alt={log().dishName} />}
                         </Show>
                         <div class="min-w-0 flex-1">
                           <a
-                            href={`/dishes/${encodeURIComponent(log.dishId)}`}
+                            href={`/dishes/${encodeURIComponent(log().dishId)}`}
                             class="font-medium text-stone-900"
                           >
-                            {log.dishName}
+                            {log().dishName}
                           </a>
-                          <LogRatings ratings={log.ratings} members={data().members} />
-                          <LogCooks cooks={log.cooks} members={data().members} />
-                          <Show when={log.comment}>
-                            <p class="mt-0.5 text-sm text-stone-500">{log.comment}</p>
+                          <LogRatings ratings={log().ratings} members={data().members} />
+                          <LogCooks cooks={log().cooks} members={data().members} />
+                          <Show when={log().comment}>
+                            <p class="mt-0.5 text-sm text-stone-500">{log().comment}</p>
                           </Show>
                         </div>
                       </li>

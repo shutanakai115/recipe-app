@@ -66,16 +66,16 @@ export function JoinFlow(props: {
         <h2 class="text-xl font-bold">あなたは誰ですか</h2>
       </div>
       <div class="flex flex-col gap-2" role="radiogroup" aria-label="あなたは誰ですか">
-        <For each={props.preview.members}>
+        <For keyed={(item) => item.id} each={props.preview.members}>
           {(member) => (
             <button
               type="button"
               role="radio"
-              aria-checked={choice() === member.id ? 'true' : 'false'}
-              class={option(choice() === member.id)}
-              onClick={() => setChoice(member.id)}
+              aria-checked={choice() === member().id ? 'true' : 'false'}
+              class={option(choice() === member().id)}
+              onClick={() => setChoice(member().id)}
             >
-              {member.name}
+              {member().name}
             </button>
           )}
         </For>
