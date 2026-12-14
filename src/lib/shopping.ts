@@ -162,6 +162,14 @@ export function planPortions(plans: OpenPlan[], marks: Map<string, MarkRow>): Po
   return portions
 }
 
+// 予定をやめたとき(作らなかった・別の料理を作ったときも)、その予定の分で買ってあった物。
+// 予定から計算する行は予定と一緒に消えるので、手で足した「買った物」として残す(買った物を消すまで出る)
+export function boughtShares(portions: Portion[]): { text: string; amount: number | null; unit: string | null }[] {
+  return portions
+    .filter((p) => p.state === 'bought')
+    .map((p) => ({ text: p.name, amount: p.amount === null ? null : roundAmount(p.amount, p.unit), unit: p.unit }))
+}
+
 export type ManualItem = {
   id: string
   text: string

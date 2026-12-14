@@ -6,6 +6,7 @@ import {
   type MarkRow,
   type OpenPlan,
   arrangeShopping,
+  boughtShares,
   dropSent,
   inRange,
   itemMarkId,
@@ -136,6 +137,18 @@ describe('予定から計算する買い物リスト', () => {
     const rows = list([], [], [milk], [{ id: itemMarkId('m'), state: 'home', at: 2 }])
     expect(rows).toMatchObject([{ id: 'i|m', name: '牛乳', state: 'home', pending: true, sources: [] }])
   })
+})
+
+test('予定をやめたときは、その予定の分で買ってあった物だけを(丸めて)残す', () => {
+  const key = (name: string, unit: string) => portionMarkId('curry', lineKey(name, unit, true))
+  const portions = planPortions(
+    [curry],
+    new Map<string, MarkRow>([
+      [key('玉ねぎ', '個'), { state: 'bought', updatedAt: 1 }],
+      [key('豚こま肉', 'g'), { state: 'home', updatedAt: 1 }],
+    ]),
+  )
+  expect(boughtShares(portions)).toEqual([{ text: '玉ねぎ', amount: 1.5, unit: '個' }])
 })
 
 describe('期間', () => {
