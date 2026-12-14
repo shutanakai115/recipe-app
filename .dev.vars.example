@@ -1,0 +1,2 @@
+# Cookie 署名鍵。`openssl rand -base64 32` などで作った長いランダム文字列にする
+SESSION_SECRET=change-me-to-a-long-random-string

@@ -1,0 +1,38 @@
+{
+  "name": "jisui-log",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "pnpm build && wrangler deploy",
+    "typecheck": "wrangler types && tsc --noEmit",
+    "test": "vitest run",
+    "cf-typegen": "wrangler types",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "db:seed:local": "node scripts/seed.ts && wrangler d1 execute DB --local --file .wrangler/seed.sql",
+    "db:seed:remote": "node scripts/seed.ts && wrangler d1 execute DB --remote --file .wrangler/seed.sql"
+  },
+  "dependencies": {
+    "@solidjs/web": "2.0.5",
+    "@tanstack/solid-router": "2.0.0-rc.12",
+    "@tanstack/solid-start": "2.0.0-rc.12",
+    "drizzle-orm": "0.45.4",
+    "solid-js": "2.0.5"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.72.2",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "^26.6.12",
+    "drizzle-kit": "0.31.11",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.173.1"
+  }
+}
