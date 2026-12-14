@@ -1,26 +1,39 @@
 // デモの家を作り直す SQL を .wrangler/seed.sql に書き出す。
-// 先にデモの家の行を全部消してから入れるので、何度流しても同じ中身になる。
+// 写真は単色の JPEG を .wrangler/seed-photos/ に書き、R2 に入れる一覧を .wrangler/seed-photos.json に書く。
+// 先にデモの家の行を全部消してから入れ、写真のキーも固定なので、何度流しても同じ中身になる。
 // 日付は流した日の「今日」から数えた日数で振る。
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { hashPassphrase } from '../src/lib/auth-crypto.ts'
+import {
+  PHOTO_LONG_SIDE,
+  THUMB_LONG_SIDE,
+  newPhotoKey,
+  photoObjectKey,
+} from '../src/lib/photos.ts'
+import { solidJpeg } from './solid-jpeg.ts'
 
 const HOUSEHOLD = 'hh_demo'
-const ME = 'm_demo_1'
-const PARTNER = 'm_demo_2'
 const SALT = new Uint8Array(16).fill(7)
+const MEMBERS = [
+  { id: 'm_demo_1', name: 'わたし' },
+  { id: 'm_demo_2', name: 'パートナー' },
+  { id: 'm_demo_3', name: 'ゲスト' },
+]
+const PHOTO_DIR = '.wrangler/seed-photos'
 
 type SeedDish = {
   name: string
   url: string | null
   ingredients: string[]
   memo: string | null
-  // [何日前, わたしの★, パートナーの★, コメント]
-  logs: [number, number | null, number | null, string | null][]
+  // [何日前, わたしの★, パートナーの★, ゲストの★, コメント, 写真の色]
+  logs: [number, number | null, number | null, number | null, string | null, string?][]
 }
 
 // 並び替えごとに先頭が変わるように振ってある
 //   rating: 麻婆豆腐(平均5.0) / count: 鶏むね肉の照り焼き(7回) / stale: 肉じゃが(85日前)
 //   回鍋肉は記録0件(未記録)で、どの並びでも末尾
+//   写真は直近の記録を中心に7件。日別のカレンダーの今月にも写真のマスが出る
 const seedDishes: SeedDish[] = [
   {
     name: '鶏むね肉の照り焼き',
@@ -28,13 +41,13 @@ const seedDishes: SeedDish[] = [
     ingredients: ['鶏むね肉', '醤油', 'みりん', '砂糖', '片栗粉'],
     memo: '片栗粉をまぶすとしっとり',
     logs: [
-      [2, 4, 3, null],
-      [9, 3, 4, '少し甘め'],
-      [17, 4, null, null],
-      [26, 3, 3, null],
-      [38, 4, 4, '定番'],
-      [52, 3, null, null],
-      [66, 4, 4, null],
+      [2, 4, 3, 4, null, '#c8743c'],
+      [9, 3, 4, null, '少し甘め', '#d08a4a'],
+      [17, 4, null, null, null],
+      [26, 3, 3, null, null],
+      [38, 4, 4, null, '定番'],
+      [52, 3, null, null, null],
+      [66, 4, 4, null, null],
     ],
   },
   {
@@ -43,10 +56,10 @@ const seedDishes: SeedDish[] = [
     ingredients: ['豚ロース', '生姜', '玉ねぎ', '醤油', 'みりん'],
     memo: null,
     logs: [
-      [10, 4, 5, null],
-      [31, 4, 4, null],
-      [47, 5, null, '生姜多めが正解'],
-      [73, 4, 4, null],
+      [10, 4, 5, null, null, '#a0603a'],
+      [31, 4, 4, null, null],
+      [47, 5, null, null, '生姜多めが正解'],
+      [73, 4, 4, null, null],
     ],
   },
   {
@@ -55,9 +68,9 @@ const seedDishes: SeedDish[] = [
     ingredients: ['豆腐', '豚ひき肉', '豆板醤', '甜麺醤', '長ねぎ', '花椒'],
     memo: '花椒は最後に',
     logs: [
-      [6, 5, 5, '花椒を多めにしたら最高'],
-      [34, 5, null, null],
-      [61, 5, 5, null],
+      [6, 5, 5, 5, '花椒を多めにしたら最高', '#b8322a'],
+      [34, 5, null, null, null],
+      [61, 5, 5, null, null],
     ],
   },
   {
@@ -66,8 +79,8 @@ const seedDishes: SeedDish[] = [
     ingredients: ['牛こま肉', 'じゃがいも', '玉ねぎ', 'にんじん', 'しらたき'],
     memo: null,
     logs: [
-      [85, 5, 4, 'また作りたい'],
-      [89, 4, 5, null],
+      [85, 5, 4, null, 'また作りたい', '#9a5a3a'],
+      [89, 4, 5, null, null],
     ],
   },
   {
@@ -76,8 +89,8 @@ const seedDishes: SeedDish[] = [
     ingredients: ['鮭', 'キャベツ', 'しめじ', '味噌', 'バター'],
     memo: null,
     logs: [
-      [70, 4, 4, null],
-      [80, null, 4, null],
+      [70, 4, 4, null, null],
+      [80, null, 4, null, null],
     ],
   },
   {
@@ -86,10 +99,10 @@ const seedDishes: SeedDish[] = [
     ingredients: ['豚こま肉', 'じゃがいも', 'にんじん', '玉ねぎ', 'カレールー'],
     memo: '翌日のほうがおいしい',
     logs: [
-      [20, 4, 4, null],
-      [44, 4, 3, null],
-      [58, 5, 4, null],
-      [77, 4, null, null],
+      [20, 4, 4, 4, null, '#c9a030'],
+      [44, 4, 3, null, null],
+      [58, 5, 4, null, null],
+      [77, 4, null, null, null],
     ],
   },
   {
@@ -98,9 +111,9 @@ const seedDishes: SeedDish[] = [
     ingredients: ['鶏もも肉', '卵', '玉ねぎ', 'めんつゆ'],
     memo: null,
     logs: [
-      [40, 3, 3, '卵が固まりすぎた'],
-      [63, 3, null, null],
-      [82, 3, 3, null],
+      [40, 3, 3, 2, '卵が固まりすぎた'],
+      [63, 3, null, null, null],
+      [82, 3, 3, null, null],
     ],
   },
   {
@@ -109,8 +122,8 @@ const seedDishes: SeedDish[] = [
     ingredients: ['なす', 'めんつゆ', '生姜', '大葉'],
     memo: null,
     logs: [
-      [55, 3, 4, null],
-      [75, 3, null, null],
+      [55, 3, 4, null, null],
+      [75, 3, null, null, null],
     ],
   },
   {
@@ -119,9 +132,9 @@ const seedDishes: SeedDish[] = [
     ingredients: ['豚バラ肉', '大根', 'にんじん', 'ごぼう', '豆腐', '味噌'],
     memo: null,
     logs: [
-      [15, 4, 5, null],
-      [42, 4, 4, null],
-      [68, 5, null, null],
+      [15, 4, 5, 3, null, '#8a6a4a'],
+      [42, 4, 4, null, null],
+      [68, 5, null, null, null],
     ],
   },
   {
@@ -153,8 +166,33 @@ const lines: string[] = [
   `DELETE FROM members WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM households WHERE id = ${q(HOUSEHOLD)};`,
   `INSERT INTO households (id, name, passphrase_hash, created_at) VALUES (${q(HOUSEHOLD)}, 'わが家', ${q(await hashPassphrase('demo', SALT))}, 0);`,
-  `INSERT INTO members (id, household_id, name, sort_order, created_at) VALUES (${q(ME)}, ${q(HOUSEHOLD)}, 'わたし', 0, 0), (${q(PARTNER)}, ${q(HOUSEHOLD)}, 'パートナー', 1, 0);`,
+  `INSERT INTO members (id, household_id, name, sort_order, created_at) VALUES ${MEMBERS.map(
+    (m, i) => `(${q(m.id)}, ${q(HOUSEHOLD)}, ${q(m.name)}, ${i}, 0)`,
+  ).join(', ')};`,
 ]
+
+function rgb(hex: string): [number, number, number] {
+  return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
+}
+
+rmSync(PHOTO_DIR, { recursive: true, force: true })
+mkdirSync(PHOTO_DIR, { recursive: true })
+const photoObjects: { key: string; file: string }[] = []
+
+// 4:3 の横長。サムネイルも同じ色で、長辺だけ短くする
+function writePhoto(logId: string, color: string): string {
+  const photoKey = newPhotoKey(HOUSEHOLD, logId, 'seed')
+  const sizes = [
+    ['full', PHOTO_LONG_SIDE],
+    ['thumb', THUMB_LONG_SIDE],
+  ] as const
+  for (const [size, long] of sizes) {
+    const file = `${PHOTO_DIR}/${logId}-${size}.jpg`
+    writeFileSync(file, solidJpeg(long, (long * 3) / 4, rgb(color)))
+    photoObjects.push({ key: photoObjectKey(photoKey, size), file })
+  }
+  return photoKey
+}
 
 let logCount = 0
 seedDishes.forEach((dish, i) => {
@@ -162,16 +200,16 @@ seedDishes.forEach((dish, i) => {
   lines.push(
     `INSERT INTO dishes (id, household_id, name, reference_url, ingredients, memo, created_at) VALUES (${q(dishId)}, ${q(HOUSEHOLD)}, ${q(dish.name)}, ${q(dish.url)}, ${q(JSON.stringify(dish.ingredients))}, ${q(dish.memo)}, ${i});`,
   )
-  for (const [ago, mine, partners, comment] of dish.logs) {
+  for (const [ago, mine, partners, guests, comment, color] of dish.logs) {
     logCount++
     const logId = `l_demo_${String(logCount).padStart(2, '0')}`
+    const photoKey = color ? writePhoto(logId, color) : null
     lines.push(
-      `INSERT INTO cook_logs (id, dish_id, cooked_on, comment, created_at) VALUES (${q(logId)}, ${q(dishId)}, ${q(daysAgo(ago))}, ${q(comment)}, ${logCount});`,
+      `INSERT INTO cook_logs (id, dish_id, cooked_on, comment, photo_key, created_at) VALUES (${q(logId)}, ${q(dishId)}, ${q(daysAgo(ago))}, ${q(comment)}, ${q(photoKey)}, ${logCount});`,
     )
-    const ratings = [
-      [ME, mine],
-      [PARTNER, partners],
-    ].filter((r): r is [string, number] => r[1] !== null)
+    const ratings = [mine, partners, guests]
+      .map((rating, i) => [MEMBERS[i]!.id, rating] as const)
+      .filter((r): r is readonly [string, number] => r[1] !== null)
     if (ratings.length === 0) throw new Error(`${dish.name} の記録に★がない`)
     lines.push(
       `INSERT INTO log_ratings (log_id, member_id, rating) VALUES ${ratings
@@ -185,6 +223,8 @@ if (seedDishes.length !== 10 || logCount !== 30) {
   throw new Error(`料理10件・記録30件のはずが ${seedDishes.length} 件・${logCount} 件`)
 }
 
-mkdirSync('.wrangler', { recursive: true })
 writeFileSync('.wrangler/seed.sql', `${lines.join('\n')}\n`)
-console.log(`.wrangler/seed.sql: 料理${seedDishes.length}件・記録${logCount}件`)
+writeFileSync('.wrangler/seed-photos.json', `${JSON.stringify(photoObjects, null, 2)}\n`)
+console.log(
+  `.wrangler/seed.sql: メンバー${MEMBERS.length}人・料理${seedDishes.length}件・記録${logCount}件・写真${photoObjects.length / 2}枚`,
+)
