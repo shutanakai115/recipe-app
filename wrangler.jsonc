@@ -13,8 +13,8 @@
     {
       "binding": "DB",
       "database_name": "jisui-log",
-      // 本番は `wrangler d1 create jisui-log` が出した id に差し替える
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // 本番の D1 の id
+      "database_id": "7c750005-c621-4dcc-8ea4-82528063ecd8",
       "migrations_dir": "drizzle"
     }
   ],
