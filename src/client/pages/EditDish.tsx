@@ -4,6 +4,7 @@ import { client, getDish, send } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { DishForm } from '../components/DishForm'
+import { Icon } from '../components/Icon'
 import { removeDishPhoto, uploadDishPhoto } from '../photo-upload'
 
 export function EditDishPage() {
@@ -25,9 +26,10 @@ export function EditDishPage() {
         <Title text="料理の編集" />
         <a
           href={`/dishes/${encodeURIComponent(dish().id)}`}
-          class="flex min-h-11 w-fit items-center pr-3 text-sm text-stone-500"
+          class="flex min-h-11 w-fit items-center gap-0.5 pr-3 text-sm text-stone-500"
         >
-          ← もどる
+          <Icon name="chevronLeft" class="size-4" />
+          もどる
         </a>
         <h1 class="mb-4 mt-1 text-xl font-bold">料理を編集</h1>
 
@@ -46,7 +48,7 @@ export function EditDishPage() {
 
         <section class="mt-10 flex flex-col items-end gap-2 rounded-xl border border-red-200 bg-red-50/50 p-3">
           <p class="w-full text-sm text-stone-600">
-            料理を削除すると、{dish().count}件の記録と★・写真、この料理の予定もすべて消えます。
+            料理を削除すると、{dish().count}件の記録と反応・コメント・写真、この料理の予定もすべて消えます。
           </p>
           <ConfirmButton label="この料理を削除" confirmLabel="削除する" onConfirm={remove} />
         </section>

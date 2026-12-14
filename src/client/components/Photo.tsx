@@ -99,7 +99,7 @@ export function LogPhotoActions(props: { logId: string; photoKey: string | null 
   return (
     <div class="mt-1 flex flex-wrap items-center gap-x-1">
       <PhotoPicker
-        label={busy() ? '送っています…' : props.photoKey ? '写真を差し替える' : '＋ 写真'}
+        label={busy() ? '送っています…' : props.photoKey ? '写真を差し替える' : '写真を付ける'}
         disabled={busy()}
         onPick={(file) =>
           attempt(async () => uploadLogPhoto(props.logId, await resizePhoto(file), props.photoKey))

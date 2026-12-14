@@ -1,5 +1,6 @@
 import { type JSX, Portal } from '@solidjs/web'
 import { onSettled } from 'solid-js'
+import { Icon } from './Icon'
 
 // 下から出るシート。背景か「閉じる」か Escape で閉じる。panel はシートの本体(共有要素の動きに使う)。
 // カードの中から開いても上に重なるよう、body の直下に出す(view-transition-name の付いたカードは重なりの層を作るため)
@@ -55,7 +56,7 @@ export function Sheet(props: {
   )
 }
 
-// 人数の − と ＋。押せる所は 44px
+// 人数を減らす・増やすボタン。押せる所は 44px
 export function ServingsStepper(props: {
   value: number
   onChange: (value: number) => void
@@ -73,7 +74,7 @@ export function ServingsStepper(props: {
         disabled={props.value <= 1}
         onClick={() => props.onChange(props.value - 1)}
       >
-        −
+        <Icon name="minus" class="size-5" />
       </button>
       <span class="min-w-14 text-center font-semibold tabular-nums" data-servings>
         {props.value}人分
@@ -85,7 +86,7 @@ export function ServingsStepper(props: {
         disabled={props.value >= (props.max ?? 20)}
         onClick={() => props.onChange(props.value + 1)}
       >
-        ＋
+        <Icon name="plus" class="size-5" />
       </button>
     </div>
   )

@@ -89,7 +89,7 @@ export function InstallGuide(props: { kind: GuideKind; code: string; onUseInBrow
           </Match>
           <Match when={props.kind === 'android'}>
             <ol class="flex flex-col gap-3 text-sm">
-              <Step n={1}>ブラウザの右上のメニュー(⋮)を開く</Step>
+              <Step n={1}>ブラウザの右上のメニュー(縦に3つ並んだ点)を開く</Step>
               <Step n={2}>「ホーム画面に追加」か「アプリをインストール」を押す</Step>
             </ol>
           </Match>

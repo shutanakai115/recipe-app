@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
 import { MAX_MEMBERS, isOwner } from '~/lib/members'
+import { TAG_KINDS, TAG_KIND_LABELS } from '~/lib/tags'
 import type { Member } from '~/worker/queries'
 import {
   client,
@@ -8,12 +9,14 @@ import {
   errorMessage,
   getMe,
   getSessions,
+  getTags,
   send,
   setSignedOut,
 } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { CopyButton, InviteCode, QrCode } from '../components/Invite'
+import { TagChip } from '../components/Tags'
 
 const inputClass =
   'w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500'
@@ -55,7 +58,7 @@ function StatusLine(props: { message: Message }) {
   )
 }
 
-// 設定。上から「あなた」(自分の名前だけ直せる)、メンバー、招待、ログアウト、たたんだログイン中の端末。
+// 設定(タブの「設定」)。上から「あなた」(自分の名前だけ直せる)、メンバー、タグ、招待、ログアウト、たたんだログイン中の端末。
 // メンバーを外す・戻す、ほかの端末をログアウトさせるのは家の持ち主だけ(ほかの人にはボタンを出さない。API でも断る)
 export function SettingsPage() {
   const me = createMemo(() => getMe())
@@ -73,6 +76,7 @@ export function SettingsPage() {
           ownerId={me().household.ownerMemberId}
           canManage={isOwner(viewer())}
         />
+        <TagsSection />
         <InviteSection />
         <LogoutSection sessionId={me().session.id} />
         <SessionsSection canRevoke={isOwner(viewer())} />
@@ -196,7 +200,7 @@ function MembersSection(props: { members: Member[]; ownerId: string | null; canM
       <p class="text-xs text-stone-500">
         メンバーは招待で入るときに足します。
         <Show when={props.canManage}>
-          外したメンバーの端末はログアウトします。★と「作った人」は過去の記録と平均に残り、記録画面の★と作った人の行、一覧のメンバー別平均からは消えます。
+          外したメンバーの端末はログアウトします。反応・コメント・「作った人」は過去の記録に名前で残り、記録のシートの作った人の行からは消えます。
         </Show>
       </p>
 
@@ -230,6 +234,41 @@ function MembersSection(props: { members: Member[]; ownerId: string | null; canM
           </For>
         </ul>
       </Show>
+    </section>
+  )
+}
+
+// 家のタグ(反応・品目・時間)。足すのは反応のシート・料理の登録・献立に追加するシートから。ここでは消すだけ。
+// 消すと、付けた記録・料理から外れ、予定の時間は空になる
+function TagsSection() {
+  const tags = createMemo(() => getTags())
+  const remove = (id: string) => send(() => client.api.tags[':id'].$delete({ param: { id } }))
+  return (
+    <section class="mb-8 flex flex-col gap-3" aria-label="タグ">
+      <h2 class="text-sm font-semibold text-stone-600">タグ</h2>
+      <For each={TAG_KINDS}>
+        {(kind) => (
+          <div class="flex flex-col gap-1" data-tag-kind-section={kind}>
+            <h3 class="text-xs font-semibold text-stone-500">{TAG_KIND_LABELS[kind]}</h3>
+            <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
+              <For keyed={(t) => t.id} each={tags().tags.filter((t) => t.kind === kind)}>
+                {(tag) => (
+                  <li class="flex min-h-12 items-center justify-between gap-2 px-3 py-1" data-tag-row={tag().name}>
+                    <span class="flex min-w-0 items-center gap-2">
+                      <TagChip tag={tag()} />
+                      <span class="text-xs text-stone-400">{tag().uses}件</span>
+                    </span>
+                    <ConfirmButton label="消す" confirmLabel="消す" class="shrink-0" onConfirm={() => remove(tag().id)} />
+                  </li>
+                )}
+              </For>
+            </ul>
+          </div>
+        )}
+      </For>
+      <p class="text-xs text-stone-500">
+        タグを消すと、付けた記録・料理からも外れます(時間のタグなら、予定の時間が空になります)。足したタグは名前を直せません
+      </p>
     </section>
   )
 }

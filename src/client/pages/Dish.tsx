@@ -4,28 +4,29 @@ import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
 import { photoUrl } from '~/lib/photos'
-import { client, getDish, send } from '../api'
+import { client, getDish, getTags, send } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { Icon } from '../components/Icon'
 import { DishName, ReferenceLink } from '../components/LinkBadge'
-import { LogCooks, LogRatings } from '../components/LogRatings'
+import { LogCooks, LogReactions } from '../components/LogReactions'
 import { LogPhotoActions, PhotoThumb } from '../components/Photo'
 import { PlanRow } from '../components/PlanRow'
 import { PickDaySheet } from '../components/PickDaySheet'
-import { StarsValue } from '../components/Stars'
+import { MyReactionSheet } from '../components/ReactionSheet'
+import { LikedCount, TagChip } from '../components/Tags'
+import type { LogEntry } from '~/worker/queries'
 
 export function DishPage() {
   const params = useParams<{ id: string }>()
   const data = createMemo(() => getDish(params.id))
   const today = todayInJapan()
   const dish = () => data().dish
-  const memberName = (id: string) => data().members.find((m) => m.id === id)?.name ?? '?'
-  const activeAverages = () =>
-    dish().memberAverages.filter((a) =>
-      data().members.some((m) => m.id === a.memberId && !m.archived),
-    )
+  const tags = createMemo(() => getTags())
+  const tagOf = (id: string) => tags().tags.find((t) => t.id === id)
 
   const [planning, setPlanning] = createSignal(false)
+  const [reactingTo, setReactingTo] = createSignal<LogEntry | null>(null)
 
   const removeLog = (logId: string) =>
     send(() => client.api.logs[':id'].$delete({ param: { id: logId } }))
@@ -35,8 +36,9 @@ export function DishPage() {
       <Boundary>
         <Title text={dishLabel(dish().name)} />
         <div class="mb-1 flex items-center justify-between">
-          <a href="/dishes" class="flex min-h-11 items-center pr-3 text-sm text-stone-500">
-            ← 料理の一覧
+          <a href="/dishes" class="flex min-h-11 items-center gap-0.5 pr-3 text-sm text-stone-500">
+            <Icon name="chevronLeft" class="size-4" />
+            料理の一覧
           </a>
           <a
             href={`/dishes/${encodeURIComponent(dish().id)}/edit`}
@@ -63,6 +65,11 @@ export function DishPage() {
         >
           <DishName name={dish().name} url={null} />
         </h1>
+        <Show when={dish().tagIds.length > 0}>
+          <div class="-mt-2 mb-3 flex flex-wrap gap-1" data-course-tags>
+            <For each={dish().tagIds}>{(id) => <Show when={tagOf(id)}>{(tag) => <TagChip tag={tag()} />}</Show>}</For>
+          </div>
+        </Show>
 
         <Show when={dish().referenceUrl}>
           {(url) => (
@@ -74,8 +81,8 @@ export function DishPage() {
 
         <section class="mb-4 grid grid-cols-3 gap-2 rounded-xl border border-stone-200 bg-white p-3 text-center">
           <div>
-            <p class="text-xs text-stone-500">平均</p>
-            <StarsValue value={dish().avgRating} class="text-lg font-semibold" />
+            <p class="text-xs text-stone-500">また食べたい</p>
+            <LikedCount liked={dish().liked} class="text-lg font-semibold" />
           </div>
           <div>
             <p class="text-xs text-stone-500">作った回数</p>
@@ -87,14 +94,10 @@ export function DishPage() {
               {dish().lastCookedOn ? agoLabel(dish().lastCookedOn!, today) : '未記録'}
             </p>
           </div>
-          <Show when={activeAverages().length > 0}>
-            <div class="col-span-3 flex flex-wrap justify-center gap-x-4 gap-y-1 border-t border-stone-100 pt-2 text-sm text-stone-600">
-              <For keyed={(m) => m.memberId} each={activeAverages()}>
-                {(m) => (
-                  <span>
-                    {memberName(m().memberId)} <StarsValue value={m().avg} />
-                  </span>
-                )}
+          <Show when={dish().reactions.length > 0}>
+            <div class="col-span-3 flex flex-wrap justify-center gap-1 border-t border-stone-100 pt-2" data-dish-reactions>
+              <For keyed={(r) => r.tagId} each={dish().reactions}>
+                {(r) => <Show when={tagOf(r().tagId)}>{(tag) => <TagChip tag={tag()} count={r().count} />}</Show>}
               </For>
             </div>
           </Show>
@@ -105,10 +108,11 @@ export function DishPage() {
             <h2 class="text-sm font-semibold text-stone-600">この料理の予定</h2>
             <button
               type="button"
-              class="flex min-h-11 items-center pl-3 text-sm font-semibold text-brand-600"
+              class="flex min-h-11 items-center gap-1 pl-3 text-sm font-semibold text-brand-600"
               onClick={() => setPlanning(true)}
             >
-              ＋ 献立に追加
+              <Icon name="plus" class="size-4" />
+              献立に追加
             </button>
           </div>
           <Show
@@ -179,11 +183,15 @@ export function DishPage() {
                     </Show>
                     <div class="min-w-0 flex-1">
                       <p class="text-sm font-medium">{formatDay(log().cookedOn)}</p>
-                      <LogRatings ratings={log().ratings} members={data().members} />
+                      <LogReactions log={log()} members={data().members} tags={tags().tags} />
                       <LogCooks cooks={log().cooks} members={data().members} />
-                      <Show when={log().comment}>
-                        <p class="mt-0.5 text-sm text-stone-500">{log().comment}</p>
-                      </Show>
+                      <button
+                        type="button"
+                        class="-ml-3 min-h-11 rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
+                        onClick={() => setReactingTo(log())}
+                      >
+                        自分の反応
+                      </button>
                       <LogPhotoActions logId={log().id} photoKey={log().photoKey} />
                     </div>
                     <ConfirmButton
@@ -197,6 +205,15 @@ export function DishPage() {
             </ul>
           </Show>
         </section>
+        <Show when={reactingTo()}>
+          {(log) => (
+            <MyReactionSheet
+              log={log()}
+              title={`${formatDay(log().cookedOn)} ${dishLabel(dish().name)}`}
+              onClose={() => setReactingTo(null)}
+            />
+          )}
+        </Show>
         <Show when={planning()}>
           <PickDaySheet dishId={dish().id} dishName={dish().name} onClose={() => setPlanning(false)} />
         </Show>

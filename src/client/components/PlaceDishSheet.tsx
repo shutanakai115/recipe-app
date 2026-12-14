@@ -2,28 +2,24 @@ import { For, Show, createMemo, createSignal, flush } from 'solid-js'
 import { daysAgoText, formatDay, localToday } from '~/lib/dates'
 import { type SortKey, rankDishes } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
+import { filterDishes, foldKana, searchWords } from '~/lib/search'
+import { DEFAULT_MEAL_NAME } from '~/lib/tags'
+import type { DishSummary } from '~/worker/queries'
 import { client, errorMessage, getChoices, send } from '../api'
 import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
+import { DishFinder } from './DishFinder'
+import { Icon } from './Icon'
 import { DishName, dishInitial } from './LinkBadge'
 import { Sheet } from './Sheet'
 import { SortTabs } from './SortTabs'
-import { StarsValue } from './Stars'
+import { LikedCount, TagPicker } from './Tags'
 
 const SUGGEST_SHOWN = 3
 
-type Choice = {
-  id: string
-  name: string
-  referenceUrl: string | null
-  avgRating: number | null
-  lastCookedOn: string | null
-  count: number
-  photoKey: string | null
-}
-
-// その日の献立に料理を追加するシート。どの日の「＋ 献立に追加」からも、空の日を押しても同じこれを開く。
-// 上から「おすすめ」、検索、全部の料理(並びを選べる)。検索した名前が無ければ、新しい料理として追加できる。1回押せば追加する
+// その日の献立に料理を追加するシート。どの日の「献立に追加」からも、空の日を押しても同じこれを開く。
+// 上から時間(初めは夕食)、「おすすめ」、検索(言葉とタグ)、全部の料理(並びを選べる)。
+// 検索した名前が無ければ、新しい料理として追加できる。1回押せば追加する
 export function PlaceDishSheet(props: { date: string; onClose: () => void }) {
   return (
     <Sheet title={`${formatDay(props.date)}の献立に追加`} onClose={props.onClose}>
@@ -38,19 +34,21 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
   const data = createMemo(() => getChoices(props.date))
   const today = localToday()
   const [query, setQuery] = createSignal('')
-  const [sort, setSort] = createSignal<SortKey>('rating')
+  const [tagIds, setTagIds] = createSignal<string[]>([])
+  const [sort, setSort] = createSignal<SortKey>('liked')
+  const [meal, setMeal] = createSignal<string[]>(() => {
+    const dinner = data().tags.find((t) => t.kind === 'meal' && t.name === DEFAULT_MEAL_NAME)
+    return dinner ? [dinner.id] : []
+  })
   const [offset, setOffset] = createSignal(0)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
   let suggestList: HTMLUListElement | undefined
 
   const q = () => query().trim()
-  const matches = createMemo(() => {
-    const text = q().toLowerCase()
-    const found = text ? data().dishes.filter((d) => d.name.toLowerCase().includes(text)) : data().dishes
-    return rankDishes(found, { sort: sort() })
-  })
-  const exact = () => data().dishes.some((d) => d.name === q())
+  const searching = () => q() !== '' || tagIds().length > 0
+  const matches = createMemo(() => rankDishes(filterDishes(data().dishes, searchWords(query()), tagIds()), sort()))
+  const exact = () => data().dishes.some((d) => foldKana(d.name) === foldKana(q()))
   const shown = createMemo(() => {
     const list = data().suggestions
     if (list.length <= SUGGEST_SHOWN) return list
@@ -87,7 +85,9 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      await send(() => client.api.plans.$post({ json: { plannedOn: props.date, ...dish } }))
+      await send(() =>
+        client.api.plans.$post({ json: { plannedOn: props.date, mealTagId: meal()[0] ?? null, ...dish } }),
+      )
       props.onDone()
     } catch (e) {
       setError(errorMessage(e))
@@ -95,12 +95,14 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     }
   }
 
-  const detail = (d: Choice) =>
+  const detail = (d: DishSummary) =>
     d.count === 0 ? '未記録' : `${d.count}回${d.lastCookedOn ? `・${daysAgoText(d.lastCookedOn, today)}` : ''}`
 
   return (
     <div class="flex flex-col gap-4">
-      <Show when={!q() && data().suggestions.length > 0}>
+      <TagPicker kind="meal" multiple={false} selected={meal()} onChange={setMeal} label="時間" />
+
+      <Show when={!searching() && data().suggestions.length > 0}>
         <section aria-label="おすすめ">
           <div class="mb-1 flex items-center justify-between">
             <h3 class="text-sm font-semibold text-stone-600">おすすめ</h3>
@@ -114,11 +116,13 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
               </button>
             </Show>
           </div>
-          <p class="mb-2 text-xs text-stone-500">★4以上・2週間以上作っていない・前後1週間に予定の無い料理</p>
+          <p class="mb-2 text-xs text-stone-500">
+            また食べたいかお気に入りが付いていて苦手の無い、2週間以上作っていない・前後1週間に予定の無い料理
+          </p>
           <ul ref={(el) => (suggestList = el)} class="flex flex-col gap-2 [perspective:700px]">
             <For keyed={(item) => item.id} each={shown()}>
               {(dish) => (
-                <li data-suggest>
+                <li data-suggest={dish().id}>
                   <button
                     type="button"
                     disabled={busy()}
@@ -132,7 +136,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                       </span>
                       <span class="text-xs text-stone-500">{detail(dish())}</span>
                     </span>
-                    <StarsValue value={dish().avgRating} class="font-semibold" />
+                    <LikedCount liked={dish().liked} class="font-semibold" />
                   </button>
                 </li>
               )}
@@ -142,23 +146,22 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
       </Show>
 
       <section aria-label="料理をさがす">
-        <input
-          type="search"
-          aria-label="料理名でさがす"
-          placeholder="料理名でさがす・新しい名前"
-          autocomplete="off"
-          class="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500"
-          value={query()}
-          onInput={(e) => setQuery(e.currentTarget.value)}
+        <DishFinder
+          tags={data().tags}
+          text={query()}
+          onText={setQuery}
+          tagIds={tagIds()}
+          onTags={setTagIds}
+          placeholder="料理名・材料・メモ・コメント・新しい名前"
         />
         <Show when={q() && !exact()}>
           <button
             type="button"
             disabled={busy()}
-            class="mt-2 flex min-h-12 w-full items-center rounded-xl border border-dashed border-brand-500 bg-brand-50 px-3 text-left font-semibold text-brand-700"
+            class="mt-2 flex min-h-12 w-full items-center gap-1 rounded-xl border border-dashed border-brand-500 bg-brand-50 px-3 text-left font-semibold text-brand-700"
             onClick={() => void place({ name: q() })}
           >
-            ＋「{q()}」を新しい料理として追加
+            <Icon name="plus" class="size-4" />「{q()}」を新しい料理として追加
           </button>
         </Show>
       </section>
@@ -166,12 +169,12 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
       <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
 
       <section aria-label="全部の料理">
-        <h3 class="mb-1 text-sm font-semibold text-stone-600">{q() ? 'さがした料理' : '全部の料理'}</h3>
+        <h3 class="mb-1 text-sm font-semibold text-stone-600">{searching() ? 'さがした料理' : '全部の料理'}</h3>
         <div class="mb-2">
           <SortTabs value={sort()} onChange={setSort} />
         </div>
         <Show when={matches().length > 0} fallback={<p class="py-2 text-sm text-stone-400">見つかりませんでした</p>}>
-          <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
+          <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white" data-choices>
             <For keyed={(item) => item.id} each={matches()}>
               {(dish) => (
                 <li>
@@ -180,6 +183,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                     disabled={busy()}
                     class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left active:bg-stone-50"
                     onClick={() => void place({ dishId: dish().id })}
+                    data-choice={dish().name}
                   >
                     <ChoiceThumb dish={dish()} class="size-10" />
                     <span class="min-w-0 flex-1">
@@ -188,7 +192,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                       </span>
                       <span class="text-xs text-stone-500">{detail(dish())}</span>
                     </span>
-                    <StarsValue value={dish().avgRating} />
+                    <LikedCount liked={dish().liked} />
                   </button>
                 </li>
               )}
@@ -201,7 +205,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
 }
 
 // 料理の写真(記録の写真、無ければ料理の写真)。無ければ頭文字。行ごと押すと追加するので、写真は押せない飾り
-function ChoiceThumb(props: { dish: Choice; class: string }) {
+function ChoiceThumb(props: { dish: DishSummary; class: string }) {
   return (
     <Show
       when={props.dish.photoKey}

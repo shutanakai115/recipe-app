@@ -265,7 +265,7 @@ function ItemRow(props: { row: ShoppingRow; waiting: boolean; onMark: (row: Shop
           {props.row.name}
           <Show when={props.row.sources.length > 1 || (done() && props.row.sources.length > 0)}>
             <span class="block text-xs text-stone-500 no-underline">
-              {props.row.sources.map((s) => dishLabel(s.dishName)).join('・')}の分
+              {[...new Set(props.row.sources.map((s) => dishLabel(s.dishName)))].join('・')}の分
             </span>
           </Show>
         </span>

@@ -1,4 +1,5 @@
 import { Show } from 'solid-js'
+import { Icon } from './Icon'
 import { NO_NAME } from '~/lib/dishes'
 import { type LinkKind, classifyLink } from '~/lib/link'
 
@@ -33,7 +34,10 @@ export function ReferenceLink(props: { url: string }) {
       class="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm active:bg-stone-100"
     >
       <LinkBadge url={props.url} />
-      <span class="text-brand-700">レシピを開く ↗</span>
+      <span class="flex items-center gap-1 text-brand-700">
+        レシピを開く
+        <Icon name="external" class="size-4" />
+      </span>
     </a>
   )
 }

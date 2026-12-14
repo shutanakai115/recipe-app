@@ -4,6 +4,7 @@ import { DEFAULT_DISH_SERVINGS, dishLabel } from '~/lib/dishes'
 import { client, send } from '../api'
 import { Title } from '../components/Boundary'
 import { DishForm } from '../components/DishForm'
+import { Icon } from '../components/Icon'
 import { PickDay } from '../components/PickDaySheet'
 import { uploadDishPhoto } from '../photo-upload'
 
@@ -17,8 +18,9 @@ export function NewDishPage() {
   return (
     <main class="px-4 pt-4">
       <Title text="料理を登録" />
-      <a href="/dishes" class="flex min-h-11 w-fit items-center pr-3 text-sm text-stone-500">
-        ← 料理の一覧
+      <a href="/dishes" class="flex min-h-11 w-fit items-center gap-0.5 pr-3 text-sm text-stone-500">
+        <Icon name="chevronLeft" class="size-4" />
+        料理の一覧
       </a>
       <h1 class="mb-4 mt-1 text-xl font-bold">料理を登録</h1>
       <NewDishFlow sharedUrl={sharedUrl} onFinish={(to) => navigate(to)} />
@@ -43,6 +45,7 @@ export function NewDishFlow(props: { sharedUrl: string; onFinish: (to: string) =
             ingredients: [],
             memo: null,
             ownPhotoKey: null,
+            tagIds: [],
           }}
           importInitialLink
           submitLabel="登録する"

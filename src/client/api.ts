@@ -103,6 +103,14 @@ export const getPlan = query(
   'plan',
 )
 
+// 前の日までの、状態の付いていない予定。date は画面の今日
+export const getPlansToAsk = query(
+  (date: string) => call(client.api.plans['to-ask'].$get({ query: { date } })),
+  'plans-to-ask',
+)
+
+export const getTags = query(() => call(client.api.tags.$get()), 'tags')
+
 export const getShopping = query(() => call(client.api.shopping.$get()), 'shopping')
 
 export const getIngredientCatalog = query(() => call(client.api.dishes.ingredients.$get()), 'ingredient-catalog')

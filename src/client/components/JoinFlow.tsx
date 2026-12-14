@@ -9,6 +9,7 @@ import {
   send,
   setSignedOut,
 } from '../api'
+import { Icon } from './Icon'
 
 const inputClass =
   'w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500'
@@ -94,7 +95,8 @@ export function JoinFlow(props: {
             class={option(choice() === NEW)}
             onClick={() => setChoice(NEW)}
           >
-            ＋ 新しい人
+            <Icon name="plus" class="size-4" />
+            新しい人
           </button>
           <Show when={choice() === NEW}>
             <input
