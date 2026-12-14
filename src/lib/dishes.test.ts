@@ -42,6 +42,10 @@ describe('rankDishes', () => {
     ])
   })
 
+  test('sort が無ければ rating', () => {
+    expect(names(rankDishes(dishes, {}))[0]).toBe('麻婆豆腐')
+  })
+
   test('count は回数の多い順', () => {
     expect(names(rankDishes(dishes, { sort: 'count' }))[0]).toBe('照り焼き')
   })
@@ -62,8 +66,8 @@ describe('rankDishes', () => {
 })
 
 describe('parseDishesSearch', () => {
-  test('知らない sort は rating、範囲外の min は捨てる', () => {
-    expect(parseDishesSearch({ sort: 'x', min: '9', q: '  ' })).toEqual({ sort: 'rating' })
+  test('知らない sort・範囲外の min・空の q は捨てる', () => {
+    expect(parseDishesSearch({ sort: 'x', min: '9', q: '  ' })).toEqual({})
   })
 
   test('有効な値は残す', () => {

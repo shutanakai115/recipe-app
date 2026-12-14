@@ -13,6 +13,11 @@ export function localToday(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
+// 「N日前」の基準日。SSR とブラウザで同じ値になるよう、端末ではなく日本時間で決める
+export function todayInJapan(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(now)
+}
+
 export function formatDay(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`)
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WEEKDAYS[d.getUTCDay()]})`

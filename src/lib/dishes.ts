@@ -1,7 +1,7 @@
 export const SORT_KEYS = ['rating', 'stale', 'count'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
 
-export type DishesSearch = { sort: SortKey; q?: string; min?: number }
+export type DishesSearch = { sort?: SortKey; q?: string; min?: number }
 
 export type MemberAverage = { memberId: string; avg: number }
 
@@ -16,11 +16,11 @@ export type DishSummary = {
 }
 
 export function parseDishesSearch(search: Record<string, unknown>): DishesSearch {
-  const sort = SORT_KEYS.find((k) => k === search.sort) ?? 'rating'
+  const sort = SORT_KEYS.find((k) => k === search.sort)
   const q = typeof search.q === 'string' && search.q.trim() ? search.q.trim() : undefined
   const min = Number(search.min)
   return {
-    sort,
+    ...(sort ? { sort } : {}),
     ...(q ? { q } : {}),
     ...(Number.isFinite(min) && min >= 1 && min <= 5 ? { min } : {}),
   }
@@ -41,7 +41,7 @@ const comparators: Record<SortKey, Compare[]> = {
 
 // 記録0件(未記録)の料理はどの並びでも末尾。min を指定すると平均★が min 未満と未記録を外す
 export function rankDishes(dishes: DishSummary[], search: Pick<DishesSearch, 'sort' | 'min'>) {
-  const order = comparators[search.sort]
+  const order = comparators[search.sort ?? 'rating']
   const compare: Compare = (a, b) => {
     for (const c of order) {
       const d = c(a, b)
