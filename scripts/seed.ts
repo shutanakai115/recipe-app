@@ -182,7 +182,7 @@ const lines: string[] = [
   `DELETE FROM households WHERE id = ${q(HOUSEHOLD)};`,
   `INSERT INTO households (id, name, created_at) VALUES (${q(HOUSEHOLD)}, 'わが家', 0);`,
   `INSERT INTO members (id, household_id, name, sort_order, created_at) VALUES ${MEMBERS.map(
-    (m, i) => `(${q(m.id)}, ${q(HOUSEHOLD)}, ${q(m.name)}, ${i}, 0)`,
+    (m, i) => `(${q(m.id)}, ${q(HOUSEHOLD)}, ${q(m.name)}, 0, ${i})`,
   ).join(', ')};`,
 ]
 

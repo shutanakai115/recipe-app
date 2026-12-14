@@ -15,11 +15,11 @@ export type LogEntry = {
   comment: string | null
   photoKey: string | null
   ratings: { memberId: string; rating: number }[]
-  // 作った人の member id。メンバーの並び順
+  // 作った人の member id。メンバーの足した順
   cooks: string[]
 }
 
-// 外していないメンバーを並び順で先に、外したメンバーをそのあとに返す
+// 外していないメンバーを足した順で先に、外したメンバーをそのあとに返す
 export function listMembers(db: Db, householdId: string): Promise<Member[]> {
   return db
     .select({
@@ -29,7 +29,7 @@ export function listMembers(db: Db, householdId: string): Promise<Member[]> {
     })
     .from(members)
     .where(eq(members.householdId, householdId))
-    .orderBy(sql`${members.archivedAt} is not null`, asc(members.sortOrder), asc(members.createdAt))
+    .orderBy(sql`${members.archivedAt} is not null`, asc(members.createdAt))
 }
 
 export const activeOnly = (list: Member[]) => list.filter((m) => !m.archived)
@@ -71,7 +71,7 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
       .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
       .innerJoin(members, eq(members.id, logRatings.memberId))
       .where(inHousehold)
-      .orderBy(asc(members.sortOrder)),
+      .orderBy(asc(members.createdAt)),
     db
       .select({ logId: cookLogCooks.logId, memberId: cookLogCooks.memberId })
       .from(cookLogCooks)
@@ -79,7 +79,7 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
       .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
       .innerJoin(members, eq(members.id, cookLogCooks.memberId))
       .where(inHousehold)
-      .orderBy(asc(members.sortOrder)),
+      .orderBy(asc(members.createdAt)),
   ])
   const ratingsByLog = groupBy(ratings, ({ memberId, rating }) => ({ memberId, rating }))
   const cooksByLog = groupBy(cooks, (c) => c.memberId)
@@ -111,10 +111,10 @@ export const dishStats = {
   avgRating: sql<
     number | null
   >`(select avg(r.rating) from log_ratings r join cook_logs l on l.id = r.log_id where l.dish_id = dishes.id)`,
-  // その料理で一番新しい写真(一覧のカードのサムネイル)
+  // その料理に出す写真。作った記録の一番新しい写真、無ければ料理の写真
   photoKey: sql<
     string | null
-  >`(select l.photo_key from cook_logs l where l.dish_id = dishes.id and l.photo_key is not null order by l.cooked_on desc, l.created_at desc limit 1)`,
+  >`coalesce((select l.photo_key from cook_logs l where l.dish_id = dishes.id and l.photo_key is not null order by l.cooked_on desc, l.created_at desc limit 1), dishes.photo_key)`,
 }
 
 // その料理のいちばん近い、まだ作っていない予定の日(from 以降)

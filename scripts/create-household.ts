@@ -18,7 +18,7 @@ export function householdSql(name: string, memberNames: string[], now = Date.now
     `INSERT INTO households (id, name, created_at) SELECT ${q(newId)}, ${q(name)}, ${now} WHERE NOT EXISTS (SELECT 1 FROM households WHERE name = ${q(name)});`,
     ...memberNames.map(
       (member, i) =>
-        `INSERT INTO members (id, household_id, name, sort_order, created_at) SELECT ${q(crypto.randomUUID())}, ${q(newId)}, ${q(member)}, ${i}, ${now} WHERE ${householdId} = ${q(newId)};`,
+        `INSERT INTO members (id, household_id, name, sort_order, created_at) SELECT ${q(crypto.randomUUID())}, ${q(newId)}, ${q(member)}, 0, ${now + i} WHERE ${householdId} = ${q(newId)};`,
     ),
   ]
   return { lines, householdId }

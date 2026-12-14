@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
-import { MAX_MEMBERS, moveItem } from '~/lib/members'
+import { MAX_MEMBERS } from '~/lib/members'
 import type { Member } from '~/worker/queries'
 import {
   client,
@@ -85,15 +85,6 @@ function MembersSection(props: { members: Member[] }) {
     )
   }
 
-  const move = (index: number, delta: -1 | 1) => {
-    const ids = moveItem(
-      active().map((m) => m.id),
-      index,
-      delta,
-    )
-    void run(() => send(() => client.api.members.order.$put({ json: { ids } })), '並び順を変えました')
-  }
-
   const add = async (event: SubmitEvent) => {
     event.preventDefault()
     const ok = await run(
@@ -123,24 +114,6 @@ function MembersSection(props: { members: Member[] }) {
                 value={member().name}
                 onChange={(e) => rename(member(), e.currentTarget.value)}
               />
-              <button
-                type="button"
-                aria-label="上へ"
-                disabled={busy() || i() === 0}
-                class="size-11 shrink-0 rounded-lg text-stone-500 active:bg-stone-100 disabled:text-stone-200"
-                onClick={() => move(i(), -1)}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                aria-label="下へ"
-                disabled={busy() || i() === active().length - 1}
-                class="size-11 shrink-0 rounded-lg text-stone-500 active:bg-stone-100 disabled:text-stone-200"
-                onClick={() => move(i(), 1)}
-              >
-                ↓
-              </button>
               <Show when={active().length > 1}>
                 <ConfirmButton
                   label="外す"
