@@ -5,10 +5,12 @@ import { linkFromText, normalizeLink } from '~/lib/link'
 import { photoUrl } from '~/lib/photos'
 import { errorMessage, importImage, importRecipe } from '../api'
 import { type ResizedPhoto, resizePhoto } from '../photo-upload'
+import { Boundary } from './Boundary'
 import { IngredientEditor } from './IngredientEditor'
 import { LinkBadge } from './LinkBadge'
 import { PhotoPicker } from './Photo'
 import { ServingsStepper } from './Sheet'
+import { TagPicker } from './Tags'
 
 const inputClass =
   'w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500'
@@ -21,6 +23,8 @@ export type DishFormValues = {
   memo: string | null
   // 料理そのものの写真(記録の写真ではない方)
   ownPhotoKey: string | null
+  // 品目のタグ(主食・主菜など)
+  tagIds: string[]
 }
 
 // 料理の写真をどうするか。保存のときに料理を書いてから送る
@@ -44,6 +48,7 @@ export function DishForm(props: {
   const [servings, setServings] = createSignal(() => props.initial.servings)
   const [rows, setRows] = createSignal<IngredientRow[]>(() => props.initial.ingredients.map(ingredientToRow))
   const [memo, setMemo] = createSignal(() => props.initial.memo ?? '')
+  const [tagIds, setTagIds] = createSignal<string[]>(() => props.initial.tagIds)
   const [photo, setPhoto] = createSignal<PhotoState>({ kind: 'keep' })
   const [photoBusy, setPhotoBusy] = createSignal(false)
   const [pasteNote, setPasteNote] = createSignal<string | null>(null)
@@ -188,6 +193,7 @@ export function DishForm(props: {
           servings: servings(),
           ingredients: ingredients.value,
           memo: memo(),
+          tagIds: tagIds(),
         },
         change,
       )
@@ -272,7 +278,7 @@ export function DishForm(props: {
           </Show>
           <div class="flex flex-wrap items-center gap-x-1">
             <PhotoPicker
-              label={photoBusy() ? '縮めています…' : shownPhoto() ? '写真を差し替える' : '＋ 写真を選ぶ'}
+              label={photoBusy() ? '縮めています…' : shownPhoto() ? '写真を差し替える' : '写真を選ぶ'}
               disabled={photoBusy()}
               onPick={(file) => void pickPhoto(file)}
             />
@@ -288,6 +294,10 @@ export function DishForm(props: {
           </div>
         </div>
       </div>
+
+      <Boundary>
+        <TagPicker kind="course" multiple selected={tagIds()} onChange={setTagIds} label="品目(いくつでも)" />
+      </Boundary>
 
       <div class="flex items-center justify-between gap-2">
         <span class="text-sm font-medium text-stone-600">何人分のレシピ</span>

@@ -71,6 +71,34 @@
       "when": 1797264090590,
       "tag": "0009_household_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797265270994,
+      "tag": "0010_shopping_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797265277868,
+      "tag": "0011_shopping_drop_old",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797265787013,
+      "tag": "0012_tags_reactions_outcome",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797265795433,
+      "tag": "0013_drop_log_ratings",
+      "breakpoints": true
     }
   ]
 }

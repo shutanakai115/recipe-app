@@ -2,6 +2,7 @@ import { Errored, For, Loading, Show, createMemo, createSignal, flush } from 'so
 import { type KnownIngredient, suggestIngredients } from '~/lib/ingredient-catalog'
 import { type IngredientRow, ingredientToRow, parseIngredientText } from '~/lib/ingredients'
 import { getIngredientCatalog } from '../api'
+import { Icon } from './Icon'
 
 const cell =
   'min-h-11 min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-base outline-none focus:border-brand-500'
@@ -71,7 +72,7 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
                   class="flex size-11 items-center justify-center rounded-lg text-lg text-stone-400 active:bg-stone-100"
                   onClick={() => remove(i)}
                 >
-                  ×
+                  <Icon name="x" class="size-5" />
                 </button>
               </li>
             )}

@@ -4,9 +4,8 @@ import { DishesPage } from './pages/Dishes'
 import { EditDishPage } from './pages/EditDish'
 import { HomePage } from './pages/Home'
 import { JoinPage } from './pages/Join'
-import { MakeListPage } from './pages/MakeList'
 import { NewDishPage } from './pages/NewDish'
-import { DaysRedirect, PlanRedirect, RecordRedirect } from './pages/Redirects'
+import { DaysRedirect, PlanRedirect, RecordRedirect, ShoppingNewRedirect } from './pages/Redirects'
 import { SettingsPage } from './pages/Settings'
 import { ShoppingPage } from './pages/Shopping'
 
@@ -23,7 +22,7 @@ export const Router = createRouter({
     { path: '/dishes/:id', component: DishPage },
     { path: '/dishes/:id/edit', component: EditDishPage },
     { path: '/shopping', component: ShoppingPage },
-    { path: '/shopping/new', component: MakeListPage },
+    { path: '/shopping/new', component: ShoppingNewRedirect },
     { path: '/settings', component: SettingsPage },
     { path: '/record', component: RecordRedirect },
     { path: '/plan', component: PlanRedirect },

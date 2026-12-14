@@ -2,28 +2,43 @@ import { For, Show, createMemo, createSignal } from 'solid-js'
 import { formatDay } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
-import { MULTI_GROUP, type ShoppingGroup, type ShoppingRow, applyMarks, arrangeShopping } from '~/lib/shopping'
+import {
+  MULTI_GROUP,
+  type MarkState,
+  type ShoppingGroup,
+  type ShoppingRange,
+  type ShoppingRow,
+  arrangeShopping,
+  shoppingRows,
+  toggledState,
+} from '~/lib/shopping'
 import { client, errorMessage, getShopping, send } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { Icon } from '../components/Icon'
 import { vtName, withViewTransition } from '../motion'
 import { online } from '../pwa'
-import { markItem, pendingMarks } from '../sync'
+import { setShoppingRange, shoppingRange } from '../shopping-range'
+import { markRow, pendingMarks } from '../sync'
 
 const inputClass =
   'w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500'
 
-type Item = ShoppingRow & { pending: boolean }
+const ranges: { value: ShoppingRange; label: string }[] = [
+  { value: 'week', label: '今週' },
+  { value: 'all', label: '全部' },
+]
 
-// 買い物リスト。料理ごとのまとまりと「その他」、印を付けた物は下の「買った物」へ沈む。
+// 買い物リスト。今日以降のまだ作っていない予定の材料(人数分に計算し直して合計した物)と、手で足した物。
+// 料理ごとのまとまりと「その他」、買った物は下の「買った物」へ沈み、家にある物は「家にある物」にたたむ。
 // 印はオフラインでも付けられ、端末に貯めてつながったら送る
 export function ShoppingPage() {
   const data = createMemo(() => getShopping())
-  const shown = createMemo(() => arrangeShopping(applyMarks(data().items, pendingMarks())))
+  const shown = createMemo(() => arrangeShopping(shoppingRows(data(), pendingMarks(), shoppingRange())))
   const left = () => shown().groups.reduce((n, g) => n + g.items.length, 0)
   const waiting = () => pendingMarks().length > 0 && !online()
   const [text, setText] = createSignal('')
-  // 手で足す欄は「＋ 品目を足す」を押したときだけ出す(いつも出ていると検索の欄と間違えやすい)
+  // 手で足す欄は「品目を足す」を押したときだけ出す(いつも出ていると検索の欄と間違えやすい)
   const [adding, setAdding] = createSignal(false)
   const [sending, setSending] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
@@ -44,8 +59,8 @@ export function ShoppingPage() {
     }
   }
 
-  const toggle = (item: Item) => {
-    void withViewTransition(() => markItem(item.id, item.checkedAt === null))
+  const mark = (row: ShoppingRow, state: MarkState) => {
+    void withViewTransition(() => markRow(row.markIds, state))
   }
 
   const clearBought = () => send(() => client.api.shopping.checked.$delete())
@@ -53,29 +68,48 @@ export function ShoppingPage() {
   return (
     <main class="px-4 pt-4">
       <Title text="買い物" />
-      <div class="mb-3 flex items-baseline justify-between">
+      <div class="mb-3 flex items-center justify-between gap-2">
         <h1 class="text-xl font-bold">買い物</h1>
-        <Boundary>
-          <p class="text-sm text-stone-500">残り {left()}品</p>
-        </Boundary>
+        <div class="flex items-center gap-3">
+          <Boundary>
+            <p class="text-sm text-stone-500" data-left>
+              残り {left()}品
+            </p>
+          </Boundary>
+          <div class="flex shrink-0 rounded-xl bg-stone-200 p-1 text-sm" role="group" aria-label="期間">
+            <For each={ranges}>
+              {(r) => (
+                <button
+                  type="button"
+                  aria-pressed={shoppingRange() === r.value ? 'true' : 'false'}
+                  class={[
+                    'min-h-10 rounded-lg px-3',
+                    shoppingRange() === r.value ? 'bg-white font-semibold shadow-sm' : 'text-stone-600',
+                  ]}
+                  onClick={() => setShoppingRange(r.value)}
+                >
+                  {r.label}
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
       </div>
+      <p class="mb-3 text-xs text-stone-500">
+        {shoppingRange() === 'week' ? '今週(土曜まで)' : '今日から先'}の、まだ作っていない献立の材料です。献立を足すと増え、やめると減ります
+      </p>
 
       <div class="mb-4 flex flex-col gap-2">
-        <a
-          href="/shopping/new"
-          class="flex min-h-12 items-center justify-center rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700"
-        >
-          献立から買い物リストを作る
-        </a>
         <Show
           when={adding()}
           fallback={
             <button
               type="button"
-              class="flex min-h-11 items-center self-start rounded-lg px-1 text-sm font-semibold text-brand-600 active:bg-brand-50"
+              class="flex min-h-11 items-center gap-1 self-start rounded-lg px-1 text-sm font-semibold text-brand-600 active:bg-brand-50"
               onClick={() => setAdding(true)}
             >
-              ＋ 品目を足す
+              <Icon name="plus" class="size-4" />
+              品目を足す
             </button>
           }
         >
@@ -121,7 +155,7 @@ export function ShoppingPage() {
 
       <Boundary>
         <Show
-          when={shown().groups.length > 0 || shown().bought.length > 0}
+          when={shown().groups.length + shown().bought.length + shown().home.length > 0}
           fallback={<p class="py-10 text-center text-sm text-stone-400">買う物はありません</p>}
         >
           <div class="flex flex-col gap-4">
@@ -132,13 +166,16 @@ export function ShoppingPage() {
                     <GroupHeading group={group()} />
                   </h2>
                   <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
-                    <For keyed={(item) => item.id} each={group().items}>
-                      {(item) => <ItemRow item={item()} waiting={waiting()} onToggle={toggle} />}
+                    <For keyed={(row) => row.id} each={group().items}>
+                      {(row) => <ItemRow row={row()} waiting={waiting()} onMark={mark} />}
                     </For>
                   </ul>
                 </section>
               )}
             </For>
+            <Show when={shown().groups.length === 0}>
+              <p class="py-4 text-center text-sm text-stone-400">まだ買っていない物はありません</p>
+            </Show>
 
             <Show when={shown().bought.length > 0}>
               <section>
@@ -147,11 +184,25 @@ export function ShoppingPage() {
                   <ConfirmButton label="買った物を消す" confirmLabel="消す" onConfirm={clearBought} />
                 </div>
                 <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-stone-100/60">
-                  <For keyed={(item) => item.id} each={shown().bought}>
-                    {(item) => <ItemRow item={item()} waiting={waiting()} onToggle={toggle} />}
+                  <For keyed={(row) => row.id} each={shown().bought}>
+                    {(row) => <ItemRow row={row()} waiting={waiting()} onMark={mark} />}
                   </For>
                 </ul>
               </section>
+            </Show>
+
+            <Show when={shown().home.length > 0}>
+              <details class="rounded-xl border border-stone-200 bg-white" data-home-items>
+                <summary class="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-3 text-sm font-semibold text-stone-600">
+                  <span>家にある物 {shown().home.length}品</span>
+                  <Icon name="chevronDown" class="size-4 text-stone-400" />
+                </summary>
+                <ul class="divide-y divide-stone-200 border-t border-stone-200">
+                  <For keyed={(row) => row.id} each={shown().home}>
+                    {(row) => <ItemRow row={row()} waiting={waiting()} onMark={mark} />}
+                  </For>
+                </ul>
+              </details>
             </Show>
           </div>
         </Show>
@@ -161,67 +212,99 @@ export function ShoppingPage() {
 }
 
 // まとまりの見出し。1つの料理のまとまりは、その料理の詳細へ開ける
-function GroupHeading(props: { group: ShoppingGroup<Item> }) {
-  const source = () => (props.group.key && props.group.key !== MULTI_GROUP ? props.group.items[0]?.sources[0] : undefined)
+function GroupHeading(props: { group: ShoppingGroup<ShoppingRow> }) {
   return (
     <Show
-      when={source()}
+      when={props.group.key && props.group.key !== MULTI_GROUP ? props.group : null}
       fallback={props.group.key === MULTI_GROUP ? 'いくつかの料理に使う物' : 'その他'}
     >
-      {(s) => (
+      {(g) => (
         <a
-          href={`/dishes/${encodeURIComponent(s().dishId)}`}
+          href={`/dishes/${encodeURIComponent(g().dishId ?? '')}`}
           class="inline-flex min-h-11 items-center gap-2 pr-2 text-brand-700"
           data-group-link
         >
-          {dishLabel(s().dishName)}
-          <span class="text-xs font-normal text-stone-500">{formatDay(s().plannedOn)}</span>
-          <span aria-hidden="true">›</span>
+          {dishLabel(g().dishName ?? '')}
+          <span class="text-xs font-normal text-stone-500">{formatDay(g().plannedOn ?? '')}</span>
+          <Icon name="chevronRight" class="size-4" />
         </a>
       )}
     </Show>
   )
 }
 
-function ItemRow(props: { item: Item; waiting: boolean; onToggle: (item: Item) => void }) {
-  const checked = () => props.item.checkedAt !== null
+// 1行。行を押すと「買った」(買った物・家にある物はまだに戻す)、右の「家にある」で家にある物へ
+function ItemRow(props: { row: ShoppingRow; waiting: boolean; onMark: (row: ShoppingRow, state: MarkState) => void }) {
+  const done = () => props.row.state !== 'need'
   return (
-    <li style={{ 'view-transition-name': vtName('item', props.item.id) }} data-item-id={props.item.id}>
+    <li
+      class="flex items-stretch"
+      style={{ 'view-transition-name': vtName('item', props.row.id) }}
+      data-row={props.row.id}
+      data-state={props.row.state}
+    >
       <button
         type="button"
         role="checkbox"
-        aria-checked={checked() ? 'true' : 'false'}
-        class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left active:bg-stone-50"
-        onClick={() => props.onToggle(props.item)}
+        aria-checked={props.row.state === 'bought' ? 'true' : 'false'}
+        class="flex min-h-12 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left active:bg-stone-50"
+        onClick={() => props.onMark(props.row, toggledState(props.row))}
       >
         <span
           aria-hidden="true"
           class={[
-            'flex size-6 shrink-0 items-center justify-center rounded-md border-2 text-sm font-bold',
-            checked() ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-300 bg-white',
+            'flex size-6 shrink-0 items-center justify-center rounded-md border-2',
+            props.row.state === 'bought' ? 'border-brand-600 bg-brand-600 text-white' : 'border-stone-300 bg-white',
           ]}
         >
-          {checked() ? '✓' : ''}
+          <Show when={props.row.state === 'bought'}>
+            <Icon name="check" class="size-4" />
+          </Show>
         </span>
-        <span class={['min-w-0 flex-1 break-words', checked() ? 'text-stone-400 line-through' : '']}>
-          {props.item.text}
-          <Show when={props.item.sources.length > 1}>
+        <span class={['min-w-0 flex-1 break-words', props.row.state === 'bought' ? 'text-stone-400 line-through' : '']}>
+          {props.row.name}
+          <Show when={props.row.sources.length > 1 || (done() && props.row.sources.length > 0)}>
             <span class="block text-xs text-stone-500 no-underline">
-              {props.item.sources.map((s) => dishLabel(s.dishName)).join('・')}
+              {[...new Set(props.row.sources.map((s) => dishLabel(s.dishName)))].join('・')}の分
             </span>
           </Show>
         </span>
-        <Show when={amountLabel(props.item.amount, props.item.unit)}>
+        <Show when={amountLabel(props.row.amount, props.row.unit)}>
           {(label) => (
-            <span class={['shrink-0 tabular-nums', checked() ? 'text-stone-400' : 'font-semibold text-stone-700']}>
+            <span class={['shrink-0 tabular-nums', done() ? 'text-stone-400' : 'font-semibold text-stone-700']}>
               {label()}
             </span>
           )}
         </Show>
-        <Show when={props.item.pending && props.waiting}>
+        <Show when={props.row.pending && props.waiting}>
           <span class="shrink-0 text-xs text-amber-700">あとで送ります</span>
         </Show>
       </button>
+      <Show
+        when={props.row.state === 'need'}
+        fallback={
+          <Show when={props.row.state === 'home'}>
+            <button
+              type="button"
+              class="flex min-h-12 shrink-0 items-center gap-1 px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
+              onClick={() => props.onMark(props.row, null)}
+            >
+              <Icon name="undo" class="size-4" />
+              戻す
+            </button>
+          </Show>
+        }
+      >
+        <button
+          type="button"
+          aria-label={`${props.row.name}は家にある`}
+          class="flex min-h-12 shrink-0 items-center gap-1 border-l border-stone-100 px-3 text-sm text-stone-500 active:bg-stone-50"
+          onClick={() => props.onMark(props.row, 'home')}
+        >
+          <Icon name="home" class="size-4" />
+          家にある
+        </button>
+      </Show>
     </li>
   )
 }

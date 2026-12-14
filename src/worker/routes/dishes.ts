@@ -1,54 +1,18 @@
-import { and, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
-import { getDb } from '~/db/client'
-import { cookLogs, dishes, logRatings, mealPlans } from '~/db/schema'
+import { type Db, getDb } from '~/db/client'
+import { cookLogs, dishTags, dishes, mealPlans } from '~/db/schema'
 import { todayInJapan } from '~/lib/dates'
-import {
-  type DishInput,
-  type DishRequest,
-  type MemberAverage,
-  likePattern,
-  parseDishInput,
-  parseDishesSearch,
-  rankDishes,
-} from '~/lib/dishes'
+import { type DishInput, type DishRequest, parseDishInput, parseDishesSearch } from '~/lib/dishes'
 import { ingredientCatalog } from '~/lib/ingredient-catalog'
 import { readIngredients } from '~/lib/ingredients'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
-import {
-  activeOnly,
-  dishStats,
-  listLogs,
-  listMembers,
-  listPlans,
-  nextPlannedOn,
-} from '../queries'
+import { activeOnly, dishStats, listDishSummaries, listLogs, listMembers, listPlans, ownsTags } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 const cookedBy = (memberId: string) =>
   sql`exists (select 1 from cook_log_cooks c join cook_logs l on l.id = c.log_id where l.dish_id = dishes.id and c.member_id = ${memberId})`
-
-async function memberAveragesByDish(householdId: string) {
-  const rows = await getDb()
-    .select({
-      dishId: cookLogs.dishId,
-      memberId: logRatings.memberId,
-      avg: sql<number>`avg(${logRatings.rating})`,
-    })
-    .from(logRatings)
-    .innerJoin(cookLogs, eq(cookLogs.id, logRatings.logId))
-    .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
-    .where(eq(dishes.householdId, householdId))
-    .groupBy(cookLogs.dishId, logRatings.memberId)
-  const byDish = new Map<string, MemberAverage[]>()
-  for (const { dishId, memberId, avg } of rows) {
-    const list = byDish.get(dishId) ?? []
-    list.push({ memberId, avg })
-    byDish.set(dishId, list)
-  }
-  return byDish
-}
 
 async function findDish(householdId: string, id: string) {
   const [dish] = await getDb()
@@ -84,7 +48,13 @@ async function nameTaken(householdId: string, name: string, exceptId?: string) {
   return !!clash
 }
 
-const toRow = (input: DishInput) => ({ ...input, ingredients: JSON.stringify(input.ingredients) })
+const toRow = ({ tagIds: _tagIds, ...input }: DishInput) => ({ ...input, ingredients: JSON.stringify(input.ingredients) })
+
+// 品目のタグを付け直す(消してから付ける)。同じバッチで料理を書いたあとに流す
+const setCourseTags = (db: Db, dishId: string, tagIds: string[]) => [
+  db.delete(dishTags).where(eq(dishTags.dishId, dishId)),
+  ...(tagIds.length > 0 ? [db.insert(dishTags).values(tagIds.map((tagId) => ({ dishId, tagId })))] : []),
+]
 
 const owned = (householdId: string, id: string) => and(eq(dishes.id, id), eq(dishes.householdId, householdId))
 
@@ -93,47 +63,19 @@ const DUPLICATE = '同じ名前の料理がもうあります'
 
 export const dishRoutes = new Hono<AppEnv>()
   .use(requireSession)
+  // 料理の一覧。並び・言葉の検索・タグの絞り込みは画面で行う(src/lib/dishes.ts の rankDishes と src/lib/search.ts)
   .get(
     '/',
     validator('query', (query) => parseDishesSearch(query)),
     async (c) => {
-      const search = c.req.valid('query')
+      const { cook } = c.req.valid('query')
       const { householdId } = c.var.auth
       const db = getDb()
-      const pattern = search.q ? likePattern(search.q) : null
-      const [memberList, rows, averages] = await Promise.all([
+      const [memberList, dishList] = await Promise.all([
         listMembers(db, householdId),
-        db
-          .select({
-            id: dishes.id,
-            name: dishes.name,
-            referenceUrl: dishes.referenceUrl,
-            ...dishStats,
-            nextPlannedOn: nextPlannedOn(todayInJapan()),
-          })
-          .from(dishes)
-          .where(
-            and(
-              eq(dishes.householdId, householdId),
-              pattern
-                ? or(
-                    sql`${dishes.name} like ${pattern} escape '\\'`,
-                    sql`${dishes.ingredients} like ${pattern} escape '\\'`,
-                  )
-                : undefined,
-              search.cook ? cookedBy(search.cook) : undefined,
-            ),
-          ),
-        memberAveragesByDish(householdId),
+        listDishSummaries(db, householdId, todayInJapan(), cook ? cookedBy(cook) : undefined),
       ])
-      // 一覧のメンバー別平均は外していないメンバーだけ。全体の平均には外したメンバーの★も入る
-      const active = activeOnly(memberList)
-      const activeIds = new Set(active.map((m) => m.id))
-      const summaries = rows.map((r) => ({
-        ...r,
-        memberAverages: (averages.get(r.id) ?? []).filter((m) => activeIds.has(m.memberId)),
-      }))
-      return c.json({ members: active, dishes: rankDishes(summaries, search) }, 200)
+      return c.json({ members: activeOnly(memberList), dishes: dishList }, 200)
     },
   )
   // 料理を登録する(記録0件)
@@ -141,8 +83,10 @@ export const dishRoutes = new Hono<AppEnv>()
     const { householdId } = c.var.auth
     const input = c.req.valid('json')
     if (await nameTaken(householdId, input.name)) return fail(c, 409, DUPLICATE)
+    const db = getDb()
+    if (!(await ownsTags(db, householdId, 'course', input.tagIds))) return fail(c, 400, 'タグが見つかりません')
     const id = crypto.randomUUID()
-    await getDb().insert(dishes).values({ id, householdId, ...toRow(input) })
+    await db.batch([db.insert(dishes).values({ id, householdId, ...toRow(input) }), ...setCourseTags(db, id, input.tagIds)])
     return c.json({ ok: true as const, id }, 200)
   })
   // 材料を打つときの候補。その家の料理で前に使った材料の名前と単位
@@ -157,25 +101,18 @@ export const dishRoutes = new Hono<AppEnv>()
     const { householdId } = c.var.auth
     const id = c.req.param('id')
     const db = getDb()
-    const [dish, memberList, logs, averages, plans] = await Promise.all([
+    const [dish, [summary], memberList, logs, plans] = await Promise.all([
       findDish(householdId, id),
+      listDishSummaries(db, householdId, todayInJapan(), eq(dishes.id, id)),
       listMembers(db, householdId),
       listLogs(db, householdId, eq(cookLogs.dishId, id)),
-      memberAveragesByDish(householdId),
-      // この料理のまだ作っていない予定。過ぎた日のものも出す
-      listPlans(db, householdId, and(eq(mealPlans.dishId, id), isNull(mealPlans.cookLogId))),
+      // この料理のまだ状態の決まっていない予定。過ぎた日のものも出す
+      listPlans(db, householdId, and(eq(mealPlans.dishId, id), isNull(mealPlans.outcome))),
     ])
     // 他の家の料理も「無い」と同じ扱いにする
-    if (!dish) return fail(c, 404, NOT_FOUND)
-    return c.json(
-      {
-        dish: { ...dish, memberAverages: averages.get(dish.id) ?? [] },
-        members: memberList,
-        logs,
-        plans,
-      },
-      200,
-    )
+    if (!dish || !summary) return fail(c, 404, NOT_FOUND)
+    const { courseTagIds, reactions, liked } = summary
+    return c.json({ dish: { ...dish, tagIds: courseTagIds, reactions, liked }, members: memberList, logs, plans }, 200)
   })
   .put('/:id', jsonBody<DishRequest, DishInput>(parseDishInput), async (c) => {
     const { householdId } = c.var.auth
@@ -183,10 +120,12 @@ export const dishRoutes = new Hono<AppEnv>()
     const input = c.req.valid('json')
     if (!(await findDish(householdId, id))) return fail(c, 404, NOT_FOUND)
     if (await nameTaken(householdId, input.name, id)) return fail(c, 409, DUPLICATE)
-    await getDb()
-      .update(dishes)
-      .set(toRow(input))
-      .where(and(eq(dishes.id, id), eq(dishes.householdId, householdId)))
+    const db = getDb()
+    if (!(await ownsTags(db, householdId, 'course', input.tagIds))) return fail(c, 400, 'タグが見つかりません')
+    await db.batch([
+      db.update(dishes).set(toRow(input)).where(and(eq(dishes.id, id), eq(dishes.householdId, householdId))),
+      ...setCourseTags(db, id, input.tagIds),
+    ])
     return c.json({ ok: true as const }, 200)
   })
   .delete('/:id', async (c) => {

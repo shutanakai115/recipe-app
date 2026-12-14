@@ -42,3 +42,10 @@ export function DaysRedirect() {
   onSettled(() => navigate(dayHref(params.day, 'month'), { replace: true }))
   return null
 }
+
+// 前の版の「買い物リストを作る」。買い物リストは献立から自動でできるようになったので、買い物リストへ向ける
+export function ShoppingNewRedirect() {
+  const navigate = useNavigate()
+  onSettled(() => navigate('/shopping', { replace: true }))
+  return null
+}

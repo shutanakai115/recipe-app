@@ -1,22 +1,18 @@
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal, flush, onSettled } from 'solid-js'
 import { daysAgoText, daysBetween, formatDay, todayInJapan } from '~/lib/dates'
-import { type DishesSearch, type SortKey, parseDishesSearch, rankDishes } from '~/lib/dishes'
+import { type DishesSearch, type SortKey, parseDishesSearch, rankDishes, tagIdsOf } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
-import { getDish, getDishes } from '../api'
+import { filterDishes, searchWords } from '~/lib/search'
+import { getDish, getDishes, getTags } from '../api'
 import { Boundary, Title } from '../components/Boundary'
+import { DishFinder } from '../components/DishFinder'
+import { Icon } from '../components/Icon'
 import { DishName, LinkBadge, dishInitial } from '../components/LinkBadge'
 import { PickDaySheet } from '../components/PickDaySheet'
 import { SortTabs } from '../components/SortTabs'
-import { StarsValue } from '../components/Stars'
+import { LikedCount, TagChip } from '../components/Tags'
 import { reducedMotion, vtName, waitFor, withViewTransition } from '../motion'
-
-const minOptions = [
-  { value: undefined, label: '★すべて' },
-  { value: 3, label: '★3以上' },
-  { value: 4, label: '★4以上' },
-  { value: 4.5, label: '★4.5以上' },
-]
 
 // ご無沙汰の埃。最後に作ってから7日を過ぎると付きはじめ、120日でいちばん濃くなる。文字の後ろの地にだけ付ける
 const dustLevel = (days: number) => Math.max(0, Math.min(1, (days - 7) / 113))
@@ -42,23 +38,21 @@ const chip = (selected: boolean) => [
   selected ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-stone-300 bg-white text-stone-600',
 ]
 
+// 料理の一覧(タブの「料理」)。言葉とタグでさがし、並びを選べる。カードから料理の詳細へ、「献立に追加」で日を選んで献立に置く
 export function DishesPage() {
   const [params, setParams] = useSearchParams()
   const search = createMemo(() =>
-    parseDishesSearch({ sort: params.sort, q: params.q, min: params.min, cook: params.cook }),
+    parseDishesSearch({ sort: params.sort, q: params.q, tags: params.tags, cook: params.cook }),
   )
-  // 並びは画面で決める(サーバーの rankDishes と同じ規則)。切り替えたときにカードが新しい位置へ滑るよう、
-  // 読み直しを待たずに並べ替える
-  const fetchSearch = createMemo(() => {
-    const { sort: _sort, ...rest } = search()
-    return rest
-  })
-  const data = createMemo(() => getDishes(fetchSearch()))
-  const [sort, setSort] = createSignal<SortKey>(() => search().sort ?? 'rating')
-  const ranked = createMemo(() => rankDishes(data().dishes, { sort: sort(), min: search().min }))
+  // 作った人の絞り込みだけサーバーで行う。言葉・タグ・並びは画面で決める(読み直しを待たずに絞り、並べ替えでカードが新しい位置へ滑る)
+  const data = createMemo(() => getDishes(search().cook ? { cook: search().cook } : {}))
+  const tags = createMemo(() => getTags())
+  const [sort, setSort] = createSignal<SortKey>(() => search().sort ?? 'liked')
+  const [draft, setDraft] = createSignal(() => search().q ?? '')
+  const tagIds = () => tagIdsOf(search())
+  const ranked = createMemo(() => rankDishes(filterDishes(data().dishes, searchWords(draft()), tagIds()), sort()))
   const [sorting, setSorting] = createSignal(false)
   const [planFor, setPlanFor] = createSignal<{ name: string; id: string } | null>(null)
-  const [draft, setDraft] = createSignal(() => search().q ?? '')
   const navigate = useNavigate()
   const today = todayInJapan()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -67,10 +61,7 @@ export function DishesPage() {
 
   const update = (patch: Partial<DishesSearch>) => {
     const next = parseDishesSearch({ ...search(), ...patch })
-    setParams(
-      { sort: next.sort, q: next.q, min: next.min === undefined ? undefined : String(next.min), cook: next.cook },
-      { replace: true },
-    )
+    setParams({ sort: next.sort, q: next.q, tags: next.tags, cook: next.cook }, { replace: true })
   }
 
   const onSearchInput = (value: string) => {
@@ -79,7 +70,8 @@ export function DishesPage() {
     timer = setTimeout(() => update({ q: value }), 250)
   }
 
-  const memberName = (id: string) => data().members.find((m) => m.id === id)?.name ?? '?'
+  const onTags = (ids: string[]) => update({ tags: ids.join(',') })
+  const tagOf = (id: string) => tags().tags.find((t) => t.id === id)
 
   // 並び替え: 切り替えるとカードが新しい位置へ滑る。動かす間だけ各カードに名前を付ける
   const changeSort = async (key: SortKey) => {
@@ -107,36 +99,28 @@ export function DishesPage() {
         <h1 class="text-xl font-bold">料理の一覧</h1>
         <a
           href="/dishes/new"
-          class="-mr-1 flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
+          class="-mr-1 flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
         >
-          ＋ 料理
+          <Icon name="plus" class="size-4" />
+          料理
         </a>
       </div>
 
-      <input
-        type="search"
-        placeholder="料理名・材料でさがす"
-        class="mb-3 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500"
-        value={draft()}
-        onInput={(e) => onSearchInput(e.currentTarget.value)}
-      />
+      <Boundary>
+        <div class="mb-3">
+          <DishFinder
+            tags={tags().tags}
+            text={draft()}
+            onText={onSearchInput}
+            tagIds={tagIds()}
+            onTags={onTags}
+            placeholder="料理名・材料・メモ・コメントでさがす"
+          />
+        </div>
+      </Boundary>
 
       <div class="mb-2">
         <SortTabs value={sort()} onChange={(key) => void changeSort(key)} />
-      </div>
-
-      <div class="mb-2 flex gap-2 overflow-x-auto text-sm">
-        <For each={minOptions}>
-          {(option) => (
-            <button
-              type="button"
-              class={chip(search().min === option.value)}
-              onClick={() => update({ min: option.value })}
-            >
-              {option.label}
-            </button>
-          )}
-        </For>
       </div>
 
       <Boundary>
@@ -223,6 +207,16 @@ export function DishesPage() {
                             </div>
                           )}
                         </Show>
+                        <Show when={dish().courseTagIds.length + dish().reactions.length > 0}>
+                          <div class="mt-1 flex flex-wrap gap-1" data-dish-tags>
+                            <For each={dish().courseTagIds}>
+                              {(id) => <Show when={tagOf(id)}>{(tag) => <TagChip tag={tag()} />}</Show>}
+                            </For>
+                            <For keyed={(r) => r.tagId} each={dish().reactions}>
+                              {(r) => <Show when={tagOf(r().tagId)}>{(tag) => <TagChip tag={tag()} count={r().count} />}</Show>}
+                            </For>
+                          </div>
+                        </Show>
                         <Show
                           when={dish().count > 0}
                           fallback={<p class="mt-1 text-xs text-stone-400">未記録</p>}
@@ -236,17 +230,10 @@ export function DishesPage() {
                                 </span>
                               )}
                             </Show>
-                            <For keyed={(m) => m.memberId} each={dish().memberAverages}>
-                              {(m) => (
-                                <span>
-                                  {memberName(m().memberId)} ★{m().avg.toFixed(1)}
-                                </span>
-                              )}
-                            </For>
                           </div>
                         </Show>
                       </div>
-                      <StarsValue value={dish().avgRating} class="text-lg font-semibold" />
+                      <LikedCount liked={dish().liked} class="text-lg font-semibold" />
                     </div>
                     <div class="flex min-h-11 items-center pl-[4.25rem] pr-32 text-xs">
                       <Show when={dish().nextPlannedOn}>
@@ -260,10 +247,11 @@ export function DishesPage() {
                   </a>
                   <button
                     type="button"
-                    class="absolute bottom-0 right-0 flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
+                    class="absolute bottom-0 right-0 flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
                     onClick={() => setPlanFor({ id: dish().id, name: dish().name })}
                   >
-                    ＋ 献立に追加
+                    <Icon name="plus" class="size-4" />
+                    献立に追加
                   </button>
                 </li>
               )}

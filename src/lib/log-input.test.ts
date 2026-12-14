@@ -1,42 +1,19 @@
 import { describe, expect, test } from 'vitest'
-import { parseReferenceUrl, validateLogInput } from './log-input'
+import { parseReaction, parseReferenceUrl } from './log-input'
 
-const base = {
-  planId: 'p1',
-  comment: '  ',
-  ratings: [{ memberId: 'm1', rating: 5 }],
-  cooks: ['m1', 'm2', 'm1', 3],
-}
-
-describe('validateLogInput', () => {
-  test('整えた値を返す', () => {
-    expect(validateLogInput(base)).toEqual({
+describe('記録への自分の反応', () => {
+  test('タグは重ねず、コメントは前後の空白を除く。どちらも空でもよい', () => {
+    expect(parseReaction({ tagIds: ['a', 'b', 'a', 3], comment: '  また作る ' })).toEqual({
       ok: true,
-      value: { planId: 'p1', comment: null, ratings: [{ memberId: 'm1', rating: 5 }], cooks: ['m1', 'm2'] },
+      value: { tagIds: ['a', 'b'], comment: 'また作る' },
     })
+    expect(parseReaction({})).toEqual({ ok: true, value: { tagIds: [], comment: null } })
   })
 
-  test('作った人は0人でも保存する', () => {
-    const result = validateLogInput({ ...base, cooks: [] })
-    expect(result.ok && result.value.cooks).toEqual([])
-    const missing = validateLogInput({ ...base, cooks: undefined })
-    expect(missing.ok && missing.value.cooks).toEqual([])
-  })
-
-  test('★が1件も無ければ保存しない', () => {
-    expect(validateLogInput({ ...base, ratings: [] })).toEqual({
-      ok: false,
-      error: '少なくとも1人の★を付けてください',
-    })
-  })
-
-  test('★が範囲外なら弾く', () => {
-    expect(validateLogInput({ ...base, ratings: [{ memberId: 'm1', rating: 6 }] }).ok).toBe(false)
-  })
-
-  test('予定の無い記録は通さない', () => {
-    expect(validateLogInput({ ...base, planId: '' }).ok).toBe(false)
-    expect(validateLogInput({ ...base, planId: undefined }).ok).toBe(false)
+  test('形が違う・長すぎるものは通さない', () => {
+    expect(parseReaction({ tagIds: 'a' }).ok).toBe(false)
+    expect(parseReaction({ comment: 'x'.repeat(501) }).ok).toBe(false)
+    expect(parseReaction(null).ok).toBe(false)
   })
 })
 

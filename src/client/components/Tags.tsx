@@ -1,0 +1,176 @@
+import { For, Show, createMemo, createSignal } from 'solid-js'
+import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind } from '~/lib/tags'
+import { client, errorMessage, getTags, send } from '../api'
+import { Icon, type IconName } from './Icon'
+
+// タグの見た目は種類で分ける。反応は琥珀色にハート、品目は緑に箸とフォーク、時間は灰色に時計
+const kindIcon: Record<TagKind, IconName> = { reaction: 'heart', course: 'utensils', meal: 'clock' }
+const tone: Record<TagKind, { on: string; off: string; still: string }> = {
+  reaction: {
+    on: 'border-amber-500 bg-amber-50 font-semibold text-amber-800',
+    off: 'border-amber-200 bg-white text-stone-600',
+    still: 'bg-amber-50 text-amber-800',
+  },
+  course: {
+    on: 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-800',
+    off: 'border-emerald-200 bg-white text-stone-600',
+    still: 'bg-emerald-50 text-emerald-800',
+  },
+  meal: {
+    on: 'border-stone-600 bg-stone-100 font-semibold text-stone-800',
+    off: 'border-stone-300 bg-white text-stone-600',
+    still: 'bg-stone-100 text-stone-700',
+  },
+}
+
+// 表示だけのタグ(押せない)。count があれば数を添える
+export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number }) {
+  return (
+    <span
+      class={['inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs', tone[props.tag.kind].still]}
+      data-tag-kind={props.tag.kind}
+    >
+      <Icon name={kindIcon[props.tag.kind]} class="size-3" />
+      {props.tag.name}
+      <Show when={props.count !== undefined && props.count > 1}>
+        <span class="tabular-nums">{props.count}</span>
+      </Show>
+    </span>
+  )
+}
+
+// また食べたい・お気に入りの数(並び替えの「また食べたい」とおすすめに効く数)
+export function LikedCount(props: { liked: number; class?: string }) {
+  return (
+    <Show when={props.liked > 0} fallback={<span class="text-stone-300">–</span>}>
+      <span
+        class={['inline-flex items-center gap-0.5 whitespace-nowrap tabular-nums text-amber-700', props.class]}
+        aria-label={`また食べたい・お気に入り ${props.liked}`}
+        data-liked={props.liked}
+      >
+        <Icon name="heart" class="size-4" />
+        {props.liked}
+      </span>
+    </Show>
+  )
+}
+
+// 押して選ぶタグ。押せる所は 44px
+export function TagButton(props: {
+  tag: Pick<Tag, 'kind' | 'name'>
+  selected: boolean
+  onClick: () => void
+  label?: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={props.selected ? 'true' : 'false'}
+      aria-label={props.label}
+      data-tag-kind={props.tag.kind}
+      class={[
+        'flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm',
+        props.selected ? tone[props.tag.kind].on : tone[props.tag.kind].off,
+      ]}
+      onClick={() => props.onClick()}
+    >
+      <Icon name={props.selected ? 'check' : kindIcon[props.tag.kind]} class="size-4" />
+      {props.tag.name}
+    </button>
+  )
+}
+
+// その種類のタグを選ぶ。multiple でなければ1つだけ(もう一度押すと外す)。
+// 最後の「足す」で、名前を打ってその場で家のタグを足す(足したタグは選んだ状態になる)
+export function TagPicker(props: {
+  kind: TagKind
+  selected: string[]
+  multiple: boolean
+  onChange: (ids: string[]) => void
+  label: string
+}) {
+  const tags = createMemo(() => getTags())
+  const ofKind = () => tags().tags.filter((t) => t.kind === props.kind)
+  const [adding, setAdding] = createSignal(false)
+  const [name, setName] = createSignal('')
+  const [busy, setBusy] = createSignal(false)
+  const [error, setError] = createSignal<string | null>(null)
+
+  const toggle = (id: string) => {
+    const on = props.selected.includes(id)
+    if (props.multiple) props.onChange(on ? props.selected.filter((x) => x !== id) : [...props.selected, id])
+    else props.onChange(on ? [] : [id])
+  }
+
+  const add = async (event: SubmitEvent) => {
+    event.preventDefault()
+    if (busy() || !name().trim()) return
+    setBusy(true)
+    setError(null)
+    try {
+      const { tag } = await send(() => client.api.tags.$post({ json: { kind: props.kind, name: name() } }))
+      props.onChange(props.multiple ? [...new Set([...props.selected, tag.id])] : [tag.id])
+      setName('')
+      setAdding(false)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <fieldset class="flex flex-col gap-1.5">
+      <legend class="mb-1 text-sm font-medium text-stone-600">{props.label}</legend>
+      <div class="flex flex-wrap gap-2">
+        <For keyed={(t) => t.id} each={ofKind()}>
+          {(tag) => <TagButton tag={tag()} selected={props.selected.includes(tag().id)} onClick={() => toggle(tag().id)} />}
+        </For>
+        <Show when={!adding()}>
+          <button
+            type="button"
+            class="flex min-h-11 items-center gap-1 rounded-full border border-dashed border-stone-300 px-3 text-sm text-stone-500 active:bg-stone-100"
+            onClick={() => setAdding(true)}
+          >
+            <Icon name="plus" class="size-4" />
+            {TAG_KIND_LABELS[props.kind]}のタグを足す
+          </button>
+        </Show>
+      </div>
+      <Show when={adding()}>
+        <form class="flex gap-2" onSubmit={add}>
+          <input
+            ref={(el) => queueMicrotask(() => el.focus())}
+            aria-label={`足す${TAG_KIND_LABELS[props.kind]}のタグ`}
+            placeholder="タグの名前"
+            maxlength={TAG_NAME_MAX}
+            enterkeyhint="done"
+            class="w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500"
+            value={name()}
+            onInput={(e) => setName(e.currentTarget.value)}
+          />
+          <button
+            type="submit"
+            disabled={busy() || !name().trim()}
+            class="min-h-11 shrink-0 rounded-xl bg-brand-600 px-4 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
+          >
+            足す
+          </button>
+          <button
+            type="button"
+            class="min-h-11 shrink-0 rounded-lg px-2 text-sm text-stone-500 active:bg-stone-100"
+            onClick={() => {
+              setAdding(false)
+              setName('')
+              setError(null)
+            }}
+          >
+            やめる
+          </button>
+        </form>
+        <p class="text-xs text-stone-500">足したタグは名前を直せません。消すのは設定からです</p>
+      </Show>
+      <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+    </fieldset>
+  )
+}

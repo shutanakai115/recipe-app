@@ -1,9 +1,27 @@
-import { type SQL, and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { type SQL, and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/sqlite-core'
 import type { Db } from '~/db/client'
-import { cookLogCooks, cookLogs, dishes, logRatings, mealPlans, members } from '~/db/schema'
+import {
+  cookLogCooks,
+  cookLogs,
+  dishTags,
+  dishes,
+  logComments,
+  logReactions,
+  mealPlans,
+  members,
+  shoppingItems,
+  shoppingMarks,
+  tags,
+} from '~/db/schema'
+import { type ReactionCount, summarizeReactions } from '~/lib/dishes'
 import { type Ingredient, readIngredients } from '~/lib/ingredients'
+import type { Outcome } from '~/lib/plans'
+import { dishSearchText } from '~/lib/search'
+import { boughtShares, planPortions, portionMarkId } from '~/lib/shopping'
+import { DEFAULT_MEAL_NAME, type Tag, type TagKind } from '~/lib/tags'
 
-// archived は外したメンバー。名前は過去の★と作った人の表示に使うので、外しても読む
+// archived は外したメンバー。名前は過去の反応・コメント・作った人の表示に使うので、外しても読む
 export type Member = { id: string; name: string; archived: boolean }
 
 export type LogEntry = {
@@ -12,9 +30,14 @@ export type LogEntry = {
   dishName: string
   referenceUrl: string | null
   cookedOn: string
+  // 前の版の記録のコメント(誰が書いたかは持たない)
   comment: string | null
   photoKey: string | null
-  ratings: { memberId: string; rating: number }[]
+  // この記録と結んだ予定の時間のタグ(献立カードを時間ごとにまとめる)
+  mealTagId: string | null
+  // 一人ずつの反応のタグとコメント。メンバーの足した順
+  reactions: { memberId: string; tagId: string }[]
+  comments: { memberId: string; comment: string }[]
   // 作った人の member id。メンバーの足した順
   cooks: string[]
 }
@@ -34,15 +57,18 @@ export function listMembers(db: Db, householdId: string): Promise<Member[]> {
 
 export const activeOnly = (list: Member[]) => list.filter((m) => !m.archived)
 
-function groupBy<T extends { logId: string }, V>(rows: T[], pick: (row: T) => V) {
-  const byLog = new Map<string, V[]>()
+function groupBy<T, V>(rows: T[], keyOf: (row: T) => string, pick: (row: T) => V) {
+  const groups = new Map<string, V[]>()
   for (const row of rows) {
-    const list = byLog.get(row.logId) ?? []
+    const key = keyOf(row)
+    const list = groups.get(key) ?? []
     list.push(pick(row))
-    byLog.set(row.logId, list)
+    groups.set(key, list)
   }
-  return byLog
+  return groups
 }
+
+const planOfLog = alias(mealPlans, 'plan_of_log')
 
 // その家の記録を新しい順に読む。where で日付や料理を足して絞る
 export async function listLogs(db: Db, householdId: string, where?: SQL): Promise<LogEntry[]> {
@@ -56,20 +82,31 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
       cookedOn: cookLogs.cookedOn,
       comment: cookLogs.comment,
       photoKey: cookLogs.photoKey,
+      mealTagId: planOfLog.mealTagId,
     })
     .from(cookLogs)
     .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
+    .leftJoin(planOfLog, eq(planOfLog.cookLogId, cookLogs.id))
     .where(inHousehold)
     .orderBy(desc(cookLogs.cookedOn), desc(cookLogs.createdAt))
   if (logs.length === 0) return []
 
-  const [ratings, cooks] = await Promise.all([
+  const [reactions, comments, cooks] = await Promise.all([
     db
-      .select({ logId: logRatings.logId, memberId: logRatings.memberId, rating: logRatings.rating })
-      .from(logRatings)
-      .innerJoin(cookLogs, eq(cookLogs.id, logRatings.logId))
+      .select({ logId: logReactions.logId, memberId: logReactions.memberId, tagId: logReactions.tagId })
+      .from(logReactions)
+      .innerJoin(cookLogs, eq(cookLogs.id, logReactions.logId))
       .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
-      .innerJoin(members, eq(members.id, logRatings.memberId))
+      .innerJoin(members, eq(members.id, logReactions.memberId))
+      .innerJoin(tags, eq(tags.id, logReactions.tagId))
+      .where(inHousehold)
+      .orderBy(asc(members.createdAt), asc(tags.createdAt)),
+    db
+      .select({ logId: logComments.logId, memberId: logComments.memberId, comment: logComments.comment })
+      .from(logComments)
+      .innerJoin(cookLogs, eq(cookLogs.id, logComments.logId))
+      .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
+      .innerJoin(members, eq(members.id, logComments.memberId))
       .where(inHousehold)
       .orderBy(asc(members.createdAt)),
     db
@@ -81,11 +118,14 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
       .where(inHousehold)
       .orderBy(asc(members.createdAt)),
   ])
-  const ratingsByLog = groupBy(ratings, ({ memberId, rating }) => ({ memberId, rating }))
-  const cooksByLog = groupBy(cooks, (c) => c.memberId)
+  const byLog = (row: { logId: string }) => row.logId
+  const reactionsByLog = groupBy(reactions, byLog, ({ memberId, tagId }) => ({ memberId, tagId }))
+  const commentsByLog = groupBy(comments, byLog, ({ memberId, comment }) => ({ memberId, comment }))
+  const cooksByLog = groupBy(cooks, byLog, (c) => c.memberId)
   return logs.map((log) => ({
     ...log,
-    ratings: ratingsByLog.get(log.id) ?? [],
+    reactions: reactionsByLog.get(log.id) ?? [],
+    comments: commentsByLog.get(log.id) ?? [],
     cooks: cooksByLog.get(log.id) ?? [],
   }))
 }
@@ -108,20 +148,96 @@ export const dishStats = {
   lastCookedOn: sql<
     string | null
   >`(select max(l.cooked_on) from cook_logs l where l.dish_id = dishes.id)`,
-  avgRating: sql<
-    number | null
-  >`(select avg(r.rating) from log_ratings r join cook_logs l on l.id = r.log_id where l.dish_id = dishes.id)`,
   // その料理に出す写真。作った記録の一番新しい写真、無ければ料理の写真
   photoKey: sql<
     string | null
   >`coalesce((select l.photo_key from cook_logs l where l.dish_id = dishes.id and l.photo_key is not null order by l.cooked_on desc, l.created_at desc limit 1), dishes.photo_key)`,
 }
 
-// その料理のいちばん近い、まだ作っていない予定の日(from 以降)
+// その料理のいちばん近い、まだ状態の決まっていない予定の日(from 以降)
 export const nextPlannedOn = (from: string) =>
   sql<
     string | null
-  >`(select min(p.planned_on) from meal_plans p where p.dish_id = dishes.id and p.cook_log_id is null and p.planned_on >= ${from})`
+  >`(select min(p.planned_on) from meal_plans p where p.dish_id = dishes.id and p.outcome is null and p.planned_on >= ${from})`
+
+export type DishSummary = {
+  id: string
+  name: string
+  referenceUrl: string | null
+  count: number
+  lastCookedOn: string | null
+  photoKey: string | null
+  nextPlannedOn: string | null
+  // 品目のタグ
+  courseTagIds: string[]
+  // 記録に付いた反応(タグごとの数)。liked は また食べたい・お気に入りの数、disliked は苦手が付いているか
+  reactions: ReactionCount[]
+  liked: number
+  disliked: boolean
+  // 絞り込みに使うタグ(品目のタグと、記録に付いた反応のタグ)
+  tagIds: string[]
+  // 言葉の検索に使う文字(料理名・材料・メモ・コメント。src/lib/search.ts でそろえたもの)
+  searchText: string
+}
+
+// 料理の一覧と献立に追加するシートの料理。where で作った人などを足して絞る
+export async function listDishSummaries(db: Db, householdId: string, today: string, where?: SQL): Promise<DishSummary[]> {
+  const inHousehold = eq(dishes.householdId, householdId)
+  const [rows, courses, reactions, comments] = await Promise.all([
+    db
+      .select({
+        id: dishes.id,
+        name: dishes.name,
+        referenceUrl: dishes.referenceUrl,
+        ingredients: dishes.ingredients,
+        memo: dishes.memo,
+        ...dishStats,
+        nextPlannedOn: nextPlannedOn(today),
+      })
+      .from(dishes)
+      .where(and(inHousehold, where)),
+    db
+      .select({ dishId: dishTags.dishId, tagId: dishTags.tagId })
+      .from(dishTags)
+      .innerJoin(dishes, eq(dishes.id, dishTags.dishId))
+      .innerJoin(tags, eq(tags.id, dishTags.tagId))
+      .where(inHousehold)
+      .orderBy(asc(tags.createdAt)),
+    db
+      .select({ dishId: cookLogs.dishId, tagId: logReactions.tagId, name: tags.name })
+      .from(logReactions)
+      .innerJoin(cookLogs, eq(cookLogs.id, logReactions.logId))
+      .innerJoin(tags, eq(tags.id, logReactions.tagId))
+      .where(eq(tags.householdId, householdId))
+      .orderBy(asc(tags.createdAt)),
+    db
+      .select({ dishId: cookLogs.dishId, comment: logComments.comment, legacy: cookLogs.comment })
+      .from(cookLogs)
+      .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
+      .leftJoin(logComments, eq(logComments.logId, cookLogs.id))
+      .where(inHousehold),
+  ])
+  const byDish = (row: { dishId: string }) => row.dishId
+  const coursesByDish = groupBy(courses, byDish, (r) => r.tagId)
+  const reactionsByDish = groupBy(reactions, byDish, ({ tagId, name }) => ({ tagId, name }))
+  const commentsByDish = groupBy(comments, byDish, (r) => [r.comment, r.legacy])
+  return rows.map(({ ingredients, memo, ...row }) => {
+    const courseTagIds = coursesByDish.get(row.id) ?? []
+    const summary = summarizeReactions(reactionsByDish.get(row.id) ?? [])
+    return {
+      ...row,
+      courseTagIds,
+      ...summary,
+      tagIds: [...courseTagIds, ...summary.reactions.map((r) => r.tagId)],
+      searchText: dishSearchText([
+        row.name,
+        ...readIngredients(ingredients).map((i) => i.name),
+        memo,
+        ...new Set((commentsByDish.get(row.id) ?? []).flat()),
+      ]),
+    }
+  })
+}
 
 // 料理を名前で作る(記録0件・材料なし・2人分)。同じ名前の料理があれば何もしない。
 // 名前の重複の索引は名前のある料理だけに効く部分索引で、衝突の対象を書くには同じ条件が要る。
@@ -138,9 +254,38 @@ export const dishIdByName = (householdId: string, name: string) =>
 export const householdServings = (householdId: string) =>
   sql`(select max(1, count(*)) from members where household_id = ${householdId} and archived_at is null)`
 
-// この予定の材料からだけ足した品目(いくつかの料理の材料を合計した品目は入れない)
-export const itemsOnlyFrom = (planId: SQL | string) =>
-  sql`(select sp.item_id from shopping_item_plans sp where sp.meal_plan_id = ${planId} and not exists (select 1 from shopping_item_plans o where o.item_id = sp.item_id and o.meal_plan_id <> sp.meal_plan_id))`
+// 予定の時間の初期値(家の「夕食」のタグ。消してあれば空)
+export const defaultMealTagId = (householdId: string) =>
+  sql`(select id from tags where household_id = ${householdId} and kind = 'meal' and name = ${DEFAULT_MEAL_NAME})`
+
+export type TagEntry = Tag & { uses: number }
+
+// その家のタグ。種類ごとに足した順。uses は付けた数(よく使うタグを出すのに使う)
+export function listTags(db: Db, householdId: string): Promise<TagEntry[]> {
+  return db
+    .select({
+      id: tags.id,
+      kind: tags.kind,
+      name: tags.name,
+      uses: sql<number>`(select count(*) from dish_tags d where d.tag_id = tags.id) + (select count(*) from log_reactions r where r.tag_id = tags.id) + (select count(*) from meal_plans p where p.meal_tag_id = tags.id)`,
+    })
+    .from(tags)
+    .where(eq(tags.householdId, householdId))
+    .orderBy(asc(tags.createdAt), asc(tags.name))
+}
+
+// 送られてきたタグの id が、どれもこの家のその種類のタグか
+export async function ownsTags(db: Db, householdId: string, kind: TagKind, ids: string[]) {
+  if (ids.length === 0) return true
+  const rows = await db
+    .select({ id: tags.id })
+    .from(tags)
+    .where(and(eq(tags.householdId, householdId), eq(tags.kind, kind), inArray(tags.id, ids)))
+  return rows.length === ids.length
+}
+
+// 今日以降の、まだ状態の決まっていない予定(買い物リストに材料を出す予定)
+export const openPlansFrom = (today: string) => and(gte(mealPlans.plannedOn, today), isNull(mealPlans.outcome))
 
 export type PlanEntry = {
   id: string
@@ -149,15 +294,14 @@ export type PlanEntry = {
   plannedOn: string
   note: string | null
   servings: number
+  outcome: Outcome | null
+  mealTagId: string | null
   cookLogId: string | null
-  listedAt: number | null
   createdAt: number
   referenceUrl: string | null
   dishServings: number
   ingredients: Ingredient[]
   photoKey: string | null
-  // この予定の材料からだけ足した、まだ買っていない物の数(予定をやめるときに一緒に消せる物)
-  openItems: number
 }
 
 // その家の予定を日付の順に読む。where で日付や料理を足して絞る
@@ -170,24 +314,51 @@ export async function listPlans(db: Db, householdId: string, where?: SQL): Promi
       plannedOn: mealPlans.plannedOn,
       note: mealPlans.note,
       servings: mealPlans.servings,
+      outcome: mealPlans.outcome,
+      mealTagId: mealPlans.mealTagId,
       cookLogId: mealPlans.cookLogId,
-      listedAt: mealPlans.listedAt,
       createdAt: mealPlans.createdAt,
       referenceUrl: dishes.referenceUrl,
       dishServings: dishes.servings,
       ingredients: dishes.ingredients,
       photoKey: dishStats.photoKey,
-      openItems: sql<number>`(select count(*) from shopping_items s where s.checked_at is null and s.id in ${itemsOnlyFrom(sql`${mealPlans.id}`)})`,
     })
     .from(mealPlans)
     .innerJoin(dishes, eq(dishes.id, mealPlans.dishId))
     .where(and(eq(mealPlans.householdId, householdId), where))
     .orderBy(asc(mealPlans.plannedOn), asc(mealPlans.createdAt))
-  return rows.map((row) => ({ ...row, ingredients: readIngredients(row.ingredients) }))
+  return rows.map((row) => ({ ...row, outcome: row.outcome ?? null, ingredients: readIngredients(row.ingredients) }))
+}
+
+// 予定をやめる・別の料理を作ったときに、その予定の分で買ってあった物を、手で足した「買った物」にする文。
+// 予定を消す・閉じる文と同じバッチで流す
+export async function keepBoughtShares(db: Db, householdId: string, planId: string) {
+  const [plans, marks] = await Promise.all([
+    listPlans(db, householdId, eq(mealPlans.id, planId)),
+    db
+      .select({ key: shoppingMarks.ingredientKey, state: shoppingMarks.state, updatedAt: shoppingMarks.updatedAt })
+      .from(shoppingMarks)
+      .where(eq(shoppingMarks.mealPlanId, planId)),
+  ])
+  // 状態の付いた予定(作った予定など)はもう買い物リストに出ていないので、何も残さない
+  const open = plans.filter((p) => p.outcome === null)
+  const rows = boughtShares(
+    planPortions(open, new Map(marks.map((m) => [portionMarkId(planId, m.key), { state: m.state, updatedAt: m.updatedAt }]))),
+  )
+  const now = Date.now()
+  const items = rows.map((row, i) => ({
+    id: crypto.randomUUID(),
+    householdId,
+    ...row,
+    state: 'bought' as const,
+    createdAt: now + i,
+    updatedAt: now,
+  }))
+  return chunkRows(items).map((chunk) => db.insert(shoppingItems).values(chunk))
 }
 
 // D1 は1つの文に渡せる値が100個まで。複数行の insert は、1行の列の数から割った行数ずつに分ける
-const D1_MAX_PARAMS = 100
+export const D1_MAX_PARAMS = 100
 
 export function chunkRows<T extends Record<string, unknown>>(rows: T[]): T[][] {
   const columns = Math.max(1, ...rows.map((r) => Object.keys(r).length))

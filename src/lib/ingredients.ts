@@ -231,6 +231,11 @@ export function roundAmount(amount: number, unit: string | null): number {
 }
 
 // 料理は dishServings 人分のレシピ。予定の人数に合わせて量を計算し直す
+// 買い物リストで合計する材料の見分け。量の無い材料(「塩 少々」「鶏むね肉」)は量のある材料と合計しない。
+// drizzle/0010_shopping_marks.sql の移し替えも同じ形の key を SQL で作る
+export const lineKey = (name: string, unit: string | null, hasAmount: boolean) =>
+  `${name}\u0001${unit ?? ''}\u0001${hasAmount ? 'n' : 'x'}`
+
 export function scaleAmount(amount: number | null, planServings: number, dishServings: number): number | null {
   if (amount === null) return null
   return (amount * planServings) / Math.max(1, dishServings)

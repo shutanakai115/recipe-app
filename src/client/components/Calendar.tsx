@@ -6,6 +6,7 @@ import type { LogEntry, PlanEntry } from '~/worker/queries'
 import { getDays } from '../api'
 import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
+import { Icon } from './Icon'
 import { dishInitial } from './LinkBadge'
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土']
@@ -164,7 +165,7 @@ export function Calendar(props: {
             class="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-lg text-stone-600 active:bg-stone-100"
             onClick={() => step(-1)}
           >
-            ‹
+            <Icon name="chevronLeft" class="size-5" />
           </button>
           <h2 class="truncate text-base font-bold tabular-nums" data-calendar-title>
             {heading()}
@@ -175,7 +176,7 @@ export function Calendar(props: {
             class="flex size-11 shrink-0 items-center justify-center rounded-lg text-lg text-stone-600 active:bg-stone-100"
             onClick={() => step(1)}
           >
-            ›
+            <Icon name="chevronRight" class="size-5" />
           </button>
         </div>
         <div class="flex shrink-0 rounded-xl bg-stone-200 p-1 text-sm" role="group" aria-label="カレンダーの表示">
@@ -290,7 +291,7 @@ function MonthGrid(props: GridProps & { month: string }) {
 }
 
 // 写真のある日はその日の写真(複数あれば最初の1枚)、写真が無ければ料理名の頭文字を出す。
-// 記録の無い日のまだ作っていない予定は点線の枠で出し、過ぎた日のものは「作らなかった」として薄く消し線で出す
+// 記録の無い日の、状態の決まっていない予定は点線の枠で出す。過ぎた日の予定と、作らなかった予定は薄く消し線で出す
 function DayCell(props: {
   date: string
   logs: LogEntry[]
@@ -303,7 +304,7 @@ function DayCell(props: {
   const isToday = () => props.date === props.today
   const dayNumber = () => Number(props.date.slice(8))
   const planOnly = () => props.logs.length === 0 && props.plans.length > 0
-  const missed = () => planOnly() && props.date < props.today
+  const missed = () => planOnly() && (props.date < props.today || props.plans.every((p) => p.outcome !== null))
   const label = () =>
     [
       formatDay(props.date),

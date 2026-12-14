@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm'
 import {
-  check,
   index,
   integer,
   primaryKey,
@@ -32,7 +31,7 @@ export const members = sqliteTable('members', {
   name: text('name').notNull(),
   // 使っていない(前の版の並び替えの名残)。メンバーは足した順(created_at)に並べる
   sortOrder: integer('sort_order').notNull(),
-  // 外したメンバー。過去の★は残し、記録画面の★の行や一覧のメンバー別平均には出さない
+  // 外したメンバー。過去の反応・コメント・作った人には名前で残し、記録のシートの作った人の行には出さない
   archivedAt: integer('archived_at'),
   createdAt: createdAt(),
 })
@@ -72,29 +71,13 @@ export const cookLogs = sqliteTable(
       .notNull()
       .references(() => dishes.id, { onDelete: 'cascade' }),
     cookedOn: text('cooked_on').notNull(),
+    // 前の版の記録のコメント(誰が書いたかは持たない)。今のコメントは log_comments に一人ずつ
     comment: text('comment'),
     // R2 の写真。本体とサムネイルは `<photo_key>/full.jpg` と `<photo_key>/thumb.jpg`
     photoKey: text('photo_key'),
     createdAt: createdAt(),
   },
   (t) => [index('cook_logs_dish_cooked_on_idx').on(t.dishId, t.cookedOn)],
-)
-
-export const logRatings = sqliteTable(
-  'log_ratings',
-  {
-    logId: text('log_id')
-      .notNull()
-      .references(() => cookLogs.id, { onDelete: 'cascade' }),
-    memberId: text('member_id')
-      .notNull()
-      .references(() => members.id, { onDelete: 'cascade' }),
-    rating: integer('rating').notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.logId, t.memberId] }),
-    check('log_ratings_rating_range', sql`${t.rating} BETWEEN 1 AND 5`),
-  ],
 )
 
 // 記録を作った人。0人の記録もある
@@ -111,8 +94,73 @@ export const cookLogCooks = sqliteTable(
   (t) => [primaryKey({ columns: [t.logId, t.memberId] })],
 )
 
-// 献立の予定。記録とは別の表で、一覧の平均★・回数・最後に作った日には入れない。
-// 状態の列は持たず、cook_log_id が入っていれば「作った」。記録を消すと空に戻り、予定に戻る
+// 家ごとのタグ。kind は 'reaction' 記録への反応 / 'course' 料理の品目 / 'meal' 予定の時間(src/lib/tags.ts)。
+// 名前は直せない。消すと付けた記録・料理から外れ、予定の時間は空になる
+export const tags = sqliteTable(
+  'tags',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'reaction' | 'course' | 'meal'>().notNull(),
+    name: text('name').notNull(),
+    // 並べる順(足した順)。初めのタグは決まった順に振ってある
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('tags_household_kind_name_unique').on(t.householdId, t.kind, t.name)],
+)
+
+// 料理の品目のタグ(主食・主菜など。いくつでも)
+export const dishTags = sqliteTable(
+  'dish_tags',
+  {
+    dishId: text('dish_id')
+      .notNull()
+      .references(() => dishes.id, { onDelete: 'cascade' }),
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.dishId, t.tagId] }), index('dish_tags_tag_idx').on(t.tagId)],
+)
+
+// 記録への反応のタグ。一人ずつ付ける(お気に入り・また食べたいなど。いくつでも)
+export const logReactions = sqliteTable(
+  'log_reactions',
+  {
+    logId: text('log_id')
+      .notNull()
+      .references(() => cookLogs.id, { onDelete: 'cascade' }),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.logId, t.memberId, t.tagId] }), index('log_reactions_tag_idx').on(t.tagId)],
+)
+
+// 記録へのコメント。一人1つ
+export const logComments = sqliteTable(
+  'log_comments',
+  {
+    logId: text('log_id')
+      .notNull()
+      .references(() => cookLogs.id, { onDelete: 'cascade' }),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    comment: text('comment').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.logId, t.memberId] })],
+)
+
+// 献立の予定。記録とは別の表で、一覧の回数・最後に作った日には入れない。
+// outcome が空ならまだ状態が決まっていない予定。'cooked' 予定どおり作った / 'other' 別の料理を作った / 'skipped' 作らなかった(やめた)。
+// cook_log_id は作った記録(別の料理を作ったときはその料理の記録。記録しなかったときは空)。記録を消すと状態も空に戻す
 export const mealPlans = sqliteTable(
   'meal_plans',
   {
@@ -127,8 +175,9 @@ export const mealPlans = sqliteTable(
     note: text('note'),
     // 何人分作るか。材料の量は 予定の人数 / 料理の人数 倍にする
     servings: integer('servings').notNull().default(2),
-    // 「買い物リストを作る」で材料を足した時刻。同じ予定の材料を二度足さないための印
-    listedAt: integer('listed_at'),
+    outcome: text('outcome').$type<'cooked' | 'other' | 'skipped'>(),
+    // 時間のタグ(朝食・夕食など。1つ)
+    mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
     // 1つの記録に結ぶ予定は1つまで
     cookLogId: text('cook_log_id')
       .unique()
@@ -141,7 +190,8 @@ export const mealPlans = sqliteTable(
   ],
 )
 
-// 家で1つの買い物リスト。手で足した物は文字だけ、予定の材料から足した物は量と単位も持つ。
+// 買い物リストの手で足した品目(家で1つ)。予定の材料は保存せず、予定から計算する(shopping_marks に印だけを持つ)。
+// 量と単位は、前の版で予定の材料から足して、今の予定に移せなかった物だけが持つ。
 // 印は updated_at の新しい方を残す(オフラインで付けた印をあとで送るため)
 export const shoppingItems = sqliteTable(
   'shopping_items',
@@ -154,29 +204,28 @@ export const shoppingItems = sqliteTable(
     text: text('text').notNull(),
     amount: real('amount'),
     unit: text('unit'),
-    checkedAt: integer('checked_at'),
+    // 印。'bought' 買った / 'home' 家にある / null まだ(src/lib/shopping.ts の MarkState)
+    state: text('state').$type<'bought' | 'home'>(),
     createdAt: createdAt(),
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [index('shopping_items_household_idx').on(t.householdId)],
 )
 
-// 品目をどの予定の材料から足したか。いくつかの料理の材料を合計した品目は2行以上。
-// 予定を消すとこの行だけ消え、品目は残る
-export const shoppingItemPlans = sqliteTable(
-  'shopping_item_plans',
+// 予定の材料の印。買い物リストの予定の材料は保存せず予定から計算するので、印だけを「どの予定の、どの材料の分か」ごとに持つ。
+// ingredient_key は src/lib/shopping.ts の lineKey(名前・単位・量があるか)。予定を消すと印も消える。
+// state は 'bought' 買った / 'home' 家にある / 'cleared' 買った物を消した / null まだ。印を外しても行は残し、updated_at の新しい方を残す
+export const shoppingMarks = sqliteTable(
+  'shopping_marks',
   {
-    itemId: text('item_id')
-      .notNull()
-      .references(() => shoppingItems.id, { onDelete: 'cascade' }),
     mealPlanId: text('meal_plan_id')
       .notNull()
       .references(() => mealPlans.id, { onDelete: 'cascade' }),
+    ingredientKey: text('ingredient_key').notNull(),
+    state: text('state').$type<'bought' | 'home' | 'cleared'>(),
+    updatedAt: integer('updated_at').notNull(),
   },
-  (t) => [
-    primaryKey({ columns: [t.itemId, t.mealPlanId] }),
-    index('shopping_item_plans_meal_plan_idx').on(t.mealPlanId),
-  ],
+  (t) => [primaryKey({ columns: [t.mealPlanId, t.ingredientKey] })],
 )
 
 // ログイン中の端末。Cookie には乱数の token だけを置き、ここには SHA-256 のハッシュを持つ
