@@ -1,34 +1,34 @@
-// 本番用の家とメンバーを作る SQL を .wrangler/household.sql に書き出す。
-// 合言葉はシェルの履歴に残らないよう、引数ではなく環境変数で渡す。
-//   HOUSEHOLD_PASSPHRASE='...' node scripts/create-household.ts わが家 わたし パートナー
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { hashPassphrase } from '../src/lib/auth-crypto.ts'
+// 家・メンバー・招待を作る SQL を組み立てる。seed.ts と invite-create.ts から使う。
+// D1 に流すのは wrangler d1 execute なので、ここでは SQL の文字列だけを作る
+import { INVITE_TTL_MS, hashToken, inviteCodeFromToken, newToken } from '../src/lib/auth.ts'
 import { MAX_MEMBERS } from '../src/lib/members.ts'
 
-const [name, ...memberNames] = process.argv.slice(2)
-const passphrase = process.env.HOUSEHOLD_PASSPHRASE
-if (!name || memberNames.length === 0 || !passphrase) {
-  console.error(
-    "使い方: HOUSEHOLD_PASSPHRASE='合言葉' node scripts/create-household.ts <家の名前> <メンバー名>...",
-  )
-  process.exit(1)
-}
-if (memberNames.length > MAX_MEMBERS) {
-  console.error(`メンバーは${MAX_MEMBERS}人までです`)
-  process.exit(1)
+export function q(value: string | number | null): string {
+  if (value === null) return 'NULL'
+  if (typeof value === 'number') return String(value)
+  return `'${value.replace(/'/g, "''")}'`
 }
 
-const q = (value: string) => `'${value.replace(/'/g, "''")}'`
-const householdId = crypto.randomUUID()
-const now = Date.now()
-const lines = [
-  `INSERT INTO households (id, name, passphrase_hash, created_at) VALUES (${q(householdId)}, ${q(name)}, ${q(await hashPassphrase(passphrase))}, ${now});`,
-  ...memberNames.map(
-    (member, i) =>
-      `INSERT INTO members (id, household_id, name, sort_order, created_at) VALUES (${q(crypto.randomUUID())}, ${q(householdId)}, ${q(member)}, ${i}, ${now});`,
-  ),
-]
+// 同じ名前の家が無いときだけ家とメンバーを作る。同じ名前の家が複数あれば、一番古い家を使う
+export function householdSql(name: string, memberNames: string[], now = Date.now()) {
+  if (memberNames.length > MAX_MEMBERS) throw new Error(`メンバーは${MAX_MEMBERS}人までです`)
+  const newId = crypto.randomUUID()
+  const householdId = `(SELECT id FROM households WHERE name = ${q(name)} ORDER BY created_at, id LIMIT 1)`
+  const lines = [
+    `INSERT INTO households (id, name, created_at) SELECT ${q(newId)}, ${q(name)}, ${now} WHERE NOT EXISTS (SELECT 1 FROM households WHERE name = ${q(name)});`,
+    ...memberNames.map(
+      (member, i) =>
+        `INSERT INTO members (id, household_id, name, sort_order, created_at) SELECT ${q(crypto.randomUUID())}, ${q(newId)}, ${q(member)}, ${i}, ${now} WHERE ${householdId} = ${q(newId)};`,
+    ),
+  ]
+  return { lines, householdId }
+}
 
-mkdirSync('.wrangler', { recursive: true })
-writeFileSync('.wrangler/household.sql', `${lines.join('\n')}\n`)
-console.log(`.wrangler/household.sql: 家「${name}」・メンバー${memberNames.length}人`)
+// 招待を1つ作る。householdId は家の id か、id を返す SQL の式
+export async function inviteSql(householdId: string, now = Date.now()) {
+  const token = newToken()
+  const code = await inviteCodeFromToken(token)
+  const expiresAt = now + INVITE_TTL_MS
+  const line = `INSERT INTO invites (id, household_id, token_hash, code_hash, created_by_session_id, created_at, expires_at) VALUES (${q(crypto.randomUUID())}, ${householdId}, ${q(await hashToken(token))}, ${q(await hashToken(code))}, NULL, ${now}, ${expiresAt});`
+  return { line, token, code, expiresAt }
+}

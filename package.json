@@ -14,8 +14,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "db:seed:local": "node scripts/seed.ts && wrangler d1 execute DB --local --file .wrangler/seed.sql && wrangler r2 bulk put jisui-log-photos --local --ct image/jpeg --filename .wrangler/seed-photos.json",
-    "db:seed:remote": "node scripts/seed.ts && wrangler d1 execute DB --remote --file .wrangler/seed.sql && wrangler r2 bulk put jisui-log-photos --remote --ct image/jpeg --filename .wrangler/seed-photos.json",
+    "db:seed:local": "node scripts/seed.ts && wrangler d1 execute DB --local --file .wrangler/seed.sql && wrangler r2 bulk put jisui-log-photos --local --ct image/jpeg --filename .wrangler/seed-photos.json && cat .wrangler/seed-invite.txt",
+    "db:seed:remote": "node scripts/seed.ts && wrangler d1 execute DB --remote --file .wrangler/seed.sql && wrangler r2 bulk put jisui-log-photos --remote --ct image/jpeg --filename .wrangler/seed-photos.json && cat .wrangler/seed-invite.txt",
     "invite:create": "node scripts/invite-create.ts"
   },
   "dependencies": {

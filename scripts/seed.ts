@@ -2,18 +2,20 @@
 // 写真は単色の JPEG を .wrangler/seed-photos/ に書き、R2 に入れる一覧を .wrangler/seed-photos.json に書く。
 // 先にデモの家の行を全部消してから入れ、写真のキーも固定なので、何度流しても同じ中身になる。
 // 日付は流した日の「今日」から数えた日数で振る。
+// 開発用の招待(リンクとコード)も作り、.wrangler/seed-invite.txt に書く。招待だけは流すたびに新しくなる
+//   SEED_ORIGIN=http://localhost:3212 pnpm db:seed:local   (招待 URL の頭。省略時は http://localhost:3210)
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { hashPassphrase } from '../src/lib/auth-crypto.ts'
+import { formatInviteCode } from '../src/lib/auth.ts'
 import {
   PHOTO_LONG_SIDE,
   THUMB_LONG_SIDE,
   newPhotoKey,
   photoObjectKey,
 } from '../src/lib/photos.ts'
+import { inviteSql, q } from './create-household.ts'
 import { solidJpeg } from './solid-jpeg.ts'
 
 const HOUSEHOLD = 'hh_demo'
-const SALT = new Uint8Array(16).fill(7)
 const MEMBERS = [
   { id: 'm_demo_1', name: 'わたし' },
   { id: 'm_demo_2', name: 'パートナー' },
@@ -146,12 +148,6 @@ const seedDishes: SeedDish[] = [
   },
 ]
 
-function q(value: string | number | null): string {
-  if (value === null) return 'NULL'
-  if (typeof value === 'number') return String(value)
-  return `'${value.replace(/'/g, "''")}'`
-}
-
 function daysAgo(days: number): string {
   const d = new Date()
   d.setDate(d.getDate() - days)
@@ -159,13 +155,22 @@ function daysAgo(days: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
+// 作った人は記録の番号で振る。4件に1件は作った人なし
+function cooksOf(logNumber: number): string[] {
+  const [mine, partners] = [MEMBERS[0]!.id, MEMBERS[1]!.id]
+  return [[mine, partners], [mine], [partners], []][logNumber % 4]!
+}
+
 const lines: string[] = [
+  `DELETE FROM invites WHERE household_id = ${q(HOUSEHOLD)};`,
+  `DELETE FROM sessions WHERE household_id = ${q(HOUSEHOLD)};`,
+  `DELETE FROM cook_log_cooks WHERE log_id IN (SELECT l.id FROM cook_logs l JOIN dishes d ON d.id = l.dish_id WHERE d.household_id = ${q(HOUSEHOLD)});`,
   `DELETE FROM log_ratings WHERE log_id IN (SELECT l.id FROM cook_logs l JOIN dishes d ON d.id = l.dish_id WHERE d.household_id = ${q(HOUSEHOLD)});`,
   `DELETE FROM cook_logs WHERE dish_id IN (SELECT id FROM dishes WHERE household_id = ${q(HOUSEHOLD)});`,
   `DELETE FROM dishes WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM members WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM households WHERE id = ${q(HOUSEHOLD)};`,
-  `INSERT INTO households (id, name, passphrase_hash, created_at) VALUES (${q(HOUSEHOLD)}, 'わが家', ${q(await hashPassphrase('demo', SALT))}, 0);`,
+  `INSERT INTO households (id, name, created_at) VALUES (${q(HOUSEHOLD)}, 'わが家', 0);`,
   `INSERT INTO members (id, household_id, name, sort_order, created_at) VALUES ${MEMBERS.map(
     (m, i) => `(${q(m.id)}, ${q(HOUSEHOLD)}, ${q(m.name)}, ${i}, 0)`,
   ).join(', ')};`,
@@ -216,6 +221,12 @@ seedDishes.forEach((dish, i) => {
         .map(([member, rating]) => `(${q(logId)}, ${q(member)}, ${rating})`)
         .join(', ')};`,
     )
+    const cooks = cooksOf(logCount)
+    if (cooks.length > 0) {
+      lines.push(
+        `INSERT INTO cook_log_cooks (log_id, member_id) VALUES ${cooks.map((member) => `(${q(logId)}, ${q(member)})`).join(', ')};`,
+      )
+    }
   }
 })
 
@@ -223,7 +234,15 @@ if (seedDishes.length !== 10 || logCount !== 30) {
   throw new Error(`料理10件・記録30件のはずが ${seedDishes.length} 件・${logCount} 件`)
 }
 
+const invite = await inviteSql(q(HOUSEHOLD))
+lines.push(invite.line)
+const origin = (process.env.SEED_ORIGIN ?? 'http://localhost:3210').replace(/\/$/, '')
+
 writeFileSync('.wrangler/seed.sql', `${lines.join('\n')}\n`)
+writeFileSync(
+  '.wrangler/seed-invite.txt',
+  `デモの家の招待(24時間・1回だけ)\n  リンク: ${origin}/join?t=${invite.token}\n  コード: ${formatInviteCode(invite.code)}\n`,
+)
 writeFileSync('.wrangler/seed-photos.json', `${JSON.stringify(photoObjects, null, 2)}\n`)
 console.log(
   `.wrangler/seed.sql: メンバー${MEMBERS.length}人・料理${seedDishes.length}件・記録${logCount}件・写真${photoObjects.length / 2}枚`,
