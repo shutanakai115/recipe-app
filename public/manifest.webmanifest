@@ -1,0 +1,16 @@
+{
+  "name": "じすいログ",
+  "short_name": "じすいログ",
+  "description": "2人で作った料理を記録して、次の献立を選ぶ",
+  "lang": "ja",
+  "start_url": "/dishes",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fafaf9",
+  "theme_color": "#d66e34",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
