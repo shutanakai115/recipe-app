@@ -24,7 +24,13 @@ export function TonightPick(props: { candidates: PickCandidate[]; today: string 
   const [error, setError] = createSignal<string | null>(null)
   let topCard: HTMLDivElement | undefined
   let flipper: HTMLDivElement | undefined
+  // めくる・払う動きの途中。signal は flush まで前の値を返すので、二重押しの判定は変数で、ボタンの表示は signal で見る
   let turning = false
+  const [moving, setMoving] = createSignal(false)
+  const setTurning = (value: boolean) => {
+    turning = value
+    setMoving(value)
+  }
 
   const turnUp = async () => {
     if (!flipper) return
@@ -45,20 +51,20 @@ export function TonightPick(props: { candidates: PickCandidate[]; today: string 
 
   const start = async () => {
     if (turning) return
-    turning = true
+    setTurning(true)
     setError(null)
     setOpen(true)
     setFaceUp(false)
     setPick(pickAnother(props.candidates, null, Math.random))
     flush()
     await turnUp()
-    turning = false
+    setTurning(false)
   }
 
   // もう一回: 今のカードを横へ払い、次のカードをめくる
   const again = async () => {
     if (turning || !faceUp()) return
-    turning = true
+    setTurning(true)
     setError(null)
     const away = topCard
       ? animate(
@@ -76,7 +82,7 @@ export function TonightPick(props: { candidates: PickCandidate[]; today: string 
     flush()
     away?.cancel()
     await turnUp()
-    turning = false
+    setTurning(false)
   }
 
   const close = () => {
@@ -89,7 +95,7 @@ export function TonightPick(props: { candidates: PickCandidate[]; today: string 
   // 1回押せば今日の予定になる。カードがそのまま今日の予定の大きなカードへ移る
   const choose = async () => {
     const dish = pick()
-    if (!dish || !faceUp() || busy()) return
+    if (!dish || !faceUp() || turning || busy()) return
     setBusy(true)
     setError(null)
     try {
@@ -208,7 +214,7 @@ export function TonightPick(props: { candidates: PickCandidate[]; today: string 
             </button>
             <button
               type="button"
-              disabled={!faceUp() || busy()}
+              disabled={!faceUp() || moving() || busy()}
               class="min-h-12 rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
               onClick={() => void choose()}
             >

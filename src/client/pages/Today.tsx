@@ -83,15 +83,15 @@ export function TodayPage() {
               <Show when={leftover().length > 0}>
                 <p class="mt-2 text-sm text-stone-500">
                   まだ作っていない今日の予定:{' '}
-                  <For each={leftover()}>
+                  <For keyed={(plan) => plan.id} each={leftover()}>
                     {(plan, i) => (
                       <>
                         {i() > 0 ? '、' : ''}
                         <a
-                          href={`/record?plan=${encodeURIComponent(plan.id)}`}
+                          href={`/record?plan=${encodeURIComponent(plan().id)}`}
                           class="font-semibold text-brand-600"
                         >
-                          {plan.dishName}
+                          {plan().dishName}
                         </a>
                       </>
                     )}

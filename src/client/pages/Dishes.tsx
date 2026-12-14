@@ -262,10 +262,10 @@ export function DishesPage() {
                                 </span>
                               )}
                             </Show>
-                            <For each={dish().memberAverages}>
+                            <For keyed={(m) => m.memberId} each={dish().memberAverages}>
                               {(m) => (
                                 <span>
-                                  {memberName(m.memberId)} ★{m.avg.toFixed(1)}
+                                  {memberName(m().memberId)} ★{m().avg.toFixed(1)}
                                 </span>
                               )}
                             </For>

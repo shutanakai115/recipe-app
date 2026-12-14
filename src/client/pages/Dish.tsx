@@ -87,10 +87,10 @@ export function DishPage() {
           </div>
           <Show when={activeAverages().length > 0}>
             <div class="col-span-3 flex flex-wrap justify-center gap-x-4 gap-y-1 border-t border-stone-100 pt-2 text-sm text-stone-600">
-              <For each={activeAverages()}>
+              <For keyed={(m) => m.memberId} each={activeAverages()}>
                 {(m) => (
                   <span>
-                    {memberName(m.memberId)} <StarsValue value={m.avg} />
+                    {memberName(m().memberId)} <StarsValue value={m().avg} />
                   </span>
                 )}
               </For>

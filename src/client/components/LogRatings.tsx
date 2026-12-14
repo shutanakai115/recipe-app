@@ -6,12 +6,12 @@ const nameIn = (members: Member[], id: string) => members.find((m) => m.id === i
 export function LogRatings(props: { ratings: LogEntry['ratings']; members: Member[] }) {
   return (
     <span class="flex flex-wrap gap-x-3 text-sm text-stone-600">
-      <For each={props.ratings}>
+      <For keyed={(r) => r.memberId} each={props.ratings}>
         {(r) => (
           <span class="whitespace-nowrap">
-            {nameIn(props.members, r.memberId)}
-            <span class="ml-0.5 text-amber-500">{'★'.repeat(r.rating)}</span>
-            <span class="text-stone-300">{'★'.repeat(5 - r.rating)}</span>
+            {nameIn(props.members, r().memberId)}
+            <span class="ml-0.5 text-amber-500">{'★'.repeat(r().rating)}</span>
+            <span class="text-stone-300">{'★'.repeat(5 - r().rating)}</span>
           </span>
         )}
       </For>
