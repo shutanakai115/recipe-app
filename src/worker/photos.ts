@@ -33,11 +33,11 @@ export async function deletePhotoObjects(photoKeys: (string | null)[]) {
 
 export async function putPhoto(
   householdId: string,
-  logId: string,
+  ownerId: string,
   full: Uint8Array,
   thumb: Uint8Array,
 ): Promise<string> {
-  const photoKey = newPhotoKey(householdId, logId, crypto.randomUUID())
+  const photoKey = newPhotoKey(householdId, ownerId, crypto.randomUUID())
   await Promise.all([
     env.PHOTOS.put(photoObjectKey(photoKey, 'full'), full, { httpMetadata: JPEG }),
     env.PHOTOS.put(photoObjectKey(photoKey, 'thumb'), thumb, { httpMetadata: JPEG }),

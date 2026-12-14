@@ -8,10 +8,10 @@ export const MAX_THUMB_BYTES = 512 * 1024
 
 export type PhotoSize = 'full' | 'thumb'
 
-// cook_logs.photo_key は `<家 id>/<記録 id>/<乱数>`。差し替えると乱数が変わるので、
-// 配信の URL も変わり、長いキャッシュを付けても古い写真が出ない
-export function newPhotoKey(householdId: string, logId: string, nonce: string): string {
-  return `${householdId}/${logId}/${nonce}`
+// cook_logs.photo_key は `<家 id>/<記録 id>/<乱数>`、dishes.photo_key は `<家 id>/<料理 id>/<乱数>`。
+// 差し替えると乱数が変わるので、配信の URL も変わり、長いキャッシュを付けても古い写真が出ない
+export function newPhotoKey(householdId: string, ownerId: string, nonce: string): string {
+  return `${householdId}/${ownerId}/${nonce}`
 }
 
 export function photoObjectKey(photoKey: string, size: PhotoSize): string {

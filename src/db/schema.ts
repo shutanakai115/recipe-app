@@ -48,6 +48,8 @@ export const dishes = sqliteTable(
     // 材料の JSON。[{ name, amount, unit, note? }](src/lib/ingredients.ts の Ingredient)
     ingredients: text('ingredients').notNull().default('[]'),
     memo: text('memo'),
+    // 料理の写真(まだ作っていない料理にも出す)。記録の写真があればそちらを先に出す。R2 のキーの形は cook_logs.photo_key と同じ
+    photoKey: text('photo_key'),
     createdAt: createdAt(),
   },
   // 名前の重複は、名前のある料理どうしだけで見る(名前なしは何件あってもよい)
