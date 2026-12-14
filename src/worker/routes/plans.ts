@@ -21,7 +21,7 @@ const NOT_FOUND = '予定が見つかりません'
 // 献立の予定。どれも Cookie の端末の家の予定だけを扱い、他の家の予定 id は「無い」と同じ 404 にする
 export const planRoutes = new Hono<AppEnv>()
   .use(requireSession)
-  // 料理を置くシートの中身。その日のおすすめと、全部の料理
+  // 献立に追加するシートの中身。その日のおすすめと、全部の料理
   .get(
     '/choices',
     validator('query', (query) => ({ date: isIsoDate(query.date) ? query.date : todayInJapan() })),
@@ -38,6 +38,7 @@ export const planRoutes = new Hono<AppEnv>()
             count: dishStats.count,
             lastCookedOn: dishStats.lastCookedOn,
             avgRating: dishStats.avgRating,
+            photoKey: dishStats.photoKey,
           })
           .from(dishes)
           .where(eq(dishes.householdId, householdId)),
@@ -64,7 +65,7 @@ export const planRoutes = new Hono<AppEnv>()
     if (!plan) return fail(c, 404, NOT_FOUND)
     return c.json({ plan }, 200)
   })
-  // 料理を日に置く。新しい料理名なら料理も作る(記録0件)。人数を省くと家の外していないメンバーの数
+  // 料理をその日の献立に追加する。新しい料理名なら料理も作る(記録0件)。人数を省くと家の外していないメンバーの数
   .post('/', jsonBody<SavePlanInput, ValidPlan>(parsePlanInput), async (c) => {
     const input = c.req.valid('json')
     const { householdId } = c.var.auth

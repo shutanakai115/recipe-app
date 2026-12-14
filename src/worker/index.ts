@@ -7,6 +7,7 @@ import { joinRoutes } from './routes/join'
 import { dayRoutes, logRoutes } from './routes/logs'
 import { memberRoutes } from './routes/members'
 import { planRoutes } from './routes/plans'
+import { importRoutes } from './routes/recipe-import'
 import { shoppingRoutes } from './routes/shopping'
 
 // 静的アセット(SPA)は Workers static assets が出し、/api/* と /photos/* だけがここに来る(wrangler.jsonc の run_worker_first)。
@@ -26,6 +27,7 @@ const app = new Hono()
   .route('/api/logs', logRoutes)
   .route('/api/plans', planRoutes)
   .route('/api/shopping', shoppingRoutes)
+  .route('/api/import', importRoutes)
   .route('/photos', photoFileRoutes)
 
 app.notFound((c) => c.json({ ok: false as const, error: '見つかりませんでした' }, 404))
