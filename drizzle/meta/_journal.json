@@ -36,6 +36,20 @@
       "when": 1797257889329,
       "tag": "0004_meal_plans_shopping",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797261390377,
+      "tag": "0005_servings_and_shopping_amounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797261394102,
+      "tag": "0006_shopping_item_plans",
+      "breakpoints": true
     }
   ]
 }
