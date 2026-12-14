@@ -4,6 +4,7 @@
 
 - TanStack Start(Solid アダプタ)+ Solid 2
 - Drizzle ORM + Cloudflare D1(ローカルは wrangler の local D1)
+- 写真は Cloudflare R2(ローカルは wrangler の local R2)
 - Tailwind CSS v4、テストは vitest
 
 ## 前提ツール
@@ -24,15 +25,15 @@ cp .dev.vars.example .dev.vars
 # local D1 にテーブルを作る
 pnpm db:migrate:local
 
-# デモデータを入れる(家「わが家」、合言葉 demo、料理10件・記録30件)
-# 先にデモの家を消してから入れ直すので、何度流しても同じ中身になる
+# デモデータを入れる(家「わが家」、合言葉 demo、メンバー3人・料理10件・記録30件・写真7枚)
+# 先にデモの家を消してから入れ直し、写真は local R2 に同じキーで上書きするので、何度流しても同じ中身になる
 pnpm db:seed:local
 
 # 開発サーバー
 pnpm dev
 ```
 
-http://localhost:3210 を開き、合言葉 `demo` で入る。local D1 のデータは `.wrangler/state/` にある。
+http://localhost:3210 を開き、合言葉 `demo` で入る。local D1 と local R2 のデータは `.wrangler/state/` にある。
 
 スマホで見るときは `pnpm dev:lan` で起動し、同じ Wi-Fi のスマホから `http://<Mac の IP>:3210` を開く。Mac の IP は `ipconfig getifaddr en0` で分かる(Wi-Fi が en1 の Mac もある)。
 
@@ -42,11 +43,11 @@ http://localhost:3210 を開き、合言葉 `demo` で入る。local D1 のデ�
 |---|---|
 | `pnpm dev` | 開発サーバー(ポート 3210) |
 | `pnpm dev:lan` | 同じ Wi-Fi の端末からも開ける開発サーバー |
-| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、合言葉と Cookie の署名) |
-| `pnpm typecheck` | `wrangler types` で `worker-configuration.d.ts` を作ってから `tsc --noEmit` |
+| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、合言葉と Cookie の署名、メンバーの人数、写真のキー、カレンダーの日付計算) |
+| `pnpm typecheck` | `wrangler types` で `worker-configuration.d.ts` を作ってから `tsc --noEmit`(`SESSION_SECRET` の型は `.dev.vars` から作るので、先に `.dev.vars` を用意する) |
 | `pnpm db:generate` | `src/db/schema.ts` を変えたあと、`drizzle/` にマイグレーションを足す |
 | `pnpm db:migrate:local` | local D1 にマイグレーションを流す |
-| `pnpm db:seed:local` | local D1 にデモデータを入れ直す |
+| `pnpm db:seed:local` | local D1 にデモデータを入れ直し、写真を local R2 に入れる |
 
 ## 本番(Cloudflare Workers + D1)に出す
 
@@ -68,13 +69,19 @@ http://localhost:3210 を開き、合言葉 `demo` で入る。local D1 のデ�
    pnpm db:migrate:remote
    ```
 
+   写真を置く R2 のバケットも作る(名前は `wrangler.jsonc` の `r2_buckets[0].bucket_name` と同じにする)
+
+   ```sh
+   pnpm exec wrangler r2 bucket create jisui-log-photos
+   ```
+
 4. Cookie の署名鍵を本番に入れる(ローカルとは別の値にする)
 
    ```sh
    pnpm exec wrangler secret put SESSION_SECRET
    ```
 
-5. 家とメンバーを作る。合言葉は環境変数で渡す(シェルの履歴に残さないため)
+5. 家とメンバー(1〜8人)を作る。合言葉は環境変数で渡す(シェルの履歴に残さないため)。メンバーはあとから設定画面でも足せる
 
    ```sh
    HOUSEHOLD_PASSPHRASE='ふたりで決めた合言葉' node scripts/create-household.ts わが家 わたし パートナー
@@ -98,4 +105,6 @@ http://localhost:3210 を開き、合言葉 `demo` で入る。local D1 のデ�
 - 認証は家単位の合言葉だけ。`/login` のフォームは `/login` に普通の POST で送り、通れば `hh` Cookie(家 id・期限・HMAC 署名)を付ける。JS が無くても入れる
 - 家のデータを読み書きするサーバー関数は `householdMiddleware`(`src/server/middleware.ts`)を通し、Cookie の家の行だけを扱う。他の家の料理 id を渡されたら「無い」と同じ 404 を返す
 - 参考リンクの種類判定と正規化は `src/lib/link.ts` の表(registry)にまとめてある。種類を足すときはこの表に1行足す
+- 写真の付け外しと配信はサーバー関数ではなくサーバールート(`src/routes/api/logs.$logId.photo.ts`・`src/routes/photos.$.ts`、中身は `src/server/photos.ts`)。どちらも Cookie の家を確かめ、他の家の記録・写真は 404 を返す。curl で試すときは `-F photo=@full.jpg -F thumb=@thumb.jpg` で POST する
+- メンバーは「外す」と記録画面の★の行と一覧のメンバー別平均から消えるが、過去の★と平均には残る
 - アイコンは `node scripts/make-icons.ts` で作り直せる
