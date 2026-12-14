@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
+import { Route as AppDaysRouteImport } from './routes/_app/days'
 import { Route as AppRecordRouteImport } from './routes/_app/record'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppDishesIndexRouteImport } from './routes/_app/dishes.index'
 import { Route as AppDishesIdIndexRouteImport } from './routes/_app/dishes.$id.index'
 import { Route as AppDishesIdEditRouteImport } from './routes/_app/dishes.$id.edit'
@@ -37,9 +39,19 @@ const LogoutRoute = LogoutRouteImport.update({
   path: '/logout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppDaysRoute = AppDaysRouteImport.update({
+  id: '/days',
+  path: '/days',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRecordRoute = AppRecordRouteImport.update({
   id: '/record',
   path: '/record',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDishesIndexRoute = AppDishesIndexRouteImport.update({
@@ -62,7 +74,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/days': typeof AppDaysRoute
   '/record': typeof AppRecordRoute
+  '/settings': typeof AppSettingsRoute
   '/dishes/': typeof AppDishesIndexRoute
   '/dishes/$id/edit': typeof AppDishesIdEditRoute
   '/dishes/$id/': typeof AppDishesIdIndexRoute
@@ -71,7 +85,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/days': typeof AppDaysRoute
   '/record': typeof AppRecordRoute
+  '/settings': typeof AppSettingsRoute
   '/dishes': typeof AppDishesIndexRoute
   '/dishes/$id/edit': typeof AppDishesIdEditRoute
   '/dishes/$id': typeof AppDishesIdIndexRoute
@@ -82,7 +98,9 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
+  '/_app/days': typeof AppDaysRoute
   '/_app/record': typeof AppRecordRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/_app/dishes/': typeof AppDishesIndexRoute
   '/_app/dishes/$id/edit': typeof AppDishesIdEditRoute
   '/_app/dishes/$id/': typeof AppDishesIdIndexRoute
@@ -93,7 +111,9 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/logout'
+    | '/days'
     | '/record'
+    | '/settings'
     | '/dishes/'
     | '/dishes/$id/edit'
     | '/dishes/$id/'
@@ -102,7 +122,9 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/logout'
+    | '/days'
     | '/record'
+    | '/settings'
     | '/dishes'
     | '/dishes/$id/edit'
     | '/dishes/$id'
@@ -112,7 +134,9 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/logout'
+    | '/_app/days'
     | '/_app/record'
+    | '/_app/settings'
     | '/_app/dishes/'
     | '/_app/dishes/$id/edit'
     | '/_app/dishes/$id/'
@@ -155,11 +179,25 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof LogoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/days': {
+      id: '/_app/days'
+      path: '/days'
+      fullPath: '/days'
+      preLoaderRoute: typeof AppDaysRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/record': {
       id: '/_app/record'
       path: '/record'
       fullPath: '/record'
       preLoaderRoute: typeof AppRecordRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/dishes/': {
@@ -187,14 +225,18 @@ declare module '@tanstack/solid-router' {
 }
 
 interface AppRouteChildren {
+  AppDaysRoute: typeof AppDaysRoute
   AppRecordRoute: typeof AppRecordRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppDishesIndexRoute: typeof AppDishesIndexRoute
   AppDishesIdEditRoute: typeof AppDishesIdEditRoute
   AppDishesIdIndexRoute: typeof AppDishesIdIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppDaysRoute: AppDaysRoute,
   AppRecordRoute: AppRecordRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppDishesIndexRoute: AppDishesIndexRoute,
   AppDishesIdEditRoute: AppDishesIdEditRoute,
   AppDishesIdIndexRoute: AppDishesIdIndexRoute,
