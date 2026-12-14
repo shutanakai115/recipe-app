@@ -34,11 +34,14 @@ pnpm dev
 
 http://localhost:3210 を開き、合言葉 `demo` で入る。local D1 のデータは `.wrangler/state/` にある。
 
+スマホで見るときは `pnpm dev:lan` で起動し、同じ Wi-Fi のスマホから `http://<Mac の IP>:3210` を開く。Mac の IP は `ipconfig getifaddr en0` で分かる(Wi-Fi が en1 の Mac もある)。
+
 ### よく使うコマンド
 
 | コマンド | すること |
 |---|---|
 | `pnpm dev` | 開発サーバー(ポート 3210) |
+| `pnpm dev:lan` | 同じ Wi-Fi の端末からも開ける開発サーバー |
 | `pnpm test` | vitest(リンク判定、並び替え、入力の検証、合言葉と Cookie の署名) |
 | `pnpm typecheck` | `wrangler types` で `worker-configuration.d.ts` を作ってから `tsc --noEmit` |
 | `pnpm db:generate` | `src/db/schema.ts` を変えたあと、`drizzle/` にマイグレーションを足す |
