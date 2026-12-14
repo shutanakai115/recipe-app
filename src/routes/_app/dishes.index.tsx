@@ -53,7 +53,7 @@ function DishesPage() {
     <main class="px-4 pt-4">
       <div class="mb-3 flex items-baseline justify-between">
         <h1 class="text-xl font-bold">料理</h1>
-        <Link to="/record" class="text-sm font-semibold text-brand-600">
+        <Link to="/record" class="-my-2 py-2 pl-3 text-sm font-semibold text-brand-600">
           ＋ 記録する
         </Link>
       </div>

@@ -47,7 +47,7 @@ function DaysPage() {
                   <Link
                     to="/record"
                     search={{ date: day.date }}
-                    class="text-xs font-semibold text-brand-600"
+                    class="-my-2 py-2 pl-3 text-xs font-semibold text-brand-600"
                   >
                     ＋ この日に足す
                   </Link>

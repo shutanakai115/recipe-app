@@ -1,6 +1,6 @@
 import { Show, createSignal, onSettled } from 'solid-js'
 
-// 1回目で確認の表示に変わり、2回目で実行する。4秒触らなければ元に戻る
+// 1回目で確認の表示に変わり、2回目で実行する。8秒触らなければ元に戻る
 export function ConfirmButton(props: {
   label: string
   confirmLabel: string
@@ -16,7 +16,7 @@ export function ConfirmButton(props: {
   const arm = () => {
     setArmed(true)
     clearTimeout(timer)
-    timer = setTimeout(() => setArmed(false), 4000)
+    timer = setTimeout(() => setArmed(false), 8000)
   }
 
   const run = async () => {
@@ -36,17 +36,17 @@ export function ConfirmButton(props: {
       fallback={
         <button
           type="button"
-          class={['rounded-lg px-3 py-1.5 text-sm text-red-600 active:bg-red-50', props.class]}
+          class={['rounded-lg px-3 py-2 text-sm text-red-600 active:bg-red-50', props.class]}
           onClick={arm}
         >
           {props.label}
         </button>
       }
     >
-      <span class="inline-flex items-center gap-1">
+      <span class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
         <button
           type="button"
-          class="rounded-lg px-3 py-1.5 text-sm text-stone-500 active:bg-stone-100"
+          class="rounded-lg px-3 py-2 text-sm text-stone-500 active:bg-stone-100"
           onClick={() => setArmed(false)}
         >
           やめる
@@ -54,7 +54,7 @@ export function ConfirmButton(props: {
         <button
           type="button"
           disabled={busy()}
-          class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-60"
+          class="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
           onClick={run}
         >
           {props.confirmLabel}
