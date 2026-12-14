@@ -16,9 +16,11 @@ import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as AppDaysRouteImport } from './routes/_app/days'
 import { Route as AppRecordRouteImport } from './routes/_app/record'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as PhotosSplatRouteImport } from './routes/photos.$'
 import { Route as AppDishesIndexRouteImport } from './routes/_app/dishes.index'
 import { Route as AppDishesIdIndexRouteImport } from './routes/_app/dishes.$id.index'
 import { Route as AppDishesIdEditRouteImport } from './routes/_app/dishes.$id.edit'
+import { Route as ApiLogsLogIdPhotoRouteImport } from './routes/api/logs.$logId.photo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -54,6 +56,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const PhotosSplatRoute = PhotosSplatRouteImport.update({
+  id: '/photos/$',
+  path: '/photos/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppDishesIndexRoute = AppDishesIndexRouteImport.update({
   id: '/dishes/',
   path: '/dishes/',
@@ -69,6 +76,11 @@ const AppDishesIdEditRoute = AppDishesIdEditRouteImport.update({
   path: '/dishes/$id/edit',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiLogsLogIdPhotoRoute = ApiLogsLogIdPhotoRouteImport.update({
+  id: '/api/logs/$logId/photo',
+  path: '/api/logs/$logId/photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -77,8 +89,10 @@ export interface FileRoutesByFullPath {
   '/days': typeof AppDaysRoute
   '/record': typeof AppRecordRoute
   '/settings': typeof AppSettingsRoute
+  '/photos/$': typeof PhotosSplatRoute
   '/dishes/': typeof AppDishesIndexRoute
   '/dishes/$id/edit': typeof AppDishesIdEditRoute
+  '/api/logs/$logId/photo': typeof ApiLogsLogIdPhotoRoute
   '/dishes/$id/': typeof AppDishesIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -88,8 +102,10 @@ export interface FileRoutesByTo {
   '/days': typeof AppDaysRoute
   '/record': typeof AppRecordRoute
   '/settings': typeof AppSettingsRoute
+  '/photos/$': typeof PhotosSplatRoute
   '/dishes': typeof AppDishesIndexRoute
   '/dishes/$id/edit': typeof AppDishesIdEditRoute
+  '/api/logs/$logId/photo': typeof ApiLogsLogIdPhotoRoute
   '/dishes/$id': typeof AppDishesIdIndexRoute
 }
 export interface FileRoutesById {
@@ -101,8 +117,10 @@ export interface FileRoutesById {
   '/_app/days': typeof AppDaysRoute
   '/_app/record': typeof AppRecordRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/photos/$': typeof PhotosSplatRoute
   '/_app/dishes/': typeof AppDishesIndexRoute
   '/_app/dishes/$id/edit': typeof AppDishesIdEditRoute
+  '/api/logs/$logId/photo': typeof ApiLogsLogIdPhotoRoute
   '/_app/dishes/$id/': typeof AppDishesIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -114,8 +132,10 @@ export interface FileRouteTypes {
     | '/days'
     | '/record'
     | '/settings'
+    | '/photos/$'
     | '/dishes/'
     | '/dishes/$id/edit'
+    | '/api/logs/$logId/photo'
     | '/dishes/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -125,8 +145,10 @@ export interface FileRouteTypes {
     | '/days'
     | '/record'
     | '/settings'
+    | '/photos/$'
     | '/dishes'
     | '/dishes/$id/edit'
+    | '/api/logs/$logId/photo'
     | '/dishes/$id'
   id:
     | '__root__'
@@ -137,8 +159,10 @@ export interface FileRouteTypes {
     | '/_app/days'
     | '/_app/record'
     | '/_app/settings'
+    | '/photos/$'
     | '/_app/dishes/'
     | '/_app/dishes/$id/edit'
+    | '/api/logs/$logId/photo'
     | '/_app/dishes/$id/'
   fileRoutesById: FileRoutesById
 }
@@ -147,6 +171,8 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
+  PhotosSplatRoute: typeof PhotosSplatRoute
+  ApiLogsLogIdPhotoRoute: typeof ApiLogsLogIdPhotoRoute
 }
 
 declare module '@tanstack/solid-router' {
@@ -200,6 +226,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/photos/$': {
+      id: '/photos/$'
+      path: '/photos/$'
+      fullPath: '/photos/$'
+      preLoaderRoute: typeof PhotosSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/dishes/': {
       id: '/_app/dishes/'
       path: '/dishes'
@@ -220,6 +253,13 @@ declare module '@tanstack/solid-router' {
       fullPath: '/dishes/$id/edit'
       preLoaderRoute: typeof AppDishesIdEditRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/api/logs/$logId/photo': {
+      id: '/api/logs/$logId/photo'
+      path: '/api/logs/$logId/photo'
+      fullPath: '/api/logs/$logId/photo'
+      preLoaderRoute: typeof ApiLogsLogIdPhotoRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -249,6 +289,8 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
+  PhotosSplatRoute: PhotosSplatRoute,
+  ApiLogsLogIdPhotoRoute: ApiLogsLogIdPhotoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

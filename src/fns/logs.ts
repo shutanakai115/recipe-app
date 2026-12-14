@@ -6,7 +6,8 @@ import { isIsoDate } from '~/lib/dates'
 import { ingredientsFromJson } from '~/lib/dishes'
 import { type SaveLogInput, validateLogInput } from '~/lib/log-input'
 import { householdMiddleware } from '~/server/middleware'
-import { listLogs, listMembers } from '~/server/queries'
+import { deletePhotoObjects } from '~/server/photos'
+import { listLogs, listMembers, logInHousehold } from '~/server/queries'
 
 export type DishOption = {
   id: string
@@ -42,7 +43,7 @@ export const getRecordData = createServerFn({ method: 'GET' })
     return { members: memberList, dishes: dishOptions, dayLogs }
   })
 
-export type SaveLogResult = { ok: true } | { ok: false; error: string }
+export type SaveLogResult = { ok: true; logId: string } | { ok: false; error: string }
 
 export const saveLog = createServerFn({ method: 'POST' })
   .middleware([householdMiddleware])
@@ -97,27 +98,20 @@ export const saveLog = createServerFn({ method: 'POST' })
       }),
       db.insert(logRatings).values(log.ratings.map((r) => ({ logId, ...r }))),
     ])
-    return { ok: true }
+    return { ok: true, logId }
   })
 
 export const deleteLog = createServerFn({ method: 'POST' })
   .middleware([householdMiddleware])
   .validator((data: { logId: string }) => ({ logId: String(data.logId) }))
   .handler(async ({ data, context }) => {
-    await getDb()
-      .delete(cookLogs)
-      .where(
-        and(
-          eq(cookLogs.id, data.logId),
-          inArray(
-            cookLogs.dishId,
-            getDb()
-              .select({ id: dishes.id })
-              .from(dishes)
-              .where(eq(dishes.householdId, context.householdId)),
-          ),
-        ),
-      )
+    const db = getDb()
+    const where = logInHousehold(db, context.householdId, data.logId)
+    const [photos] = await db.batch([
+      db.select({ photoKey: cookLogs.photoKey }).from(cookLogs).where(where),
+      db.delete(cookLogs).where(where),
+    ])
+    await deletePhotoObjects(photos.map((p) => p.photoKey))
     return { ok: true as const }
   })
 

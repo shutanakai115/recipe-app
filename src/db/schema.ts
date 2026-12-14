@@ -58,6 +58,8 @@ export const cookLogs = sqliteTable(
       .references(() => dishes.id, { onDelete: 'cascade' }),
     cookedOn: text('cooked_on').notNull(),
     comment: text('comment'),
+    // R2 の写真。本体とサムネイルは `<photo_key>/full.jpg` と `<photo_key>/thumb.jpg`
+    photoKey: text('photo_key'),
     createdAt: createdAt(),
   },
   (t) => [index('cook_logs_dish_cooked_on_idx').on(t.dishId, t.cookedOn)],

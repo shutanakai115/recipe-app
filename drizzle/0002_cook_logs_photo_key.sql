@@ -1,0 +1,1 @@
+ALTER TABLE `cook_logs` ADD `photo_key` text;

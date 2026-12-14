@@ -12,5 +12,12 @@
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "drizzle"
     }
+  ],
+  // 記録の写真。ローカルでは vite plugin が .wrangler/state の local R2 を使う
+  "r2_buckets": [
+    {
+      "binding": "PHOTOS",
+      "bucket_name": "jisui-log-photos"
+    }
   ]
 }

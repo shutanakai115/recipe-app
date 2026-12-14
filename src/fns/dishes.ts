@@ -1,10 +1,9 @@
 import { notFound } from '@tanstack/solid-router'
 import { createServerFn } from '@tanstack/solid-start'
-import { and, eq, ne, or, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, ne, or, sql } from 'drizzle-orm'
 import { getDb } from '~/db/client'
 import { cookLogs, dishes, logRatings } from '~/db/schema'
 import {
-  type DishSummary,
   type DishesSearch,
   type MemberAverage,
   ingredientsFromJson,
@@ -14,6 +13,7 @@ import {
 } from '~/lib/dishes'
 import { type Validation, parseDishName, parseIngredients, parseReferenceUrl } from '~/lib/log-input'
 import { householdMiddleware } from '~/server/middleware'
+import { deletePhotoObjects } from '~/server/photos'
 import { activeOnly, listLogs, listMembers } from '~/server/queries'
 
 // 相関サブクエリ。drizzle は単一表の列を表名なしで出すので、外側の dishes.id は文字で書く
@@ -21,6 +21,10 @@ const logCount = sql<number>`(select count(*) from cook_logs l where l.dish_id =
 const lastCookedOn = sql<
   string | null
 >`(select max(l.cooked_on) from cook_logs l where l.dish_id = dishes.id)`
+// その料理で一番新しい写真(一覧のカードのサムネイル)
+const latestPhotoKey = sql<
+  string | null
+>`(select l.photo_key from cook_logs l where l.dish_id = dishes.id and l.photo_key is not null order by l.cooked_on desc, l.created_at desc limit 1)`
 const avgRating = sql<
   number | null
 >`(select avg(r.rating) from log_ratings r join cook_logs l on l.id = r.log_id where l.dish_id = dishes.id)`
@@ -63,6 +67,7 @@ export const listDishes = createServerFn({ method: 'GET' })
           count: logCount,
           lastCookedOn,
           avgRating,
+          photoKey: latestPhotoKey,
         })
         .from(dishes)
         .where(
@@ -81,7 +86,7 @@ export const listDishes = createServerFn({ method: 'GET' })
     // 一覧のメンバー別平均は外していないメンバーだけ。全体の平均には外したメンバーの★も入る
     const active = activeOnly(memberList)
     const activeIds = new Set(active.map((m) => m.id))
-    const summaries: DishSummary[] = rows.map((r) => ({
+    const summaries = rows.map((r) => ({
       ...r,
       memberAverages: (averages.get(r.id) ?? []).filter((m) => activeIds.has(m.memberId)),
     }))
@@ -175,8 +180,17 @@ export const deleteDish = createServerFn({ method: 'POST' })
   .middleware([householdMiddleware])
   .validator((data: { id: string }) => ({ id: String(data.id) }))
   .handler(async ({ data, context }) => {
-    await getDb()
-      .delete(dishes)
-      .where(and(eq(dishes.id, data.id), eq(dishes.householdId, context.householdId)))
+    const db = getDb()
+    const owned = and(eq(dishes.id, data.id), eq(dishes.householdId, context.householdId))
+    // 記録の行は料理と一緒に消える(CASCADE)ので、写真のキーは同じバッチで先に読んでおく
+    const [photos] = await db.batch([
+      db
+        .select({ photoKey: cookLogs.photoKey })
+        .from(cookLogs)
+        .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
+        .where(and(owned, isNotNull(cookLogs.photoKey))),
+      db.delete(dishes).where(owned),
+    ])
+    await deletePhotoObjects(photos.map((p) => p.photoKey))
     return { ok: true as const }
   })

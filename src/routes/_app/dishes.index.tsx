@@ -5,6 +5,7 @@ import { StarsValue } from '~/components/Stars'
 import { listDishes } from '~/fns/dishes'
 import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
 import { type DishesSearch, type SortKey, parseDishesSearch } from '~/lib/dishes'
+import { photoUrl } from '~/lib/photos'
 
 export const Route = createFileRoute('/_app/dishes/')({
   validateSearch: (search: Record<string, unknown>): DishesSearch => parseDishesSearch(search),
@@ -115,8 +116,18 @@ function DishesPage() {
                   params={{ id: dish.id }}
                   class="block rounded-xl border border-stone-200 bg-white px-3 py-3 active:bg-stone-50"
                 >
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
+                  <div class="flex items-start gap-3">
+                    <Show when={dish.photoKey}>
+                      {(key) => (
+                        <img
+                          src={photoUrl(key(), 'thumb')}
+                          alt=""
+                          loading="lazy"
+                          class="size-14 shrink-0 rounded-lg bg-stone-200 object-cover"
+                        />
+                      )}
+                    </Show>
+                    <div class="min-w-0 flex-1">
                       <p class="truncate font-semibold" data-dish-name>
                         {dish.name}
                       </p>

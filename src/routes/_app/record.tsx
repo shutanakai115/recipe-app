@@ -2,10 +2,12 @@ import { Link, createFileRoute, useRouter } from '@tanstack/solid-router'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 import { LinkBadge } from '~/components/LinkBadge'
 import { LogRatings } from '~/components/LogRatings'
+import { LogPhotoActions, PhotoPicker, PhotoThumb } from '~/components/Photo'
 import { StarsInput } from '~/components/Stars'
 import { type DishOption, getRecordData, saveLog } from '~/fns/logs'
 import { formatDay, isIsoDate, localToday } from '~/lib/dates'
 import { parseIngredientLines } from '~/lib/dishes'
+import { type ResizedPhoto, resizePhoto, uploadLogPhoto } from '~/lib/photo-upload'
 
 type RecordSearch = { date?: string; url?: string }
 
@@ -41,6 +43,32 @@ function RecordPage() {
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
   const [savedName, setSavedName] = createSignal<string | null>(null)
+  const [photo, setPhoto] = createSignal<{ resized: ResizedPhoto; preview: string } | null>(null)
+  const [photoBusy, setPhotoBusy] = createSignal(false)
+  const [photoError, setPhotoError] = createSignal<string | null>(null)
+
+  const clearPhoto = () => {
+    const current = photo()
+    if (current) URL.revokeObjectURL(current.preview)
+    setPhoto(null)
+  }
+
+  onSettled(() => () => clearPhoto())
+
+  // 選んだ時点で縮小しておき、保存のあとに記録へ付ける
+  const pickPhoto = async (file: File) => {
+    setPhotoBusy(true)
+    setPhotoError(null)
+    try {
+      const resized = await resizePhoto(file)
+      clearPhoto()
+      setPhoto({ resized, preview: URL.createObjectURL(resized.thumb) })
+    } catch {
+      setPhotoError('この画像は読めませんでした')
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
 
   // 日付の初期値は端末の今日。サーバーは端末のタイムゾーンを知らないので、表示後にここで入れる
   onSettled(() => {
@@ -59,7 +87,8 @@ function RecordPage() {
   const existing = createMemo(() => data().dishes.some((d) => d.name === name().trim()))
   const activeMembers = createMemo(() => data().members.filter((m) => !m.archived))
   const ratingCount = () => Object.keys(ratings()).length
-  const canSave = () => !!date() && !!name().trim() && ratingCount() > 0 && !saving()
+  const canSave = () =>
+    !!date() && !!name().trim() && ratingCount() > 0 && !saving() && !photoBusy()
 
   const pick = (dish: DishOption) => {
     setName(dish.name)
@@ -82,6 +111,7 @@ function RecordPage() {
     if (!canSave()) return
     setSaving(true)
     setError(null)
+    setPhotoError(null)
     try {
       const dishName = name().trim()
       const result = await saveLog({
@@ -98,6 +128,15 @@ function RecordPage() {
         setError(result.error)
         return
       }
+      const picked = photo()
+      if (picked) {
+        try {
+          await uploadLogPhoto(result.logId, picked.resized)
+        } catch {
+          setPhotoError('記録は保存しました。写真は送れなかったので、下の「この日の記録」から付け直してください')
+        }
+      }
+      clearPhoto()
       setName('')
       setUrl('')
       setIngredients('')
@@ -209,6 +248,30 @@ function RecordPage() {
           </For>
         </fieldset>
 
+        <div class="flex flex-col gap-1">
+          <span class="text-sm font-medium text-stone-600">写真</span>
+          <div class="flex items-center gap-2">
+            <Show when={photo()}>
+              {(p) => <img src={p().preview} alt="" class="size-16 rounded-lg object-cover" />}
+            </Show>
+            <PhotoPicker
+              label={photoBusy() ? '縮小しています…' : photo() ? '選び直す' : '＋ 写真を選ぶ'}
+              disabled={photoBusy() || saving()}
+              onPick={pickPhoto}
+            />
+            <Show when={photo() && !saving()}>
+              <button
+                type="button"
+                class="rounded-lg px-2 py-1.5 text-sm text-stone-500 active:bg-stone-100"
+                onClick={clearPhoto}
+              >
+                やめる
+              </button>
+            </Show>
+          </div>
+          <Show when={photoError()}>{(message) => <p class="text-xs text-red-600">{message()}</p>}</Show>
+        </div>
+
         <label class="flex flex-col gap-1">
           <span class="text-sm font-medium text-stone-600">コメント</span>
           <textarea
@@ -244,18 +307,24 @@ function RecordPage() {
           <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
             <For each={data().dayLogs}>
               {(log) => (
-                <li class="px-3 py-2.5">
-                  <Link
-                    to="/dishes/$id"
-                    params={{ id: log.dishId }}
-                    class="font-medium text-stone-900"
-                  >
-                    {log.dishName}
-                  </Link>
-                  <LogRatings ratings={log.ratings} members={data().members} />
-                  <Show when={log.comment}>
-                    <p class="mt-0.5 text-sm text-stone-500">{log.comment}</p>
+                <li class="flex items-start gap-3 px-3 py-2.5">
+                  <Show when={log.photoKey}>
+                    {(key) => <PhotoThumb photoKey={key()} alt={log.dishName} />}
                   </Show>
+                  <div class="min-w-0 flex-1">
+                    <Link
+                      to="/dishes/$id"
+                      params={{ id: log.dishId }}
+                      class="font-medium text-stone-900"
+                    >
+                      {log.dishName}
+                    </Link>
+                    <LogRatings ratings={log.ratings} members={data().members} />
+                    <Show when={log.comment}>
+                      <p class="mt-0.5 text-sm text-stone-500">{log.comment}</p>
+                    </Show>
+                    <LogPhotoActions logId={log.id} photoKey={log.photoKey} />
+                  </div>
                 </li>
               )}
             </For>

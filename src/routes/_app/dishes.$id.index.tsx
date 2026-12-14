@@ -3,6 +3,7 @@ import { For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/ConfirmButton'
 import { ReferenceLink } from '~/components/LinkBadge'
 import { LogRatings } from '~/components/LogRatings'
+import { LogPhotoActions, PhotoThumb } from '~/components/Photo'
 import { StarsValue } from '~/components/Stars'
 import { getDish } from '~/fns/dishes'
 import { deleteLog } from '~/fns/logs'
@@ -113,13 +114,17 @@ function DishPage() {
           <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
             <For each={data().logs}>
               {(log) => (
-                <li class="flex items-start justify-between gap-2 px-3 py-2.5">
-                  <div class="min-w-0">
+                <li class="flex items-start gap-3 px-3 py-2.5">
+                  <Show when={log.photoKey}>
+                    {(key) => <PhotoThumb photoKey={key()} alt={`${formatDay(log.cookedOn)}の${dish().name}`} />}
+                  </Show>
+                  <div class="min-w-0 flex-1">
                     <p class="text-sm font-medium">{formatDay(log.cookedOn)}</p>
                     <LogRatings ratings={log.ratings} members={data().members} />
                     <Show when={log.comment}>
                       <p class="mt-0.5 text-sm text-stone-500">{log.comment}</p>
                     </Show>
+                    <LogPhotoActions logId={log.id} photoKey={log.photoKey} />
                   </div>
                   <ConfirmButton
                     label="削除"
