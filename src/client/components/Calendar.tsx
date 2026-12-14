@@ -197,7 +197,7 @@ export function Calendar(props: {
           <For each={pages()}>
             {(page) => (
               <div
-                class="w-full shrink-0 px-4"
+                class="w-full shrink-0 px-4 py-1"
                 aria-hidden={page === center() ? undefined : 'true'}
                 inert={page !== center()}
               >
