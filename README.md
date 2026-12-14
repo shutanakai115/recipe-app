@@ -1,11 +1,12 @@
 # じすいログ
 
-同棲中の2人が、作った料理を記録して、次の献立を考えるときに過去の料理から選ぶためのアプリ。スマホのブラウザで使う前提で作っている。仕様はコード(`src/db/schema.ts`、`src/routes/`、`src/lib/`)が正。判断の理由は [じすいログ 設計の判断](https://claude.ai/artifact/6AvPZkn179RU5JmviECZUX) に置く。
+同棲中の2人が、作った料理を記録して、次の献立を考えるときに過去の料理から選ぶためのアプリ。スマホのホーム画面に追加して使う前提で作っている(PWA)。仕様はコード(`src/db/schema.ts`、`src/worker/`、`src/client/`、`src/lib/`)が正。判断の理由は [じすいログ 設計の判断](https://claude.ai/artifact/6AvPZkn179RU5JmviECZUX) に置く。
 
-- TanStack Start(Solid アダプタ)+ Solid 2
-- Drizzle ORM + Cloudflare D1(ローカルは wrangler の local D1)
-- 写真は Cloudflare R2(ローカルは wrangler の local R2)
-- Tailwind CSS v4、テストは vitest
+- 画面は Vite + Solid 2 の SPA(ルーターは `@solidjs/router` 2.x)
+- API は Cloudflare Workers 上の Hono。画面からは Hono の型付きクライアント(`hc`)で呼ぶ
+- 1つの Worker が、静的アセット(Workers static assets、知らないパスは `index.html`)と `/api/*`・`/photos/*` を出す
+- Drizzle ORM + Cloudflare D1、写真は Cloudflare R2(ローカルは wrangler の local D1・local R2)
+- PWA は `vite-plugin-pwa`。Tailwind CSS v4、テストは vitest
 
 ## 前提ツール
 
@@ -18,38 +19,69 @@
 ```sh
 pnpm install
 
-# Cookie の署名鍵を用意する
-cp .dev.vars.example .dev.vars
-# .dev.vars の SESSION_SECRET を長いランダム文字列に書き換える(例: openssl rand -base64 32 の出力)
-
 # local D1 にテーブルを作る
 pnpm db:migrate:local
 
-# デモデータを入れる(家「わが家」、合言葉 demo、メンバー3人・料理10件・記録30件・写真7枚)
-# 先にデモの家を消してから入れ直し、写真は local R2 に同じキーで上書きするので、何度流しても同じ中身になる
+# デモデータを入れる(家「わが家」、メンバー3人・料理10件・記録30件・写真7枚・作った人つきの記録)
+# 先にデモの家を消してから入れ直し、写真は local R2 に同じキーで上書きするので、何度流しても同じ中身になる。
+# 最後に、デモの家に入るための開発用の招待(リンクとコード)を出す。招待だけは流すたびに新しくなる
 pnpm db:seed:local
 
-# 開発サーバー
+# 開発サーバー(ポート 3210)
 pnpm dev
 ```
 
-http://localhost:3210 を開き、合言葉 `demo` で入る。local D1 と local R2 のデータは `.wrangler/state/` にある。
+seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、「あなたは誰ですか」でメンバーを選ぶと入れる。ブラウザで開くとホーム画面への追加の手引きが出るので、PC で試すときは下の「このままブラウザで使う」を押す。ほかのポートで動かすときは `SEED_ORIGIN=http://localhost:3212 pnpm db:seed:local` のように招待 URL の頭を変えられる。local D1 と local R2 のデータは `.wrangler/state/` にある。
 
-スマホで見るときは `pnpm dev:lan` で起動し、同じ Wi-Fi のスマホから `http://<Mac の IP>:3210` を開く。Mac の IP は `ipconfig getifaddr en0` で分かる(Wi-Fi が en1 の Mac もある)。
+スマホで見るときは `pnpm dev:lan` で起動し、同じ Wi-Fi のスマホから `http://<Mac の IP>:3210` を開く。Mac の IP は `ipconfig getifaddr en0` で分かる(Wi-Fi が en1 の Mac もある)。2台目からは、入っている端末の「設定」→「招待リンクとコードを作る」で招待する。
 
 ### よく使うコマンド
 
 | コマンド | すること |
 |---|---|
-| `pnpm dev` | 開発サーバー(ポート 3210) |
+| `pnpm dev` | 開発サーバー(ポート 3210。`--port` で変えられる) |
 | `pnpm dev:lan` | 同じ Wi-Fi の端末からも開ける開発サーバー |
-| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、合言葉と Cookie の署名、メンバーの人数、写真のキー、カレンダーの日付計算) |
-| `pnpm typecheck` | `wrangler types` で `worker-configuration.d.ts` を作ってから `tsc --noEmit`(`SESSION_SECRET` の型は `.dev.vars` から作るので、先に `.dev.vars` を用意する) |
+| `pnpm build` | `dist/client`(画面・`sw.js`・`manifest.webmanifest`)と `dist/jisui_log`(Worker)を作る |
+| `pnpm preview` | ビルドしたものを手元の Worker で動かす(PWA を確かめるとき) |
+| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、token・招待・コード・Cookie、メンバーの人数、写真のキー、カレンダーの日付計算、ホーム画面への追加の案内) |
+| `pnpm typecheck` | `wrangler types` で `worker-configuration.d.ts` を作ってから `tsc --noEmit` |
 | `pnpm db:generate` | `src/db/schema.ts` を変えたあと、`drizzle/` にマイグレーションを足す |
 | `pnpm db:migrate:local` | local D1 にマイグレーションを流す |
-| `pnpm db:seed:local` | local D1 にデモデータを入れ直し、写真を local R2 に入れる |
+| `pnpm db:seed:local` | local D1 にデモデータを入れ直し、写真を local R2 に入れ、開発用の招待を出す |
+| `pnpm invite:create` | 家を指定して招待(リンクとコード)を出す。家が無ければ作る(下の「最初の1台」) |
 
-## 本番(Cloudflare Workers + D1)に出す
+## ログイン(招待)
+
+合言葉は無い。端末ごとに招待を使って入る。
+
+- 招待はリンク(`/join?t=…`)と8文字のコード(`ABCD-EFGH`)の組。24時間のうちに1回だけ使え、どちらかを使えば両方とも使えなくなる。期限切れ・使用済み・存在しない招待は、どれも同じ「この招待リンクは使えません」になる
+- 招待をブラウザで開くと、招待はまだ使わずに、ホーム画面に追加する手順とコードを出す。iPhone はホーム画面のアプリと Safari で Cookie が別なので、ホーム画面のアプリを開いて、未ログインの画面にコードを入れて入る。PC などは「このままブラウザで使う」でそのブラウザで入れる
+- コードの照合は接続元の IP ごとに失敗を数え、5回続けて違えば30秒、そのあとは倍ずつ(最大1時間)待たせる
+- 入ると、その端末のセッション(`sessions`)ができる。Cookie `sid` にはランダムな token(32バイト)だけを置き、DB には SHA-256 のハッシュを置く。HttpOnly・SameSite=Lax・1年(https では Secure)。最後に使った日は1時間ごとに書き直し、そのとき Cookie の期限も延ばす
+- 「設定」で、ログイン中の端末を1台ずつログアウトさせられる。自分の端末の名前と、その端末を使う人(記録の「作った人」の初期値)も変えられる
+
+### 最初の1台
+
+```sh
+# ローカル。家「わが家」が無ければ作り、招待を出す
+pnpm invite:create --local --household わが家
+
+# 本番。--origin に本番の URL を渡す。--members で最初のメンバーも一緒に作れる
+pnpm invite:create --remote --household わが家 --members わたし,パートナー --origin https://jisui-log.<アカウント>.workers.dev
+```
+
+メンバーを作らなくても、招待を開いた画面の「新しい人」で足せる(1〜8人)。同じ名前の家がもうあれば、その家(一番古いもの)に招待を足す。
+
+## PWA を確かめる
+
+1. `pnpm build` で `dist/client/sw.js` と `dist/client/manifest.webmanifest` ができることを見る
+2. `pnpm preview` で開き、Chrome の DevTools の Application タブで、Service Worker が動いていることと、Manifest が読めていることを見る
+3. 一度いくつかの画面を開いてから、Network を Offline にして読み直す。前に開いた画面は前回の内容で出て、上に「オフラインです」の帯が出る。記録を保存しようとすると「オフラインなので送れませんでした」が出る(あとで送る仕組みは無い)
+4. コードを少し変えて `pnpm build` し直し、開いたままの画面を読み直すと、画面下に「新しい版があります・更新」が出る
+
+キャッシュの中身: アプリの外枠(HTML・JS・CSS・アイコン)は precache、`GET /api/*` は NetworkFirst(招待の `/api/join` は除く)、写真は CacheFirst。ログアウトすると、この端末に残した API の内容と写真を消す。
+
+## 本番(Cloudflare Workers + D1 + R2)に出す
 
 1. Cloudflare にログインする
 
@@ -63,48 +95,33 @@ http://localhost:3210 を開き、合言葉 `demo` で入る。local D1 と loca
    pnpm exec wrangler d1 create jisui-log
    ```
 
-3. 本番の D1 にテーブルを作る
+3. 本番の D1 にテーブルを作り、写真を置く R2 のバケットを作る(名前は `wrangler.jsonc` の `r2_buckets[0].bucket_name` と同じにする)
 
    ```sh
    pnpm db:migrate:remote
-   ```
-
-   写真を置く R2 のバケットも作る(名前は `wrangler.jsonc` の `r2_buckets[0].bucket_name` と同じにする)
-
-   ```sh
    pnpm exec wrangler r2 bucket create jisui-log-photos
    ```
 
-4. Cookie の署名鍵を本番に入れる(ローカルとは別の値にする)
-
-   ```sh
-   pnpm exec wrangler secret put SESSION_SECRET
-   ```
-
-5. 家とメンバー(1〜8人)を作る。合言葉は環境変数で渡す(シェルの履歴に残さないため)。メンバーはあとから設定画面でも足せる
-
-   ```sh
-   HOUSEHOLD_PASSPHRASE='ふたりで決めた合言葉' node scripts/create-household.ts わが家 わたし パートナー
-   pnpm exec wrangler d1 execute DB --remote --file .wrangler/household.sql
-   ```
-
-   デモデータで試すだけなら、代わりに `pnpm db:seed:remote` でもよい(合言葉は `demo` になる)。
-
-6. ビルドしてデプロイする
+4. ビルドしてデプロイする
 
    ```sh
    pnpm run deploy
    ```
 
-   `pnpm deploy` は pnpm 自身の別のコマンドなので、`run` を付ける。
+   `pnpm deploy` は pnpm 自身の別のコマンドなので、`run` を付ける。`pnpm build` のあと `pnpm exec wrangler deploy --dry-run` を流すと、出す前に設定を確かめられる。
 
-   `pnpm build` のあと `pnpm exec wrangler deploy --dry-run` を流すと、出す前に設定を確かめられる。
+5. 最初の1台を入れる招待を出す(上の「最初の1台」の `--remote`)。デモデータで試すだけなら、代わりに `SEED_ORIGIN=https://… pnpm db:seed:remote` でもよい
+
+`@cloudflare/vite-plugin` は 1.x のままにする(2.x は wrangler でデプロイできない)。
 
 ## 作りのメモ
 
-- 認証は家単位の合言葉だけ。`/login` のフォームは `/login` に普通の POST で送り、通れば `hh` Cookie(家 id・期限・HMAC 署名)を付ける。JS が無くても入れる
-- 家のデータを読み書きするサーバー関数は `householdMiddleware`(`src/server/middleware.ts`)を通し、Cookie の家の行だけを扱う。他の家の料理 id を渡されたら「無い」と同じ 404 を返す
+- 家のデータに触る API は `requireSession`(`src/worker/session.ts`)を通し、Cookie の端末の家の行だけを扱う。他の家の料理・記録・写真の id を渡されたら「無い」と同じ 404 を返す。入力の検証は API の境界(`jsonBody`・`photoForm` などの validator)で行い、中では検証済みの値だけを扱う
+- Hono の子のアプリの `use()` は付けた prefix の下にしか効かないので、`src/worker/index.ts` では prefix を重ねずに並べる
+- 招待の消費・新しい人の追加・セッション作成は1つのバッチ(`batchSql`)で書き、途中で弾かれたら招待は使われないまま残る
 - 参考リンクの種類判定と正規化は `src/lib/link.ts` の表(registry)にまとめてある。種類を足すときはこの表に1行足す
-- 写真の付け外しと配信はサーバー関数ではなくサーバールート(`src/routes/api/logs.$logId.photo.ts`・`src/routes/photos.$.ts`、中身は `src/server/photos.ts`)。どちらも Cookie の家を確かめ、他の家の記録・写真は 404 を返す。curl で試すときは `-F photo=@full.jpg -F thumb=@thumb.jpg` で POST する
-- メンバーは「外す」と記録画面の★の行と一覧のメンバー別平均から消えるが、過去の★と平均には残る
+- 写真は `POST /api/logs/:id/photo`(multipart の `photo` と `thumb`)で付け・差し替え、`DELETE` で外す。差し替えるとキーの乱数が変わるので、配信の URL も変わる。前の写真は R2 から消す。curl で試すときは `-F photo=@full.jpg -F thumb=@thumb.jpg` で POST する
+- 記録の「作った人」は `cook_log_cooks`(0人でもよい)。一覧は `?cook=<memberId>` でその人が作った記録のある料理に絞れる
+- メンバーは「外す」と記録画面の★と作った人の行、一覧のメンバー別平均から消えるが、過去の★・作った人と平均には残る
+- 削除の確認は画面内の2段階ボタン(`ConfirmButton`)。確定は出てから400ms押せず、行の右端に置けば1回目を押した位置には「やめる」が来る
 - アイコンは `node scripts/make-icons.ts` で作り直せる
