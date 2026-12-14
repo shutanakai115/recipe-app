@@ -112,36 +112,43 @@ describe('サーバーが受け取る印', () => {
 describe('買い物リストの並び', () => {
   const row = (patch: Partial<ShoppingRow> & { id: string }): ShoppingRow => ({
     text: patch.id,
+    amount: null,
+    unit: null,
     checkedAt: null,
     createdAt: 1,
-    mealPlanId: null,
-    plannedOn: null,
-    dishName: null,
+    sources: [],
     ...patch,
   })
+  const from = (planId: string, dishName: string, plannedOn: string) => ({
+    planId,
+    dishId: `d-${planId}`,
+    dishName,
+    plannedOn,
+  })
+  const hoikoro = from('p2', '回鍋肉', '2026-12-18')
+  const mapo = from('p1', '麻婆豆腐', '2026-12-16')
 
-  test('料理ごとに予定の日の順、その他は最後、印を付けた物は買った物へ沈む', () => {
+  test('合計した物が先頭、料理ごとに予定の日の順、その他は最後、印を付けた物は買った物へ沈む', () => {
     const { groups, bought } = arrangeShopping([
       row({ id: '牛乳', createdAt: 1 }),
-      row({ id: 'キャベツ', mealPlanId: 'p2', plannedOn: '2026-12-18', dishName: '回鍋肉', createdAt: 2 }),
-      row({ id: '豆腐', mealPlanId: 'p1', plannedOn: '2026-12-16', dishName: '麻婆豆腐', createdAt: 3 }),
-      row({ id: 'ピーマン', mealPlanId: 'p2', plannedOn: '2026-12-18', dishName: '回鍋肉', createdAt: 4 }),
-      row({ id: '豚バラ肉', mealPlanId: 'p2', plannedOn: '2026-12-18', dishName: '回鍋肉', checkedAt: 9 }),
+      row({ id: 'キャベツ', sources: [hoikoro], createdAt: 2 }),
+      row({ id: '豆腐', sources: [mapo], createdAt: 3 }),
+      row({ id: 'ピーマン', sources: [hoikoro], createdAt: 4 }),
+      row({ id: '豚肉', sources: [mapo, hoikoro], createdAt: 5 }),
+      row({ id: '豚バラ肉', sources: [hoikoro], checkedAt: 9 }),
       row({ id: '卵', checkedAt: 5 }),
     ])
-    expect(groups.map((g) => [g.dishName, g.items.map((i) => i.id)])).toEqual([
-      ['麻婆豆腐', ['豆腐']],
-      ['回鍋肉', ['キャベツ', 'ピーマン']],
-      [null, ['牛乳']],
+    expect(groups.map((g) => [g.key, g.dishName, g.items.map((i) => i.id)])).toEqual([
+      ['multi', null, ['豚肉']],
+      ['p1', '麻婆豆腐', ['豆腐']],
+      ['p2', '回鍋肉', ['キャベツ', 'ピーマン']],
+      ['', null, ['牛乳']],
     ])
     expect(bought.map((i) => i.id)).toEqual(['卵', '豚バラ肉'])
   })
 })
 
-test('手で足す物は空なら通さない', () => {
+test('手で足す物は空なら通さず、同じ文字は1つにする', () => {
   expect(parseAddItems({ texts: ['  '] }).ok).toBe(false)
-  expect(parseAddItems({ texts: ['牛乳'], mealPlanId: '' })).toEqual({
-    ok: true,
-    value: { texts: ['牛乳'], mealPlanId: null },
-  })
+  expect(parseAddItems({ texts: ['牛乳', ' 牛乳 '] })).toEqual({ ok: true, value: { texts: ['牛乳'] } })
 })

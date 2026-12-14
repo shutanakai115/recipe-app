@@ -1,30 +1,21 @@
-import { isIsoDate } from './dates'
 import { normalizeLink } from './link'
 
 export type RatingInput = { memberId: string; rating: number }
 
+// 記録はいつも予定の「作った」から付ける。料理と日付は予定のもの
 export type SaveLogInput = {
-  cookedOn: string
-  name: string
-  referenceUrl: string
-  ingredients: string[]
+  planId: string
   comment: string
   ratings: RatingInput[]
   // 作った人の member id。0人でもよい
   cooks: string[]
-  // 予定の「作った」から開いたときの予定
-  planId?: string
 }
 
 export type ValidLog = {
-  cookedOn: string
-  name: string
-  referenceUrl: string | null
-  ingredients: string[]
+  planId: string
   comment: string | null
   ratings: RatingInput[]
   cooks: string[]
-  planId: string | null
 }
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -38,13 +29,6 @@ export function parseReferenceUrl(raw: unknown): Validation<string | null> {
   return link.ok ? { ok: true, value: link.url } : link
 }
 
-export function parseIngredients(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return []
-  return [...new Set(raw.filter((v): v is string => typeof v === 'string').map((v) => v.trim()))].filter(
-    Boolean,
-  )
-}
-
 export function parseDishName(raw: unknown): Validation<string> {
   const name = typeof raw === 'string' ? raw.trim() : ''
   if (!name) return { ok: false, error: '料理名を入れてください' }
@@ -55,11 +39,7 @@ export function parseDishName(raw: unknown): Validation<string> {
 // ネットワーク越しに来た値なので、型が合っていても中身を全部確かめる
 export function validateLogInput(raw: unknown): Validation<ValidLog> {
   if (!isRecord(raw)) return { ok: false, error: '入力が読めませんでした' }
-  if (!isIsoDate(raw.cookedOn)) return { ok: false, error: '日付が正しくありません' }
-  const name = parseDishName(raw.name)
-  if (!name.ok) return name
-  const url = parseReferenceUrl(raw.referenceUrl)
-  if (!url.ok) return url
+  if (typeof raw.planId !== 'string' || !raw.planId) return { ok: false, error: '予定が見つかりません' }
 
   const ratings: RatingInput[] = []
   for (const r of Array.isArray(raw.ratings) ? raw.ratings : []) {
@@ -77,17 +57,5 @@ export function validateLogInput(raw: unknown): Validation<ValidLog> {
     : []
 
   const comment = typeof raw.comment === 'string' ? raw.comment.trim() : ''
-  return {
-    ok: true,
-    value: {
-      cookedOn: raw.cookedOn,
-      name: name.value,
-      referenceUrl: url.value,
-      ingredients: parseIngredients(raw.ingredients),
-      comment: comment || null,
-      ratings,
-      cooks,
-      planId: typeof raw.planId === 'string' && raw.planId ? raw.planId : null,
-    },
-  }
+  return { ok: true, value: { planId: raw.planId, comment: comment || null, ratings, cooks } }
 }

@@ -22,7 +22,7 @@ pnpm install
 # local D1 にテーブルを作る
 pnpm db:migrate:local
 
-# デモデータを入れる(家「わが家」、メンバー3人・料理10件・記録30件・写真7枚・作った人つきの記録・献立の予定6件・買い物リスト7品)
+# デモデータを入れる(家「わが家」、メンバー3人・料理10件(何人分と、名前・量・単位に分けた材料つき)・記録30件・写真7枚・作った人つきの記録・人数つきの献立の予定6件・買い物リスト7品)
 # 先にデモの家を消してから入れ直し、写真は local R2 に同じキーで上書きするので、何度流しても同じ中身になる。
 # 最後に、デモの家に入るための開発用の招待(リンクとコード)を出す。招待だけは流すたびに新しくなる
 pnpm db:seed:local
@@ -43,10 +43,11 @@ seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、
 | `pnpm dev:lan` | 同じ Wi-Fi の端末からも開ける開発サーバー |
 | `pnpm build` | `dist/client`(画面・`sw.js`・`manifest.webmanifest`)と `dist/jisui_log`(Worker)を作る |
 | `pnpm preview` | ビルドしたものを手元の Worker で動かす(PWA を確かめるとき) |
-| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、token・招待・コード・Cookie、メンバーの人数、写真のキー、カレンダーの日付計算、ホーム画面への追加の案内、予定と記録の結び付け、「今日なに作る？」の候補、買い物の印の貯め方と衝突) |
+| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、token・招待・コード・Cookie、メンバーの人数、写真のキー、カレンダーの日付計算(週・月)、ホーム画面への追加の案内、材料の1行の分割、人数の倍率と丸め、買う物の合計、まだ足していない予定、料理を置くシートのおすすめ、買い物の印の貯め方と衝突) |
 | `pnpm typecheck` | `wrangler types` で `worker-configuration.d.ts` を作ってから `tsc --noEmit` |
 | `pnpm db:generate` | `src/db/schema.ts` を変えたあと、`drizzle/` にマイグレーションを足す |
 | `pnpm db:migrate:local` | local D1 にマイグレーションを流す |
+| `pnpm db:ingredients:local` | 前の版の材料(「豚バラ肉 200g」のような1行の文字)を名前・量・単位に分けて書き直す。何度流してもよい(本番は `db:ingredients:remote`) |
 | `pnpm db:seed:local` | local D1 にデモデータを入れ直し、写真を local R2 に入れ、開発用の招待を出す |
 | `pnpm invite:create` | 家を指定して招待(リンクとコード)を出す。家が無ければ作る(下の「最初の1台」) |
 
@@ -116,9 +117,12 @@ pnpm invite:create --remote --household わが家 --members わたし,パート�
 
 ## 作りのメモ
 
-- 画面: `/` 今日、`/dishes` 一覧(右上に設定)、`/plan` 献立(今日から2週間)と `/days` カレンダー、`/shopping` 買い物リスト、`/record?plan=<id>` 予定から記録。下のタブは「今日 / 一覧 / 献立 / 買い物」
-- 献立の予定は `meal_plans`。状態の列は持たず、`cook_log_id` が入っていれば「作った」。記録を消すと空に戻る(外部キーの SET NULL)。記録を保存するとき、予定から開いた記録はその予定に、そうでなければ同じ日・同じ料理のまだ作っていない予定に結ぶ(`src/lib/plans.ts` の `planToLink`)。一覧の平均★・回数・最後に作った日は今までどおり `cook_logs` だけから数える
-- 買い物リストは `shopping_items`。予定をやめると、選べばその予定から来たまだ買っていない物を一緒に消し、残りは `meal_plan_id` が空になって「その他」に移る。印は端末に貯めてから `POST /api/shopping/marks` で送り、サーバーは `updated_at` の新しい方を残す(`src/lib/shopping.ts`)
+- 画面: `/` 今日(上にその日の献立カード、下に週・月のカレンダー。右上に設定)、`/dishes` 献立を考える(料理の一覧。`/dishes/new` で登録、リンクだけでもよい)、`/shopping` 買い物リストと `/shopping/new` 買い物リストを作る。下のタブは「今日 / 献立を考える / 買い物」。料理を日に置くシート・記録のシート・日を選ぶシートは画面ではなく下から出る
+- 前の版の URL: `/record?url=` は料理の登録へ、`/record?plan=`・`/record?date=` はトップのその日へ、`/plan` はトップへ、`/days` はトップの月の表示へ向ける
+- 献立の予定は `meal_plans`。状態の列は持たず、`cook_log_id` が入っていれば「作った」。記録を消すと空に戻る(外部キーの SET NULL)。記録はいつも予定の「作った」から付け、料理と日付は予定のもの(予定に無い料理は、日に置いてから「作った」)。予定は人数(`servings`、初期値は家の外していないメンバーの数)を持つ。一覧の平均★・回数・最後に作った日は今までどおり `cook_logs` だけから数える
+- 料理は「何人分のレシピか」(`servings`、既定は2)と、材料の JSON(`[{ name, amount, unit, note? }]`)を持つ。1行の文字は `src/lib/ingredients.ts` の `parseIngredientLine` がルールで分け(LLM は使わない)、分けられない行は名前だけで残す。料理名は任意で、空なら「名前なし」とリンクの種類で出す。名前の重複は名前のある料理どうしだけで見る(部分索引)
+- 買い物リストは `shopping_items`(名前・量・単位)。「買い物リストを作る」は日の範囲の、まだ作っていない・まだ足していない予定(`meal_plans.listed_at` が空)の材料を `予定の人数 / 料理の人数` 倍にし、名前と単位がまったく同じ物を合計する(`src/lib/shopping-draft.ts`)。足した予定には `listed_at` を付け、次に作るとまだ足していない予定の分だけ出る。品目がどの予定から来たかは `shopping_item_plans`(いくつかの料理の材料を合計した品目は2行以上)。予定をやめると、選べばその予定の材料からだけ足したまだ買っていない物を一緒に消す。印は端末に貯めてから `POST /api/shopping/marks` で送り、サーバーは `updated_at` の新しい方を残す(`src/lib/shopping.ts`)
+- D1 は1つの文に渡せる値が100個までなので、複数行の insert は `chunkRows`(`src/worker/queries.ts`)で分ける
 - 2人の画面は、画面に戻ったとき(`visibilitychange`・`focus`)と開き直したときに読み直す(`src/client/sync.ts`)
 - 動きは View Transitions API(`src/client/motion.ts`)。未対応のブラウザと「視差効果を減らす」の端末では動かさずに切り替える
 

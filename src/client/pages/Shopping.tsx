@@ -1,6 +1,8 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { formatDay } from '~/lib/dates'
-import { type ShoppingRow, applyMarks, arrangeShopping } from '~/lib/shopping'
+import { dishLabel } from '~/lib/dishes'
+import { amountLabel } from '~/lib/ingredients'
+import { MULTI_GROUP, type ShoppingGroup, type ShoppingRow, applyMarks, arrangeShopping } from '~/lib/shopping'
 import { client, errorMessage, getShopping, send } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
@@ -21,14 +23,16 @@ export function ShoppingPage() {
   const left = () => shown().groups.reduce((n, g) => n + g.items.length, 0)
   const waiting = () => pendingMarks().length > 0 && !online()
   const [text, setText] = createSignal('')
+  // 手で足す欄は「＋ 品目を足す」を押したときだけ出す(いつも出ていると検索の欄と間違えやすい)
   const [adding, setAdding] = createSignal(false)
+  const [sending, setSending] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
 
   const add = async (event: SubmitEvent) => {
     event.preventDefault()
     const value = text().trim()
-    if (!value || adding()) return
-    setAdding(true)
+    if (!value || sending()) return
+    setSending(true)
     setError(null)
     try {
       await send(() => client.api.shopping.$post({ json: { texts: [value] } }))
@@ -36,7 +40,7 @@ export function ShoppingPage() {
     } catch (e) {
       setError(errorMessage(e))
     } finally {
-      setAdding(false)
+      setSending(false)
     }
   }
 
@@ -56,24 +60,58 @@ export function ShoppingPage() {
         </Boundary>
       </div>
 
-      <form class="mb-4 flex gap-2" onSubmit={add}>
-        <input
-          aria-label="買う物"
-          placeholder="例: 牛乳"
-          maxlength={100}
-          class={inputClass}
-          value={text()}
-          onInput={(e) => setText(e.currentTarget.value)}
-        />
-        <button
-          type="submit"
-          disabled={adding() || !text().trim()}
-          class="min-h-11 shrink-0 rounded-xl bg-brand-600 px-4 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
+      <div class="mb-4 flex flex-col gap-2">
+        <a
+          href="/shopping/new"
+          class="flex min-h-12 items-center justify-center rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700"
         >
-          足す
-        </button>
-      </form>
-      <Show when={error()}>{(message) => <p class="-mt-2 mb-3 text-sm text-red-600">{message()}</p>}</Show>
+          献立から買い物リストを作る
+        </a>
+        <Show
+          when={adding()}
+          fallback={
+            <button
+              type="button"
+              class="flex min-h-11 items-center self-start rounded-lg px-1 text-sm font-semibold text-brand-600 active:bg-brand-50"
+              onClick={() => setAdding(true)}
+            >
+              ＋ 品目を足す
+            </button>
+          }
+        >
+          <form class="flex gap-2" onSubmit={add}>
+            <input
+              ref={(el) => queueMicrotask(() => el.focus())}
+              aria-label="足す品目"
+              placeholder="足す物(例: 牛乳)"
+              maxlength={100}
+              enterkeyhint="done"
+              class={inputClass}
+              value={text()}
+              onInput={(e) => setText(e.currentTarget.value)}
+            />
+            <button
+              type="submit"
+              disabled={sending() || !text().trim()}
+              class="min-h-11 shrink-0 rounded-xl bg-brand-600 px-4 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
+            >
+              足す
+            </button>
+            <button
+              type="button"
+              class="min-h-11 shrink-0 rounded-lg px-2 text-sm text-stone-500 active:bg-stone-100"
+              onClick={() => {
+                setAdding(false)
+                setText('')
+                setError(null)
+              }}
+            >
+              閉じる
+            </button>
+          </form>
+        </Show>
+        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+      </div>
 
       <Show when={waiting()}>
         <p role="status" class="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -91,10 +129,7 @@ export function ShoppingPage() {
               {(group) => (
                 <section>
                   <h2 class="mb-1 text-sm font-semibold text-stone-600">
-                    {group().dishName ?? 'その他'}
-                    <Show when={group().plannedOn}>
-                      {(day) => <span class="ml-2 text-xs font-normal text-stone-500">{formatDay(day())}</span>}
-                    </Show>
+                    <GroupHeading group={group()} />
                   </h2>
                   <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
                     <For keyed={(item) => item.id} each={group().items}>
@@ -125,6 +160,29 @@ export function ShoppingPage() {
   )
 }
 
+// まとまりの見出し。1つの料理のまとまりは、その料理の詳細へ開ける
+function GroupHeading(props: { group: ShoppingGroup<Item> }) {
+  const source = () => (props.group.key && props.group.key !== MULTI_GROUP ? props.group.items[0]?.sources[0] : undefined)
+  return (
+    <Show
+      when={source()}
+      fallback={props.group.key === MULTI_GROUP ? 'いくつかの料理に使う物' : 'その他'}
+    >
+      {(s) => (
+        <a
+          href={`/dishes/${encodeURIComponent(s().dishId)}`}
+          class="inline-flex min-h-11 items-center gap-2 pr-2 text-brand-700"
+          data-group-link
+        >
+          {dishLabel(s().dishName)}
+          <span class="text-xs font-normal text-stone-500">{formatDay(s().plannedOn)}</span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
+    </Show>
+  )
+}
+
 function ItemRow(props: { item: Item; waiting: boolean; onToggle: (item: Item) => void }) {
   const checked = () => props.item.checkedAt !== null
   return (
@@ -147,7 +205,19 @@ function ItemRow(props: { item: Item; waiting: boolean; onToggle: (item: Item) =
         </span>
         <span class={['min-w-0 flex-1 break-words', checked() ? 'text-stone-400 line-through' : '']}>
           {props.item.text}
+          <Show when={props.item.sources.length > 1}>
+            <span class="block text-xs text-stone-500 no-underline">
+              {props.item.sources.map((s) => dishLabel(s.dishName)).join('・')}
+            </span>
+          </Show>
         </span>
+        <Show when={amountLabel(props.item.amount, props.item.unit)}>
+          {(label) => (
+            <span class={['shrink-0 tabular-nums', checked() ? 'text-stone-400' : 'font-semibold text-stone-700']}>
+              {label()}
+            </span>
+          )}
+        </Show>
         <Show when={props.item.pending && props.waiting}>
           <span class="shrink-0 text-xs text-amber-700">あとで送ります</span>
         </Show>

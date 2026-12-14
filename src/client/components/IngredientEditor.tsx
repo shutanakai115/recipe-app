@@ -1,0 +1,103 @@
+import { For, Show, createSignal } from 'solid-js'
+import { type IngredientRow, ingredientToRow, parseIngredientText } from '~/lib/ingredients'
+
+const cell =
+  'min-h-11 min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-base outline-none focus:border-brand-500'
+
+// 材料の入力。下の欄に1行ずつ打つ(「豚バラ肉 200g」)と、名前・量・単位に分けて上の表に足す。
+// 複数行を貼ると行ごとに分ける。分けた結果は表で直せる
+export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows: IngredientRow[]) => void }) {
+  const [line, setLine] = createSignal('')
+
+  const addText = (text: string) => {
+    const parsed = parseIngredientText(text).map(ingredientToRow)
+    if (parsed.length === 0) return
+    props.onChange([...props.rows, ...parsed])
+    setLine('')
+  }
+
+  const update = (index: number, patch: Partial<IngredientRow>) =>
+    props.onChange(props.rows.map((row, i) => (i === index ? { ...row, ...patch } : row)))
+
+  const remove = (index: number) => props.onChange(props.rows.filter((_, i) => i !== index))
+
+  return (
+    <div class="flex flex-col gap-2">
+      <Show when={props.rows.length > 0}>
+        <div class="grid grid-cols-[1fr_4.75rem_4.25rem_2.75rem] gap-1.5 text-xs text-stone-500" aria-hidden="true">
+          <span>名前</span>
+          <span>量</span>
+          <span>単位</span>
+          <span />
+        </div>
+        <ul class="flex flex-col gap-1.5" aria-label="材料">
+          <For each={props.rows} keyed={false}>
+            {(row, i) => (
+              <li class="grid grid-cols-[1fr_4.75rem_4.25rem_2.75rem] items-center gap-1.5" data-ingredient-row>
+                <input
+                  aria-label={`${i + 1}行目の名前`}
+                  class={cell}
+                  value={row().name}
+                  onInput={(e) => update(i, { name: e.currentTarget.value })}
+                />
+                <input
+                  aria-label={`${i + 1}行目の量`}
+                  inputmode="decimal"
+                  placeholder="—"
+                  class={[cell, 'text-right tabular-nums']}
+                  value={row().amount}
+                  onInput={(e) => update(i, { amount: e.currentTarget.value })}
+                />
+                <input
+                  aria-label={`${i + 1}行目の単位`}
+                  class={cell}
+                  value={row().unit}
+                  onInput={(e) => update(i, { unit: e.currentTarget.value })}
+                />
+                <button
+                  type="button"
+                  aria-label={`${row().name || `${i + 1}行目`}を消す`}
+                  class="flex size-11 items-center justify-center rounded-lg text-lg text-stone-400 active:bg-stone-100"
+                  onClick={() => remove(i)}
+                >
+                  ×
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+      <div class="flex gap-2">
+        <input
+          aria-label="材料を1行ずつ入れる"
+          placeholder="例: 豚バラ肉 200g・醤油 大さじ2"
+          autocomplete="off"
+          enterkeyhint="enter"
+          class="min-h-11 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500"
+          value={line()}
+          onInput={(e) => setLine(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.isComposing) return
+            e.preventDefault()
+            addText(line())
+          }}
+          onPaste={(e) => {
+            const text = e.clipboardData?.getData('text') ?? ''
+            if (!text.includes('\n')) return
+            e.preventDefault()
+            addText(text)
+          }}
+        />
+        <button
+          type="button"
+          disabled={!line().trim()}
+          class="min-h-11 shrink-0 rounded-xl border border-brand-500 px-4 text-sm font-semibold text-brand-600 active:bg-brand-50 disabled:border-stone-300 disabled:text-stone-400"
+          onClick={() => addText(line())}
+        >
+          足す
+        </button>
+      </div>
+      <p class="text-xs text-stone-500">1行ずつ入れると名前・量・単位に分けます。何行かまとめて貼ってもかまいません</p>
+    </div>
+  )
+}

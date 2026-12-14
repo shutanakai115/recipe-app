@@ -1,152 +1,72 @@
 import { describe, expect, test } from 'vitest'
-import {
-  type LinkablePlan,
-  parsePlanInput,
-  parsePlanPatch,
-  pickAnother,
-  pickCandidates,
-  planDays,
-  planToLink,
-  todayView,
-} from './plans'
+import { parsePlanInput, parsePlanPatch, suggestDishes } from './plans'
 
-const plan = (patch: Partial<LinkablePlan> & { id: string }): LinkablePlan => ({
-  dishId: 'mapo',
-  plannedOn: '2026-12-14',
-  cookLogId: null,
-  createdAt: 1,
-  ...patch,
-})
-
-describe('記録に結ぶ予定', () => {
-  const log = { dishId: 'mapo', cookedOn: '2026-12-14' }
-
-  test('予定から開いた記録は、日付を変えていてもその予定に結ぶ', () => {
-    const plans = [plan({ id: 'a' }), plan({ id: 'b', plannedOn: '2026-12-12' })]
-    expect(planToLink(plans, log, 'b')).toBe('b')
-  })
-
-  test('予定を経ずに記録しても、同じ日・同じ料理のまだ作っていない予定に結ぶ', () => {
-    expect(planToLink([plan({ id: 'a' })], log)).toBe('a')
-  })
-
-  test('同じ日に同じ料理の予定が2つあれば、先に入れた方に結ぶ', () => {
-    const plans = [plan({ id: 'late', createdAt: 5 }), plan({ id: 'early', createdAt: 2 })]
-    expect(planToLink(plans, log)).toBe('early')
-  })
-
-  test('日が違う予定・別の料理の予定・もう作った予定には結ばない', () => {
-    const plans = [
-      plan({ id: 'other-day', plannedOn: '2026-12-15' }),
-      plan({ id: 'other-dish', dishId: 'curry' }),
-      plan({ id: 'done', cookLogId: 'log-1' }),
-    ]
-    expect(planToLink(plans, log)).toBeNull()
-  })
-
-  test('予定から開いて料理名を変えたら、その予定ではなく同じ日・同じ料理の予定を探す', () => {
-    const plans = [plan({ id: 'curry', dishId: 'curry' }), plan({ id: 'mapo' })]
-    expect(planToLink(plans, log, 'curry')).toBe('mapo')
-  })
-
-  test('もう作った予定から開き直しても、二重には結ばない', () => {
-    expect(planToLink([plan({ id: 'done', cookLogId: 'log-1' })], log, 'done')).toBeNull()
-  })
-})
-
-describe('今日なに作る？の候補', () => {
-  const today = '2026-12-14'
+describe('料理を置くシートのおすすめ', () => {
+  const date = '2026-12-20'
   const dish = (id: string, avgRating: number | null, lastCookedOn: string | null) => ({
     id,
+    name: id,
     avgRating,
     lastCookedOn,
   })
 
-  test('★4以上で、14日以上作っていない料理だけ', () => {
+  test('★4以上で、その日までに14日以上作っていない料理だけ', () => {
     const dishes = [
-      dish('ok', 4.5, '2026-11-30'), // ちょうど14日前
-      dish('recent', 5, '2026-12-01'), // 13日前
+      dish('ok', 4.5, '2026-12-06'), // その日のちょうど14日前
+      dish('recent', 5, '2026-12-07'), // 13日前
       dish('low', 3.9, '2026-09-01'),
       dish('edge', 4, '2026-10-01'), // ちょうど★4
       dish('never', null, null),
     ]
-    expect(pickCandidates(dishes, today).map((d) => d.id)).toEqual(['ok', 'edge'])
+    expect(suggestDishes(dishes, [], date).map((d) => d.id)).toEqual(['ok', 'edge'])
   })
 
-  test('もう一回は、候補が2つ以上なら今の料理を避ける', () => {
-    const list = [{ id: 'a' }, { id: 'b' }]
-    expect(pickAnother(list, 'a', () => 0)?.id).toBe('b')
-    expect(pickAnother(list, 'a', () => 0.999)?.id).toBe('b')
+  test('その日の前後7日に予定のある料理は出さない', () => {
+    const dishes = [dish('before', 5, '2026-10-01'), dish('after', 5, '2026-10-01'), dish('far', 5, '2026-10-01')]
+    const plans = [
+      { dishId: 'before', plannedOn: '2026-12-13' }, // 7日前
+      { dishId: 'after', plannedOn: '2026-12-27' }, // 7日後
+      { dishId: 'far', plannedOn: '2026-12-28' }, // 8日後
+    ]
+    expect(suggestDishes(dishes, plans, date).map((d) => d.id)).toEqual(['far'])
   })
 
-  test('候補が1つなら同じ料理、0件なら null', () => {
-    expect(pickAnother([{ id: 'a' }], 'a', () => 0.5)?.id).toBe('a')
-    expect(pickAnother([], null, () => 0.5)).toBeNull()
+  test('★の高い順、同じなら長く作っていない順', () => {
+    const dishes = [dish('b', 4.5, '2026-11-01'), dish('a', 5, '2026-11-20'), dish('c', 4.5, '2026-10-01')]
+    expect(suggestDishes(dishes, [], date).map((d) => d.id)).toEqual(['a', 'c', 'b'])
   })
-})
-
-describe('今日の画面の出し分け', () => {
-  test('まだ作っていない今日の予定があれば予定', () => {
-    const view = todayView([{ id: 'p', cookLogId: null }], [])
-    expect(view).toEqual({ kind: 'planned', plans: [{ id: 'p', cookLogId: null }] })
-  })
-
-  test('今日もう記録していれば記録。残りの予定も一緒に出す', () => {
-    const view = todayView(
-      [
-        { id: 'done', cookLogId: 'l1' },
-        { id: 'left', cookLogId: null },
-      ],
-      ['l1'],
-    )
-    expect(view).toEqual({ kind: 'cooked', logs: ['l1'], leftover: [{ id: 'left', cookLogId: null }] })
-  })
-
-  test('予定も記録も無ければ「今日なに作る？」', () => {
-    expect(todayView([], []).kind).toBe('free')
-  })
-})
-
-test('献立は今日から2週間、月をまたいで並ぶ', () => {
-  const days = planDays('2026-12-25')
-  expect(days).toHaveLength(14)
-  expect(days[0]).toBe('2026-12-25')
-  expect(days[13]).toBe('2027-01-07')
 })
 
 describe('予定の入力', () => {
-  test('メモは1行にして、空なら null', () => {
-    const result = parsePlanInput({ plannedOn: '2026-12-18', name: ' 回鍋肉 ', note: '金曜は\n早く帰る' })
-    expect(result).toEqual({
+  test('人数を省くと null(サーバーで家の人数にする)', () => {
+    expect(parsePlanInput({ plannedOn: '2026-12-18', name: ' 回鍋肉 ' })).toEqual({
       ok: true,
-      value: {
-        plannedOn: '2026-12-18',
-        name: '回鍋肉',
-        referenceUrl: null,
-        ingredients: [],
-        note: '金曜は 早く帰る',
-        shopping: [],
-      },
+      value: { plannedOn: '2026-12-18', dish: { name: '回鍋肉' }, servings: null },
+    })
+    expect(parsePlanInput({ plannedOn: '2026-12-18', name: '回鍋肉', servings: 3 })).toEqual({
+      ok: true,
+      value: { plannedOn: '2026-12-18', dish: { name: '回鍋肉' }, servings: 3 },
     })
   })
 
-  test('買い物リストに足す物は空白を除いて重ねない', () => {
-    const result = parsePlanInput({
-      plannedOn: '2026-12-18',
-      name: '回鍋肉',
-      shopping: ['キャベツ', ' キャベツ ', '', 'ピーマン'],
+  test('今ある料理は id で指せる(名前なしの料理も置ける)', () => {
+    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1' })).toEqual({
+      ok: true,
+      value: { plannedOn: '2026-12-18', dish: { id: 'd1' }, servings: null },
     })
-    expect(result.ok && result.value.shopping).toEqual(['キャベツ', 'ピーマン'])
   })
 
-  test('日付と料理名が無ければ通さない', () => {
+  test('日付・料理名・人数が正しくなければ通さない', () => {
     expect(parsePlanInput({ plannedOn: '2026-02-30', name: 'x' }).ok).toBe(false)
     expect(parsePlanInput({ plannedOn: '2026-12-18', name: ' ' }).ok).toBe(false)
+    expect(parsePlanInput({ plannedOn: '2026-12-18', name: 'x', servings: 0 }).ok).toBe(false)
+    expect(parsePlanInput({ plannedOn: '2026-12-18', name: 'x', servings: 1.5 }).ok).toBe(false)
   })
 
-  test('動かすときは日付だけ、メモだけでもよい', () => {
+  test('動かすときは日付だけ、人数だけでもよい', () => {
     expect(parsePlanPatch({ plannedOn: '2026-12-20' })).toEqual({ ok: true, value: { plannedOn: '2026-12-20' } })
-    expect(parsePlanPatch({ note: '' })).toEqual({ ok: true, value: { note: null } })
+    expect(parsePlanPatch({ servings: 3 })).toEqual({ ok: true, value: { servings: 3 } })
     expect(parsePlanPatch({ plannedOn: 'tomorrow' }).ok).toBe(false)
+    expect(parsePlanPatch({ servings: 21 }).ok).toBe(false)
   })
 })

@@ -1,3 +1,7 @@
+import { type Ingredient, parseIngredientList } from './ingredients'
+import { type Validation, parseReferenceUrl } from './log-input'
+import { parseServings } from './plans'
+
 export const SORT_KEYS = ['rating', 'stale', 'count'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
 
@@ -66,21 +70,52 @@ export function rankDishes<T extends DishSummary>(
   ]
 }
 
-export function parseIngredientLines(text: string): string[] {
-  const seen = new Set<string>()
-  for (const line of text.split('\n')) {
-    const item = line.trim()
-    if (item) seen.add(item)
-  }
-  return [...seen]
+export const DEFAULT_DISH_SERVINGS = 2
+export const DISH_NAME_MAX = 100
+
+// 名前の無い料理(リンクだけで登録した料理)は「名前なし」と出す
+export const NO_NAME = '名前なし'
+export const dishLabel = (name: string) => name || NO_NAME
+
+export type DishInput = {
+  name: string
+  referenceUrl: string | null
+  servings: number
+  ingredients: Ingredient[]
+  memo: string | null
 }
 
-export function ingredientsFromJson(json: string): string[] {
-  try {
-    const value: unknown = JSON.parse(json)
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
-  } catch {
-    return []
+// 画面から送る形。名前と材料は任意、何人分は省くと2人分
+export type DishRequest = {
+  name?: string
+  referenceUrl: string
+  servings?: number
+  ingredients: Ingredient[]
+  memo: string
+}
+
+export function parseDishInput(raw: unknown): Validation<DishInput> {
+  const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  // 名前は任意(リンクだけでも登録できる)。どちらも無ければ通さない
+  const name = typeof data.name === 'string' ? data.name.replace(/\s+/g, ' ').trim() : ''
+  if (name.length > DISH_NAME_MAX) return { ok: false, error: `料理名は${DISH_NAME_MAX}文字までです` }
+  const url = parseReferenceUrl(data.referenceUrl)
+  if (!url.ok) return url
+  if (!name && !url.value) return { ok: false, error: '料理名かリンクを入れてください' }
+  const servings = data.servings === undefined ? { ok: true as const, value: DEFAULT_DISH_SERVINGS } : parseServings(data.servings)
+  if (!servings.ok) return servings
+  const ingredients = parseIngredientList(data.ingredients)
+  if (!ingredients.ok) return ingredients
+  const memo = typeof data.memo === 'string' ? data.memo.trim() : ''
+  return {
+    ok: true,
+    value: {
+      name,
+      referenceUrl: url.value,
+      servings: servings.value,
+      ingredients: ingredients.value,
+      memo: memo || null,
+    },
   }
 }
 

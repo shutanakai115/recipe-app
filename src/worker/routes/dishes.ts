@@ -5,18 +5,15 @@ import { getDb } from '~/db/client'
 import { cookLogs, dishes, logRatings, mealPlans } from '~/db/schema'
 import { todayInJapan } from '~/lib/dates'
 import {
+  type DishInput,
+  type DishRequest,
   type MemberAverage,
-  ingredientsFromJson,
   likePattern,
+  parseDishInput,
   parseDishesSearch,
   rankDishes,
 } from '~/lib/dishes'
-import {
-  type Validation,
-  parseDishName,
-  parseIngredients,
-  parseReferenceUrl,
-} from '~/lib/log-input'
+import { readIngredients } from '~/lib/ingredients'
 import { deletePhotoObjects } from '../photos'
 import {
   activeOnly,
@@ -58,43 +55,36 @@ async function findDish(householdId: string, id: string) {
       id: dishes.id,
       name: dishes.name,
       referenceUrl: dishes.referenceUrl,
+      servings: dishes.servings,
       ingredients: dishes.ingredients,
       memo: dishes.memo,
       ...dishStats,
     })
     .from(dishes)
     .where(and(eq(dishes.id, id), eq(dishes.householdId, householdId)))
-  return dish && { ...dish, ingredients: ingredientsFromJson(dish.ingredients) }
+  return dish && { ...dish, ingredients: readIngredients(dish.ingredients) }
 }
 
-export type UpdateDish = {
-  name: string
-  referenceUrl: string | null
-  ingredients: string[]
-  memo: string | null
+// 同じ名前の別の料理があるか。名前なしの料理は重ねてよい
+async function nameTaken(householdId: string, name: string, exceptId?: string) {
+  if (!name) return false
+  const [clash] = await getDb()
+    .select({ id: dishes.id })
+    .from(dishes)
+    .where(
+      and(
+        eq(dishes.householdId, householdId),
+        eq(dishes.name, name),
+        exceptId ? ne(dishes.id, exceptId) : undefined,
+      ),
+    )
+  return !!clash
 }
 
-type UpdateDishRequest = { name: string; referenceUrl: string; ingredients: string[]; memo: string }
-
-function parseUpdateDish(raw: unknown): Validation<UpdateDish> {
-  const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
-  const name = parseDishName(data.name)
-  if (!name.ok) return name
-  const url = parseReferenceUrl(data.referenceUrl)
-  if (!url.ok) return url
-  const memo = typeof data.memo === 'string' ? data.memo.trim() : ''
-  return {
-    ok: true,
-    value: {
-      name: name.value,
-      referenceUrl: url.value,
-      ingredients: parseIngredients(data.ingredients),
-      memo: memo || null,
-    },
-  }
-}
+const toRow = (input: DishInput) => ({ ...input, ingredients: JSON.stringify(input.ingredients) })
 
 const NOT_FOUND = '料理が見つかりません'
+const DUPLICATE = '同じ名前の料理がもうあります'
 
 export const dishRoutes = new Hono<AppEnv>()
   .use(requireSession)
@@ -141,6 +131,15 @@ export const dishRoutes = new Hono<AppEnv>()
       return c.json({ members: active, dishes: rankDishes(summaries, search) }, 200)
     },
   )
+  // 料理を登録する(記録0件)
+  .post('/', jsonBody<DishRequest, DishInput>(parseDishInput), async (c) => {
+    const { householdId } = c.var.auth
+    const input = c.req.valid('json')
+    if (await nameTaken(householdId, input.name)) return fail(c, 409, DUPLICATE)
+    const id = crypto.randomUUID()
+    await getDb().insert(dishes).values({ id, householdId, ...toRow(input) })
+    return c.json({ ok: true as const, id }, 200)
+  })
   .get('/:id', async (c) => {
     const { householdId } = c.var.auth
     const id = c.req.param('id')
@@ -165,24 +164,15 @@ export const dishRoutes = new Hono<AppEnv>()
       200,
     )
   })
-  .put('/:id', jsonBody<UpdateDishRequest, UpdateDish>(parseUpdateDish), async (c) => {
+  .put('/:id', jsonBody<DishRequest, DishInput>(parseDishInput), async (c) => {
     const { householdId } = c.var.auth
     const id = c.req.param('id')
     const input = c.req.valid('json')
     if (!(await findDish(householdId, id))) return fail(c, 404, NOT_FOUND)
-
-    const db = getDb()
-    const [clash] = await db
-      .select({ id: dishes.id })
-      .from(dishes)
-      .where(
-        and(eq(dishes.householdId, householdId), eq(dishes.name, input.name), ne(dishes.id, id)),
-      )
-    if (clash) return fail(c, 409, '同じ名前の料理がもうあります')
-
-    await db
+    if (await nameTaken(householdId, input.name, id)) return fail(c, 409, DUPLICATE)
+    await getDb()
       .update(dishes)
-      .set({ ...input, ingredients: JSON.stringify(input.ingredients) })
+      .set(toRow(input))
       .where(and(eq(dishes.id, id), eq(dishes.householdId, householdId)))
     return c.json({ ok: true as const }, 200)
   })

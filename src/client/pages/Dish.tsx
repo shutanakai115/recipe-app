@@ -1,15 +1,17 @@
 import { useParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
+import { dishLabel } from '~/lib/dishes'
+import { amountLabel } from '~/lib/ingredients'
 import { photoUrl } from '~/lib/photos'
 import { client, getDish, send } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
-import { ReferenceLink } from '../components/LinkBadge'
+import { DishName, ReferenceLink } from '../components/LinkBadge'
 import { LogCooks, LogRatings } from '../components/LogRatings'
 import { LogPhotoActions, PhotoThumb } from '../components/Photo'
 import { PlanRow } from '../components/PlanRow'
-import { PlanSheet } from '../components/PlanSheet'
+import { PickDaySheet } from '../components/PickDaySheet'
 import { StarsValue } from '../components/Stars'
 
 export function DishPage() {
@@ -31,10 +33,10 @@ export function DishPage() {
   return (
     <main class="px-4 pt-4">
       <Boundary>
-        <Title text={dish().name} />
+        <Title text={dishLabel(dish().name)} />
         <div class="mb-1 flex items-center justify-between">
           <a href="/dishes" class="flex min-h-11 items-center pr-3 text-sm text-stone-500">
-            ← 一覧
+            ← 献立を考える
           </a>
           <a
             href={`/dishes/${encodeURIComponent(dish().id)}/edit`}
@@ -59,7 +61,7 @@ export function DishPage() {
           data-dish-title={dish().id}
           style={{ 'view-transition-name': 'dish-name' }}
         >
-          {dish().name}
+          <DishName name={dish().name} url={null} />
         </h1>
 
         <Show when={dish().referenceUrl}>
@@ -129,12 +131,20 @@ export function DishPage() {
 
         <Show when={dish().ingredients.length > 0}>
           <section class="mb-4">
-            <h2 class="mb-1.5 text-sm font-semibold text-stone-600">材料</h2>
-            <ul class="flex flex-wrap gap-1.5">
+            <h2 class="mb-1.5 text-sm font-semibold text-stone-600">
+              材料<span class="ml-2 text-xs font-normal text-stone-500">{dish().servings}人分</span>
+            </h2>
+            <ul class="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white" data-ingredients>
               <For each={dish().ingredients}>
                 {(item) => (
-                  <li class="rounded-full bg-stone-200 px-2.5 py-0.5 text-sm text-stone-700">
-                    {item}
+                  <li class="flex items-baseline justify-between gap-3 px-3 py-2 text-sm">
+                    <span class="min-w-0 break-words">
+                      {item.name}
+                      <Show when={item.note}>
+                        <span class="ml-1 text-xs text-stone-500">({item.note})</span>
+                      </Show>
+                    </span>
+                    <span class="shrink-0 tabular-nums text-stone-600">{amountLabel(item.amount, item.unit)}</span>
                   </li>
                 )}
               </For>
@@ -163,7 +173,7 @@ export function DishPage() {
                       {(key) => (
                         <PhotoThumb
                           photoKey={key()}
-                          alt={`${formatDay(log().cookedOn)}の${dish().name}`}
+                          alt={`${formatDay(log().cookedOn)}の${dishLabel(dish().name)}`}
                         />
                       )}
                     </Show>
@@ -188,10 +198,7 @@ export function DishPage() {
           </Show>
         </section>
         <Show when={planning()}>
-          <PlanSheet
-            dish={{ name: dish().name, ingredients: dish().ingredients }}
-            onClose={() => setPlanning(false)}
-          />
+          <PickDaySheet dishId={dish().id} dishName={dish().name} onClose={() => setPlanning(false)} />
         </Show>
       </Boundary>
     </main>

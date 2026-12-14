@@ -5,8 +5,8 @@ import { type DishesSearch, type SortKey, parseDishesSearch, rankDishes } from '
 import { photoUrl } from '~/lib/photos'
 import { getDish, getDishes } from '../api'
 import { Boundary, Title } from '../components/Boundary'
-import { LinkBadge } from '../components/LinkBadge'
-import { PlanSheet } from '../components/PlanSheet'
+import { DishName, LinkBadge, dishInitial } from '../components/LinkBadge'
+import { PickDaySheet } from '../components/PickDaySheet'
 import { StarsValue } from '../components/Stars'
 import { reducedMotion, vtName, waitFor, withViewTransition } from '../motion'
 
@@ -108,21 +108,15 @@ export function DishesPage() {
 
   return (
     <main class="px-4 pt-4">
-      <Title text="料理" />
+      <Title text="献立を考える" />
       <div class="mb-3 flex items-center justify-between">
-        <h1 class="text-xl font-bold">料理</h1>
-        <div class="flex items-center">
-          <a href="/record" class="flex min-h-11 items-center px-3 text-sm font-semibold text-brand-600">
-            ＋ 記録する
-          </a>
-          <a
-            href="/settings"
-            aria-label="設定"
-            class="-mr-2 flex size-11 items-center justify-center rounded-lg text-xl text-stone-500 active:bg-stone-100"
-          >
-            ⚙
-          </a>
-        </div>
+        <h1 class="text-xl font-bold">献立を考える</h1>
+        <a
+          href="/dishes/new"
+          class="-mr-1 flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
+        >
+          ＋ 料理
+        </a>
       </div>
 
       <input
@@ -224,7 +218,7 @@ export function DishesPage() {
                             aria-hidden="true"
                             class="flex size-14 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-lg font-semibold text-brand-700"
                           >
-                            {Array.from(dish().name)[0]}
+                            {dishInitial(dish().name, dish().referenceUrl)}
                           </span>
                         }
                       >
@@ -240,7 +234,7 @@ export function DishesPage() {
                       </Show>
                       <div class="min-w-0 flex-1">
                         <p class="w-fit max-w-full truncate font-semibold" data-dish-name>
-                          {dish().name}
+                          <DishName name={dish().name} url={null} />
                         </p>
                         <Show when={dish().referenceUrl}>
                           {(url) => (
@@ -298,23 +292,8 @@ export function DishesPage() {
         </Show>
       </Boundary>
       <Show when={planFor()}>
-        {(dish) => (
-          <PlanDishSheet dishId={dish().id} name={dish().name} onClose={() => setPlanFor(null)} />
-        )}
+        {(dish) => <PickDaySheet dishId={dish().id} dishName={dish().name} onClose={() => setPlanFor(null)} />}
       </Show>
     </main>
-  )
-}
-
-// 一覧のカードから「予定に入れる」。材料は料理の詳細から読む
-function PlanDishSheet(props: { dishId: string; name: string; onClose: () => void }) {
-  const detail = createMemo(() => getDish(props.dishId))
-  return (
-    <Boundary>
-      <PlanSheet
-        dish={{ name: props.name, ingredients: detail().dish.ingredients }}
-        onClose={() => props.onClose()}
-      />
-    </Boundary>
   )
 }

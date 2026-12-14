@@ -6,6 +6,7 @@
 //   SEED_ORIGIN=http://localhost:3212 pnpm db:seed:local   (招待 URL の頭。省略時は http://localhost:3210)
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { formatInviteCode } from '../src/lib/auth.ts'
+import { parseIngredientText } from '../src/lib/ingredients.ts'
 import {
   PHOTO_LONG_SIDE,
   THUMB_LONG_SIDE,
@@ -26,6 +27,9 @@ const PHOTO_DIR = '.wrangler/seed-photos'
 type SeedDish = {
   name: string
   url: string | null
+  // 何人分のレシピか(省くと2人分)
+  servings?: number
+  // 1行の文字で書き、画面と同じ関数(parseIngredientText)で名前・量・単位に分けて入れる
   ingredients: string[]
   memo: string | null
   // [何日前, わたしの★, パートナーの★, ゲストの★, コメント, 写真の色]
@@ -40,7 +44,7 @@ const seedDishes: SeedDish[] = [
   {
     name: '鶏むね肉の照り焼き',
     url: 'https://cookpad.com/jp/recipes/1234567',
-    ingredients: ['鶏むね肉', '醤油', 'みりん', '砂糖', '片栗粉'],
+    ingredients: ['鶏むね肉 1枚(300g)', '醤油 大さじ2', 'みりん 大さじ2', '砂糖 小さじ2', '片栗粉 適量'],
     memo: '片栗粉をまぶすとしっとり',
     logs: [
       [2, 4, 3, 4, null, '#c8743c'],
@@ -55,7 +59,7 @@ const seedDishes: SeedDish[] = [
   {
     name: '豚の生姜焼き',
     url: 'https://www.youtube.com/watch?v=shogayaki',
-    ingredients: ['豚ロース', '生姜', '玉ねぎ', '醤油', 'みりん'],
+    ingredients: ['豚ロース 200g', '生姜 1かけ', '玉ねぎ 1/2個', '醤油 大さじ2', 'みりん 大さじ2'],
     memo: null,
     logs: [
       [10, 4, 5, null, null, '#a0603a'],
@@ -67,7 +71,7 @@ const seedDishes: SeedDish[] = [
   {
     name: '麻婆豆腐',
     url: 'https://www.instagram.com/reel/C0mapo0tofu/',
-    ingredients: ['豆腐', '豚ひき肉', '豆板醤', '甜麺醤', '長ねぎ', '花椒'],
+    ingredients: ['豆腐 1丁', '豚ひき肉 150g', '豆板醤 小さじ1', '甜麺醤 大さじ1', '長ねぎ 1/2本', '花椒 少々'],
     memo: '花椒は最後に',
     logs: [
       [6, 5, 5, 5, '花椒を多めにしたら最高', '#b8322a'],
@@ -78,7 +82,8 @@ const seedDishes: SeedDish[] = [
   {
     name: '肉じゃが',
     url: 'https://www.kurashiru.com/recipes/nikujaga',
-    ingredients: ['牛こま肉', 'じゃがいも', '玉ねぎ', 'にんじん', 'しらたき'],
+    servings: 4,
+    ingredients: ['牛こま肉 200g', 'じゃがいも 4個', '玉ねぎ 1個', 'にんじん 1本', 'しらたき 1袋'],
     memo: null,
     logs: [
       [85, 5, 4, null, 'また作りたい', '#9a5a3a'],
@@ -88,7 +93,7 @@ const seedDishes: SeedDish[] = [
   {
     name: '鮭のちゃんちゃん焼き',
     url: 'https://www.instagram.com/p/C0chanchan/',
-    ingredients: ['鮭', 'キャベツ', 'しめじ', '味噌', 'バター'],
+    ingredients: ['鮭 2切れ', 'キャベツ 1/4個', 'しめじ 1パック', '味噌 大さじ2', 'バター 10g'],
     memo: null,
     logs: [
       [70, 4, 4, null, null],
@@ -98,7 +103,8 @@ const seedDishes: SeedDish[] = [
   {
     name: 'カレーライス',
     url: null,
-    ingredients: ['豚こま肉', 'じゃがいも', 'にんじん', '玉ねぎ', 'カレールー'],
+    servings: 4,
+    ingredients: ['豚こま肉 300g', 'じゃがいも 2個', 'にんじん 1本', '玉ねぎ 2個', 'カレールー 1/2箱'],
     memo: '翌日のほうがおいしい',
     logs: [
       [20, 4, 4, 4, null, '#c9a030'],
@@ -110,7 +116,7 @@ const seedDishes: SeedDish[] = [
   {
     name: '親子丼',
     url: 'https://youtu.be/oyakodon',
-    ingredients: ['鶏もも肉', '卵', '玉ねぎ', 'めんつゆ'],
+    ingredients: ['鶏もも肉 1枚', '卵 3個', '玉ねぎ 1/2個', 'めんつゆ 大さじ3'],
     memo: null,
     logs: [
       [40, 3, 3, 2, '卵が固まりすぎた'],
@@ -121,7 +127,7 @@ const seedDishes: SeedDish[] = [
   {
     name: 'ナスの揚げびたし',
     url: 'https://cookpad.com/jp/recipes/7654321',
-    ingredients: ['なす', 'めんつゆ', '生姜', '大葉'],
+    ingredients: ['なす 3本', 'めんつゆ 100ml', '生姜 1かけ', '大葉 5枚'],
     memo: null,
     logs: [
       [55, 3, 4, null, null],
@@ -131,7 +137,8 @@ const seedDishes: SeedDish[] = [
   {
     name: '豚汁',
     url: null,
-    ingredients: ['豚バラ肉', '大根', 'にんじん', 'ごぼう', '豆腐', '味噌'],
+    servings: 4,
+    ingredients: ['豚バラ肉 150g', '大根 5cm', 'にんじん 1/2本', 'ごぼう 1/2本', '豆腐 1/2丁', '味噌 大さじ4'],
     memo: null,
     logs: [
       [15, 4, 5, 3, null, '#8a6a4a'],
@@ -142,7 +149,7 @@ const seedDishes: SeedDish[] = [
   {
     name: '回鍋肉',
     url: null,
-    ingredients: ['豚バラ肉', 'キャベツ', 'ピーマン', '甜麺醤'],
+    ingredients: ['豚バラ肉 200g', 'キャベツ 1/4個', 'ピーマン２個', '甜麺醤 大さじ1と1/2', '【合わせ調味料】', '塩こしょう 少々'],
     memo: 'まだ作っていない',
     logs: [],
   },
@@ -162,6 +169,7 @@ function cooksOf(logNumber: number): string[] {
 }
 
 const lines: string[] = [
+  `DELETE FROM shopping_item_plans WHERE item_id IN (SELECT id FROM shopping_items WHERE household_id = ${q(HOUSEHOLD)});`,
   `DELETE FROM shopping_items WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM meal_plans WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM invites WHERE household_id = ${q(HOUSEHOLD)};`,
@@ -205,7 +213,7 @@ let logCount = 0
 seedDishes.forEach((dish, i) => {
   const dishId = `d_demo_${String(i + 1).padStart(2, '0')}`
   lines.push(
-    `INSERT INTO dishes (id, household_id, name, reference_url, ingredients, memo, created_at) VALUES (${q(dishId)}, ${q(HOUSEHOLD)}, ${q(dish.name)}, ${q(dish.url)}, ${q(JSON.stringify(dish.ingredients))}, ${q(dish.memo)}, ${i});`,
+    `INSERT INTO dishes (id, household_id, name, reference_url, servings, ingredients, memo, created_at) VALUES (${q(dishId)}, ${q(HOUSEHOLD)}, ${q(dish.name)}, ${q(dish.url)}, ${dish.servings ?? 2}, ${q(JSON.stringify(parseIngredientText(dish.ingredients.join('\n'))))}, ${q(dish.memo)}, ${i});`,
   )
   for (const [ago, mine, partners, guests, comment, color] of dish.logs) {
     logCount++
@@ -236,39 +244,41 @@ if (seedDishes.length !== 10 || logCount !== 30) {
   throw new Error(`料理10件・記録30件のはずが ${seedDishes.length} 件・${logCount} 件`)
 }
 
-// 献立の予定。[id, 何日前(負なら先), 料理の番号, メモ, 結ぶ記録]
-//   今日: 豚の生姜焼き / 明日: 回鍋肉(記録0件の料理) / 3日後・5日後にも1件ずつ
+// 献立の予定。[id, 何日前(負なら先), 料理の番号, 人数, 結ぶ記録, 材料を買い物リストに足したか]
+//   今日: 豚の生姜焼き / 明日: 回鍋肉(記録0件の料理・買い物リストに足し済み) / 3日後の鮭(足し済み)・5日後の肉じゃが(3人分)
 //   2日前の親子丼は作らなかった予定、6日前の麻婆豆腐はその日の記録と結んである
-const seedPlans: [string, number, number, string | null, string | null][] = [
-  ['p_demo_01', 0, 2, null, null],
-  ['p_demo_02', -1, 10, 'キャベツは半玉で足りる', null],
-  ['p_demo_03', -3, 5, null, null],
-  ['p_demo_04', -5, 3, '金曜は早く帰る日', null],
-  ['p_demo_05', 2, 7, null, null],
-  ['p_demo_06', 6, 3, null, 'l_demo_12'],
+const seedPlans: [string, number, number, number, string | null, boolean][] = [
+  ['p_demo_01', 0, 2, 2, null, false],
+  ['p_demo_02', -1, 10, 2, null, true],
+  ['p_demo_03', -3, 5, 2, null, true],
+  ['p_demo_04', -5, 4, 3, null, false],
+  ['p_demo_05', 2, 7, 2, null, false],
+  ['p_demo_06', 6, 3, 2, 'l_demo_12', false],
 ]
-seedPlans.forEach(([id, ago, dish, note, logId], i) => {
+seedPlans.forEach(([id, ago, dish, servings, logId, listed], i) => {
   const dishId = `d_demo_${String(dish).padStart(2, '0')}`
   lines.push(
-    `INSERT INTO meal_plans (id, household_id, dish_id, planned_on, note, cook_log_id, created_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(dishId)}, ${q(daysAgo(ago))}, ${q(note)}, ${q(logId)}, ${i});`,
+    `INSERT INTO meal_plans (id, household_id, dish_id, planned_on, servings, cook_log_id, listed_at, created_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(dishId)}, ${q(daysAgo(ago))}, ${servings}, ${q(logId)}, ${listed ? 1 : 'NULL'}, ${i});`,
   )
 })
 
-// 買い物リスト。[文字, 予定, 買ったか]。時刻は固定の小さな値にして、何度流しても同じ並びにする
-const seedItems: [string, string | null, boolean][] = [
-  ['キャベツ', 'p_demo_02', false],
-  ['ピーマン', 'p_demo_02', false],
-  ['豚バラ肉', 'p_demo_02', true],
-  ['鮭', 'p_demo_03', false],
-  ['しめじ', 'p_demo_03', false],
-  ['牛乳', null, false],
-  ['卵', null, true],
+// 買い物リスト。[名前, 量, 単位, 予定, 買ったか]。時刻は固定の小さな値にして、何度流しても同じ並びにする
+const seedItems: [string, number | null, string | null, string | null, boolean][] = [
+  ['キャベツ', 0.25, '個', 'p_demo_02', false],
+  ['ピーマン', 2, '個', 'p_demo_02', false],
+  ['豚バラ肉', 200, 'g', 'p_demo_02', true],
+  ['鮭', 2, '切れ', 'p_demo_03', false],
+  ['しめじ', 1, 'パック', 'p_demo_03', false],
+  ['牛乳', null, null, null, false],
+  ['卵', null, null, null, true],
 ]
-seedItems.forEach(([text, planId, checked], i) => {
+seedItems.forEach(([text, amount, unit, planId, checked], i) => {
   const at = i + 1
+  const id = `s_demo_${String(at).padStart(2, '0')}`
   lines.push(
-    `INSERT INTO shopping_items (id, household_id, text, meal_plan_id, checked_at, created_at, updated_at) VALUES (${q(`s_demo_${String(at).padStart(2, '0')}`)}, ${q(HOUSEHOLD)}, ${q(text)}, ${q(planId)}, ${checked ? at : 'NULL'}, ${at}, ${at});`,
+    `INSERT INTO shopping_items (id, household_id, text, amount, unit, checked_at, created_at, updated_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(text)}, ${amount ?? 'NULL'}, ${q(unit)}, ${checked ? at : 'NULL'}, ${at}, ${at});`,
   )
+  if (planId) lines.push(`INSERT INTO shopping_item_plans (item_id, meal_plan_id) VALUES (${q(id)}, ${q(planId)});`)
 })
 
 const invite = await inviteSql(q(HOUSEHOLD))

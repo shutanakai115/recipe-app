@@ -4,9 +4,10 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
-  unique,
+  uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 
 const createdAt = () =>
@@ -39,13 +40,22 @@ export const dishes = sqliteTable(
     householdId: text('household_id')
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
+    // 空の文字は「名前なし」(リンクだけで登録した料理)。あとで名前を付けられる
     name: text('name').notNull(),
     referenceUrl: text('reference_url'),
+    // 何人分のレシピか。材料の量はこの人数分
+    servings: integer('servings').notNull().default(2),
+    // 材料の JSON。[{ name, amount, unit, note? }](src/lib/ingredients.ts の Ingredient)
     ingredients: text('ingredients').notNull().default('[]'),
     memo: text('memo'),
     createdAt: createdAt(),
   },
-  (t) => [unique('dishes_household_name_unique').on(t.householdId, t.name)],
+  // 名前の重複は、名前のある料理どうしだけで見る(名前なしは何件あってもよい)
+  (t) => [
+    uniqueIndex('dishes_household_name_unique')
+      .on(t.householdId, t.name)
+      .where(sql`${t.name} <> ''`),
+  ],
 )
 
 export const cookLogs = sqliteTable(
@@ -109,6 +119,10 @@ export const mealPlans = sqliteTable(
       .references(() => dishes.id, { onDelete: 'cascade' }),
     plannedOn: text('planned_on').notNull(),
     note: text('note'),
+    // 何人分作るか。材料の量は 予定の人数 / 料理の人数 倍にする
+    servings: integer('servings').notNull().default(2),
+    // 「買い物リストを作る」で材料を足した時刻。同じ予定の材料を二度足さないための印
+    listedAt: integer('listed_at'),
     // 1つの記録に結ぶ予定は1つまで
     cookLogId: text('cook_log_id')
       .unique()
@@ -121,7 +135,7 @@ export const mealPlans = sqliteTable(
   ],
 )
 
-// 家で1つの買い物リスト。予定を消すと meal_plan_id は空になり「その他」に移る。
+// 家で1つの買い物リスト。手で足した物は文字だけ、予定の材料から足した物は量と単位も持つ。
 // 印は updated_at の新しい方を残す(オフラインで付けた印をあとで送るため)
 export const shoppingItems = sqliteTable(
   'shopping_items',
@@ -130,15 +144,32 @@ export const shoppingItems = sqliteTable(
     householdId: text('household_id')
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
+    // 品目の名前(手で足した物は打った文字)
     text: text('text').notNull(),
-    mealPlanId: text('meal_plan_id').references(() => mealPlans.id, { onDelete: 'set null' }),
+    amount: real('amount'),
+    unit: text('unit'),
     checkedAt: integer('checked_at'),
     createdAt: createdAt(),
     updatedAt: integer('updated_at').notNull(),
   },
+  (t) => [index('shopping_items_household_idx').on(t.householdId)],
+)
+
+// 品目をどの予定の材料から足したか。いくつかの料理の材料を合計した品目は2行以上。
+// 予定を消すとこの行だけ消え、品目は残る
+export const shoppingItemPlans = sqliteTable(
+  'shopping_item_plans',
+  {
+    itemId: text('item_id')
+      .notNull()
+      .references(() => shoppingItems.id, { onDelete: 'cascade' }),
+    mealPlanId: text('meal_plan_id')
+      .notNull()
+      .references(() => mealPlans.id, { onDelete: 'cascade' }),
+  },
   (t) => [
-    index('shopping_items_household_idx').on(t.householdId),
-    index('shopping_items_meal_plan_idx').on(t.mealPlanId),
+    primaryKey({ columns: [t.itemId, t.mealPlanId] }),
+    index('shopping_item_plans_meal_plan_idx').on(t.mealPlanId),
   ],
 )
 
