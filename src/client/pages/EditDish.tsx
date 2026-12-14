@@ -4,6 +4,7 @@ import { client, getDish, send } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { DishForm } from '../components/DishForm'
+import { removeDishPhoto, uploadDishPhoto } from '../photo-upload'
 
 export function EditDishPage() {
   const params = useParams<{ id: string }>()
@@ -33,9 +34,13 @@ export function EditDishPage() {
         <DishForm
           initial={dish()}
           submitLabel="保存する"
-          onSubmit={async (input) => {
-            await send(() => client.api.dishes[':id'].$put({ param: { id: dish().id }, json: input }))
-            navigate(`/dishes/${encodeURIComponent(dish().id)}`)
+          onSubmit={async (input, photo) => {
+            const id = dish().id
+            const previous = dish().ownPhotoKey
+            await send(() => client.api.dishes[':id'].$put({ param: { id }, json: input }))
+            if (photo.kind === 'new') await uploadDishPhoto(id, photo.photo, previous)
+            if (photo.kind === 'remove') await removeDishPhoto(id, previous)
+            navigate(`/dishes/${encodeURIComponent(id)}`)
           }}
         />
 

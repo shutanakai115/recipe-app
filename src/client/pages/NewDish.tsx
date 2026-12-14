@@ -4,14 +4,13 @@ import { DEFAULT_DISH_SERVINGS, dishLabel } from '~/lib/dishes'
 import { client, send } from '../api'
 import { Title } from '../components/Boundary'
 import { DishForm } from '../components/DishForm'
-import { PickDaySheet } from '../components/PickDaySheet'
+import { PickDay } from '../components/PickDaySheet'
+import { uploadDishPhoto } from '../photo-upload'
 
-// 料理の登録。?url= で開くとリンクが入っている(共有から来たとき)。保存したら「予定に入れる / あとで」
+// 料理の登録。?url= で開くとリンクが入っている(共有から来たとき)
 export function NewDishPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const [saved, setSaved] = createSignal<{ id: string; name: string } | null>(null)
-  const [picking, setPicking] = createSignal(false)
   // 共有から来たリンクは開いたときの値だけを使う
   const sharedUrl = untrack(() => (typeof params.url === 'string' ? params.url : ''))
 
@@ -19,57 +18,66 @@ export function NewDishPage() {
     <main class="px-4 pt-4">
       <Title text="料理を登録" />
       <a href="/dishes" class="flex min-h-11 w-fit items-center pr-3 text-sm text-stone-500">
-        ← 献立を考える
+        ← 料理の一覧
       </a>
       <h1 class="mb-4 mt-1 text-xl font-bold">料理を登録</h1>
-      <Show
-        when={saved()}
-        fallback={
-          <DishForm
-            initial={{
-              name: '',
-              referenceUrl: sharedUrl,
-              servings: DEFAULT_DISH_SERVINGS,
-              ingredients: [],
-              memo: null,
-            }}
-            submitLabel="登録する"
-            onSubmit={async (dish) => {
-              const result = await send(() => client.api.dishes.$post({ json: dish }))
-              setSaved({ id: result.id, name: dish.name?.trim() ?? '' })
-            }}
-          />
-        }
-      >
-        {(dish) => (
-          <section class="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4" data-dish-saved>
-            <p class="text-lg font-bold">「{dishLabel(dish().name)}」を登録しました</p>
-            <p class="text-sm text-stone-500">予定に入れますか。あとでなら、まだ作っていない料理として残ります</p>
-            <button
-              type="button"
-              class="min-h-12 rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700"
-              onClick={() => setPicking(true)}
-            >
-              予定に入れる(日を選ぶ)
-            </button>
-            <button
-              type="button"
-              class="min-h-12 rounded-xl border border-stone-300 font-semibold text-stone-700 active:bg-stone-50"
-              onClick={() => navigate(`/dishes/${encodeURIComponent(dish().id)}`)}
-            >
-              あとで
-            </button>
-            <Show when={picking()}>
-              <PickDaySheet
-                dishId={dish().id}
-                dishName={dish().name}
-                onClose={() => setPicking(false)}
-                onDone={(date) => navigate(`/?day=${date}`)}
-              />
-            </Show>
-          </section>
-        )}
-      </Show>
+      <NewDishFlow sharedUrl={sharedUrl} onFinish={(to) => navigate(to)} />
     </main>
+  )
+}
+
+// 登録の入力と、保存したあとの「献立に追加 / あとで」。下のタブの「＋」のシートとこのページで同じものを使う。
+// onFinish は次に開く画面(献立に追加した日のトップか、料理の詳細)
+export function NewDishFlow(props: { sharedUrl: string; onFinish: (to: string) => void }) {
+  const [saved, setSaved] = createSignal<{ id: string; name: string; photoError: boolean } | null>(null)
+
+  return (
+    <Show
+      when={saved()}
+      fallback={
+        <DishForm
+          initial={{
+            name: '',
+            referenceUrl: props.sharedUrl,
+            servings: DEFAULT_DISH_SERVINGS,
+            ingredients: [],
+            memo: null,
+            ownPhotoKey: null,
+          }}
+          importInitialLink
+          submitLabel="登録する"
+          onSubmit={async (dish, photo) => {
+            const result = await send(() => client.api.dishes.$post({ json: dish }))
+            // 料理はもう保存してあるので、写真を送れなくても登録は済んだことにする(編集から付け直せる)
+            const photoError =
+              photo.kind === 'new'
+                ? await uploadDishPhoto(result.id, photo.photo, null).then(
+                    () => false,
+                    () => true,
+                  )
+                : false
+            setSaved({ id: result.id, name: dish.name?.trim() ?? '', photoError })
+          }}
+        />
+      }
+    >
+      {(dish) => (
+        <section class="flex flex-col gap-3" data-dish-saved>
+          <p class="text-lg font-bold">「{dishLabel(dish().name)}」を登録しました</p>
+          <Show when={dish().photoError}>
+            <p class="text-sm text-amber-800">写真は送れませんでした。料理の編集から付け直してください</p>
+          </Show>
+          <p class="text-sm text-stone-500">献立に追加しますか。あとでなら、まだ作っていない料理として残ります</p>
+          <PickDay dishId={dish().id} onDone={(date) => props.onFinish(`/?day=${date}`)} />
+          <button
+            type="button"
+            class="min-h-12 rounded-xl border border-stone-300 font-semibold text-stone-700 active:bg-stone-50"
+            onClick={() => props.onFinish(`/dishes/${encodeURIComponent(dish().id)}`)}
+          >
+            あとで
+          </button>
+        </section>
+      )}
+    </Show>
   )
 }

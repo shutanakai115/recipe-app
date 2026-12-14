@@ -20,8 +20,8 @@ const dayTitle = (day: string, today: string) => {
   return day < today ? agoLabel(day, today) : formatDay(day)
 }
 
-// トップ。上にその日の献立カード(料理ごとに1枚、最後に「＋ 料理を置く」)、下に週・月のカレンダー。
-// 日を押すと上のカードがその日に替わる。初めは今日・週の表示
+// トップ(予定)。上にその日の献立カード(料理ごとに1枚、最後に「＋ 献立に追加」)、下に週・月のカレンダー。
+// 日を押すと上のカードがその日に替わる。今日から先の空の日を押したときは、そのまま献立に追加するシートを出す。初めは今日・週の表示
 export function HomePage() {
   const [params, setParams] = useSearchParams()
   const today = localToday()
@@ -29,15 +29,21 @@ export function HomePage() {
   const day = () => search().day
   const view = () => search().view
 
+  const [placing, setPlacing] = createSignal(false)
+
   const select = (next: string) =>
     setParams({ day: next === today ? undefined : next }, { replace: true, scroll: false })
+  const tapDay = (next: string, empty: boolean) => {
+    select(next)
+    if (empty && next >= today) setPlacing(true)
+  }
   const setView = (next: CalendarView) =>
     setParams({ view: next === 'week' ? undefined : next }, { replace: true, scroll: false })
   const flip = (dir: -1 | 1) => select(view() === 'week' ? addDays(day(), dir * 7) : shiftMonth(day(), dir, today))
 
   return (
     <main class="px-4 pt-4">
-      <Title text="今日" />
+      <Title text="予定" />
       <div class="mb-3 flex items-center justify-between gap-2">
         <h1 class="min-w-0 truncate text-xl font-bold">
           {dayTitle(day(), today)}
@@ -66,11 +72,11 @@ export function HomePage() {
       </div>
 
       <Boundary>
-        <DayCards day={day()} today={today} />
+        <DayCards day={day()} today={today} onPlace={() => setPlacing(true)} />
       </Boundary>
 
       <div class="mt-6">
-        <Calendar day={day()} today={today} view={view()} onSelect={select} onView={setView} onFlip={flip} />
+        <Calendar day={day()} today={today} view={view()} onSelect={tapDay} onView={setView} onFlip={flip} />
       </div>
 
       <a
@@ -80,16 +86,18 @@ export function HomePage() {
         <span aria-hidden="true">✓</span>
         買い物リストを作る
       </a>
+      <Show when={placing()}>
+        <PlaceDishSheet date={day()} onClose={() => setPlacing(false)} />
+      </Show>
     </main>
   )
 }
 
-// その日の献立。料理ごとに1枚のカードを縦に並べ、最後に「＋ 料理を置く」
-function DayCards(props: { day: string; today: string }) {
+// その日の献立。料理ごとに1枚のカードを縦に並べ、最後に「＋ 献立に追加」
+function DayCards(props: { day: string; today: string; onPlace: () => void }) {
   const data = createMemo(() => getDays(monthOf(props.day)))
   const plans = () => data().plans.filter((p) => p.plannedOn === props.day)
   const logs = () => data().logs.filter((l) => l.cookedOn === props.day)
-  const [placing, setPlacing] = createSignal(false)
 
   return (
     <section aria-label={`${formatDay(props.day)}の献立`} data-day-cards={props.day} class="flex flex-col gap-3">
@@ -102,16 +110,13 @@ function DayCards(props: { day: string; today: string }) {
       <button
         type="button"
         class="flex min-h-14 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand-500 bg-white px-4 py-3 font-semibold text-brand-600 active:bg-brand-50"
-        onClick={() => setPlacing(true)}
+        onClick={() => props.onPlace()}
       >
-        ＋ 料理を置く
+        ＋ 献立に追加
         <Show when={plans().length === 0 && logs().length === 0}>
           <span class="text-xs font-normal text-stone-500">この日の予定はまだありません</span>
         </Show>
       </button>
-      <Show when={placing()}>
-        <PlaceDishSheet date={props.day} onClose={() => setPlacing(false)} />
-      </Show>
     </section>
   )
 }

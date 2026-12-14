@@ -1,10 +1,13 @@
-import { Show, createMemo, createSignal } from 'solid-js'
+import { Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
 import type { DishRequest } from '~/lib/dishes'
 import { type Ingredient, type IngredientRow, ingredientToRow, rowsToIngredients } from '~/lib/ingredients'
 import { linkFromText, normalizeLink } from '~/lib/link'
-import { errorMessage } from '../api'
+import { photoUrl } from '~/lib/photos'
+import { errorMessage, importImage, importRecipe } from '../api'
+import { type ResizedPhoto, resizePhoto } from '../photo-upload'
 import { IngredientEditor } from './IngredientEditor'
 import { LinkBadge } from './LinkBadge'
+import { PhotoPicker } from './Photo'
 import { ServingsStepper } from './Sheet'
 
 const inputClass =
@@ -16,22 +19,46 @@ export type DishFormValues = {
   servings: number
   ingredients: Ingredient[]
   memo: string | null
+  // 料理そのものの写真(記録の写真ではない方)
+  ownPhotoKey: string | null
 }
 
-// 料理の登録と編集の入力。リンクはボタンでコピーしたものを貼れる(押したときにだけクリップボードを読む)
+// 料理の写真をどうするか。保存のときに料理を書いてから送る
+export type PhotoChange = { kind: 'keep' } | { kind: 'remove' } | { kind: 'new'; photo: ResizedPhoto }
+
+type PhotoState = PhotoChange & { preview?: string }
+
+const IMPORT_DELAY_MS = 600
+
+// 料理の登録と編集の入力。リンクはボタンでコピーしたものを貼れる(押したときにだけクリップボードを読む)。
+// リンクを入れると、レシピのページから料理名・何人分・材料・写真を空の欄にだけ入れる
 export function DishForm(props: {
   initial: DishFormValues
   submitLabel: string
-  onSubmit: (dish: DishRequest) => Promise<unknown>
+  // 開いたときのリンク(共有から来たとき)もレシピを読みに行くか
+  importInitialLink?: boolean
+  onSubmit: (dish: DishRequest, photo: PhotoChange) => Promise<unknown>
 }) {
   const [url, setUrl] = createSignal(() => props.initial.referenceUrl ?? '')
   const [name, setName] = createSignal(() => props.initial.name)
   const [servings, setServings] = createSignal(() => props.initial.servings)
   const [rows, setRows] = createSignal<IngredientRow[]>(() => props.initial.ingredients.map(ingredientToRow))
   const [memo, setMemo] = createSignal(() => props.initial.memo ?? '')
+  const [photo, setPhoto] = createSignal<PhotoState>({ kind: 'keep' })
+  const [photoBusy, setPhotoBusy] = createSignal(false)
   const [pasteNote, setPasteNote] = createSignal<string | null>(null)
+  const [importing, setImporting] = createSignal(false)
+  const [importNote, setImportNote] = createSignal<string | null>(null)
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
+  let servingsTouched = false
+  // 最後に読みに行ったリンク。編集では保存してあるリンクを読み直さない
+  let lastTried = untrack(() => {
+    const initial = normalizeLink(props.initial.referenceUrl ?? '')
+    return !props.importInitialLink && initial.ok ? initial.url : ''
+  })
+  let importTimer: ReturnType<typeof setTimeout> | undefined
+
   const link = createMemo(() => (url().trim() ? normalizeLink(url()) : null))
   const linkUrl = () => {
     const l = link()
@@ -40,6 +67,90 @@ export function DishForm(props: {
   const linkError = () => {
     const l = link()
     return l && !l.ok ? l.error : null
+  }
+
+  const shownPhoto = () => {
+    const p = photo()
+    if (p.kind === 'new') return p.preview ?? null
+    if (p.kind === 'remove' || !props.initial.ownPhotoKey) return null
+    return photoUrl(props.initial.ownPhotoKey, 'thumb')
+  }
+  // 写真を選んでいない(外してもいない)ときだけ、レシピの写真を入れる
+  const photoEmpty = () => photo().kind === 'keep' && !props.initial.ownPhotoKey
+
+  const replacePhoto = (next: PhotoState) => {
+    const current = photo()
+    if (current.preview) URL.revokeObjectURL(current.preview)
+    setPhoto(next)
+  }
+  const setNewPhoto = (resized: ResizedPhoto) =>
+    replacePhoto({ kind: 'new', photo: resized, preview: URL.createObjectURL(resized.thumb) })
+
+  const pickPhoto = async (file: File) => {
+    setPhotoBusy(true)
+    setError(null)
+    try {
+      setNewPhoto(await resizePhoto(file))
+    } catch {
+      setError('この画像は読めませんでした')
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  const removePhoto = () => replacePhoto(props.initial.ownPhotoKey ? { kind: 'remove' } : { kind: 'keep' })
+
+  const importFrom = async (raw: string) => {
+    clearTimeout(importTimer)
+    const l = normalizeLink(raw)
+    if (!l.ok || l.url === lastTried) return
+    const target = l.url
+    lastTried = target
+    setImporting(true)
+    setImportNote(null)
+    const recipe = await importRecipe(target)
+    if (lastTried !== target) return
+    const filled: string[] = []
+    if (recipe) {
+      if (!name().trim() && recipe.name) {
+        setName(recipe.name)
+        filled.push('料理名')
+      }
+      if (rows().length === 0 && recipe.ingredients.length > 0) {
+        if (!servingsTouched && recipe.servings) {
+          setServings(recipe.servings)
+          filled.push('何人分')
+        }
+        setRows(recipe.ingredients.map(ingredientToRow))
+        filled.push('材料')
+      }
+      if (recipe.imageUrl && photoEmpty()) {
+        const image = await importImage(recipe.imageUrl)
+        const resized = image ? await resizePhoto(image).catch(() => null) : null
+        if (resized && lastTried === target && photoEmpty()) {
+          setNewPhoto(resized)
+          filled.push('写真')
+        }
+      }
+    }
+    if (lastTried !== target) return
+    setImporting(false)
+    if (filled.length > 0) setImportNote(`レシピから${filled.join('・')}を入れました`)
+  }
+
+  onSettled(() => {
+    if (props.importInitialLink && url().trim()) void importFrom(url())
+    return () => {
+      clearTimeout(importTimer)
+      const current = photo()
+      if (current.preview) URL.revokeObjectURL(current.preview)
+    }
+  })
+
+  const onUrlInput = (value: string) => {
+    setUrl(value)
+    clearTimeout(importTimer)
+    importTimer = setTimeout(() => void importFrom(value), IMPORT_DELAY_MS)
   }
 
   const pasteLink = async () => {
@@ -58,23 +169,28 @@ export function DishForm(props: {
     }
     setUrl(found.url)
     if (!name().trim() && found.title) setName(found.title)
+    void importFrom(found.url)
   }
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
-    if (saving()) return
+    if (saving() || photoBusy()) return
     const ingredients = rowsToIngredients(rows())
     if (!ingredients.ok) return setError(ingredients.error)
     setSaving(true)
     setError(null)
+    const { preview: _preview, ...change } = photo()
     try {
-      await props.onSubmit({
-        name: name(),
-        referenceUrl: url(),
-        servings: servings(),
-        ingredients: ingredients.value,
-        memo: memo(),
-      })
+      await props.onSubmit(
+        {
+          name: name(),
+          referenceUrl: url(),
+          servings: servings(),
+          ingredients: ingredients.value,
+          memo: memo(),
+        },
+        change,
+      )
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -101,7 +217,7 @@ export function DishForm(props: {
           placeholder="https://"
           class={inputClass}
           value={url()}
-          onInput={(e) => setUrl(e.currentTarget.value)}
+          onInput={(e) => onUrlInput(e.currentTarget.value)}
         />
         <Show when={linkUrl()}>
           {(u) => (
@@ -111,6 +227,18 @@ export function DishForm(props: {
           )}
         </Show>
         <Show when={linkError()}>{(message) => <p class="text-xs text-red-600">{message()}</p>}</Show>
+        <Show when={importing()}>
+          <p class="text-xs text-stone-500" role="status">
+            レシピを読んでいます…
+          </p>
+        </Show>
+        <Show when={importNote()}>
+          {(note) => (
+            <p class="text-xs font-medium text-emerald-700" role="status" data-imported>
+              {note()}
+            </p>
+          )}
+        </Show>
       </div>
 
       <label class="flex flex-col gap-1">
@@ -124,9 +252,53 @@ export function DishForm(props: {
         />
       </label>
 
+      <div class="flex flex-col gap-1">
+        <span class="text-sm font-medium text-stone-600">写真(レシピの一場面のスクショなど)</span>
+        <div class="flex items-center gap-3">
+          <Show
+            when={shownPhoto()}
+            fallback={
+              <span
+                aria-hidden="true"
+                class="flex size-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-stone-300 bg-white text-xs text-stone-400"
+              >
+                写真なし
+              </span>
+            }
+          >
+            {(src) => (
+              <img src={src()} alt="料理の写真" class="size-20 shrink-0 rounded-xl bg-stone-200 object-cover" data-dish-form-photo />
+            )}
+          </Show>
+          <div class="flex flex-wrap items-center gap-x-1">
+            <PhotoPicker
+              label={photoBusy() ? '縮めています…' : shownPhoto() ? '写真を差し替える' : '＋ 写真を選ぶ'}
+              disabled={photoBusy()}
+              onPick={(file) => void pickPhoto(file)}
+            />
+            <Show when={shownPhoto() && !photoBusy()}>
+              <button
+                type="button"
+                class="min-h-11 rounded-lg px-2 text-sm text-stone-500 active:bg-stone-100"
+                onClick={removePhoto}
+              >
+                写真を外す
+              </button>
+            </Show>
+          </div>
+        </div>
+      </div>
+
       <div class="flex items-center justify-between gap-2">
         <span class="text-sm font-medium text-stone-600">何人分のレシピ</span>
-        <ServingsStepper value={servings()} onChange={setServings} label="何人分のレシピ" />
+        <ServingsStepper
+          value={servings()}
+          onChange={(value) => {
+            servingsTouched = true
+            setServings(value)
+          }}
+          label="何人分のレシピ"
+        />
       </div>
 
       <div class="flex flex-col gap-1">
@@ -143,7 +315,7 @@ export function DishForm(props: {
 
       <button
         type="submit"
-        disabled={saving() || (!name().trim() && !url().trim())}
+        disabled={saving() || photoBusy() || (!name().trim() && !url().trim())}
         class="min-h-12 rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
       >
         {saving() ? '保存中…' : props.submitLabel}

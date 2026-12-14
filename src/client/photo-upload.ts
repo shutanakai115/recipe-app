@@ -1,7 +1,7 @@
 import { PHOTO_LONG_SIDE, THUMB_LONG_SIDE, fitWithin, photoUrl } from '~/lib/photos'
 import { client, forgetPhotoCache, send } from './api'
 
-// ブラウザでだけ動く。選んだ画像を縮小し、記録に付ける・外す
+// ブラウザでだけ動く。選んだ画像を縮小し、記録や料理に付ける・外す
 
 export type ResizedPhoto = { full: Blob; thumb: Blob }
 
@@ -58,5 +58,23 @@ export async function uploadLogPhoto(logId: string, photo: ResizedPhoto, previou
 
 export async function removeLogPhoto(logId: string, previous: string | null) {
   await send(() => client.api.logs[':id'].photo.$delete({ param: { id: logId } }))
+  await forgetPhotoCache(photoUrls(previous))
+}
+
+export async function uploadDishPhoto(dishId: string, photo: ResizedPhoto, previous: string | null) {
+  await send(() =>
+    client.api.dishes[':id'].photo.$post({
+      param: { id: dishId },
+      form: {
+        photo: new File([photo.full], 'photo.jpg', { type: 'image/jpeg' }),
+        thumb: new File([photo.thumb], 'thumb.jpg', { type: 'image/jpeg' }),
+      },
+    }),
+  )
+  await forgetPhotoCache(photoUrls(previous))
+}
+
+export async function removeDishPhoto(dishId: string, previous: string | null) {
+  await send(() => client.api.dishes[':id'].photo.$delete({ param: { id: dishId } }))
   await forgetPhotoCache(photoUrls(previous))
 }

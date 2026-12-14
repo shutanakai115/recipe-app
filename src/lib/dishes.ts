@@ -33,7 +33,10 @@ export function parseDishesSearch(search: Record<string, unknown>): DishesSearch
   }
 }
 
-type Compare = (a: DishSummary, b: DishSummary) => number
+// 並べるのに使う所だけ(献立に追加するシートの料理はメンバー別の平均を持たない)
+type Rankable = Omit<DishSummary, 'memberAverages'>
+
+type Compare = (a: Rankable, b: Rankable) => number
 
 const byAvgDesc: Compare = (a, b) => (b.avgRating ?? 0) - (a.avgRating ?? 0)
 const byCountDesc: Compare = (a, b) => b.count - a.count
@@ -47,7 +50,7 @@ const comparators: Record<SortKey, Compare[]> = {
 }
 
 // 記録0件(未記録)の料理はどの並びでも末尾。min を指定すると平均★が min 未満と未記録を外す
-export function rankDishes<T extends DishSummary>(
+export function rankDishes<T extends Rankable>(
   dishes: T[],
   search: Pick<DishesSearch, 'sort' | 'min'>,
 ): T[] {

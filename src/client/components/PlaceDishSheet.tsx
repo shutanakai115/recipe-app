@@ -1,10 +1,13 @@
 import { For, Show, createMemo, createSignal, flush } from 'solid-js'
 import { daysAgoText, formatDay, localToday } from '~/lib/dates'
+import { type SortKey, rankDishes } from '~/lib/dishes'
+import { photoUrl } from '~/lib/photos'
 import { client, errorMessage, getChoices, send } from '../api'
 import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
-import { DishName } from './LinkBadge'
+import { DishName, dishInitial } from './LinkBadge'
 import { Sheet } from './Sheet'
+import { SortTabs } from './SortTabs'
 import { StarsValue } from './Stars'
 
 const SUGGEST_SHOWN = 3
@@ -16,13 +19,14 @@ type Choice = {
   avgRating: number | null
   lastCookedOn: string | null
   count: number
+  photoKey: string | null
 }
 
-// 日に料理を置くシート。どの日の「＋ 料理を置く」からも同じこれを開く。
-// 上から「おすすめ」、検索、全部の料理。検索した名前が無ければ、新しい料理として置ける。1回押せば置く
+// その日の献立に料理を追加するシート。どの日の「＋ 献立に追加」からも、空の日を押しても同じこれを開く。
+// 上から「おすすめ」、検索、全部の料理(並びを選べる)。検索した名前が無ければ、新しい料理として追加できる。1回押せば追加する
 export function PlaceDishSheet(props: { date: string; onClose: () => void }) {
   return (
-    <Sheet title={`${formatDay(props.date)}に料理を置く`} onClose={props.onClose}>
+    <Sheet title={`${formatDay(props.date)}の献立に追加`} onClose={props.onClose}>
       <Boundary>
         <PlaceDish date={props.date} onDone={props.onClose} />
       </Boundary>
@@ -34,6 +38,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
   const data = createMemo(() => getChoices(props.date))
   const today = localToday()
   const [query, setQuery] = createSignal('')
+  const [sort, setSort] = createSignal<SortKey>('rating')
   const [offset, setOffset] = createSignal(0)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
@@ -42,7 +47,8 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
   const q = () => query().trim()
   const matches = createMemo(() => {
     const text = q().toLowerCase()
-    return text ? data().dishes.filter((d) => d.name.toLowerCase().includes(text)) : data().dishes
+    const found = text ? data().dishes.filter((d) => d.name.toLowerCase().includes(text)) : data().dishes
+    return rankDishes(found, { sort: sort() })
   })
   const exact = () => data().dishes.some((d) => d.name === q())
   const shown = createMemo(() => {
@@ -75,7 +81,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     )
   }
 
-  // 今ある料理は id で、新しい名前は名前で置く
+  // 今ある料理は id で、新しい名前は名前で追加する
   const place = async (dish: { dishId: string } | { name: string }) => {
     if (busy()) return
     setBusy(true)
@@ -116,10 +122,11 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                   <button
                     type="button"
                     disabled={busy()}
-                    class="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-brand-100 bg-white px-3 py-2 text-left active:bg-brand-50"
+                    class="flex min-h-14 w-full items-center gap-3 rounded-xl border border-brand-100 bg-white px-3 py-2 text-left active:bg-brand-50"
                     onClick={() => void place({ dishId: dish().id })}
                   >
-                    <span class="min-w-0">
+                    <ChoiceThumb dish={dish()} class="size-12" />
+                    <span class="min-w-0 flex-1">
                       <span class="block truncate text-lg font-semibold">
                         <DishName name={dish().name} url={dish().referenceUrl} />
                       </span>
@@ -151,7 +158,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
             class="mt-2 flex min-h-12 w-full items-center rounded-xl border border-dashed border-brand-500 bg-brand-50 px-3 text-left font-semibold text-brand-700"
             onClick={() => void place({ name: q() })}
           >
-            ＋「{q()}」を新しい料理として置く
+            ＋「{q()}」を新しい料理として追加
           </button>
         </Show>
       </section>
@@ -160,6 +167,9 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
 
       <section aria-label="全部の料理">
         <h3 class="mb-1 text-sm font-semibold text-stone-600">{q() ? 'さがした料理' : '全部の料理'}</h3>
+        <div class="mb-2">
+          <SortTabs value={sort()} onChange={setSort} />
+        </div>
         <Show when={matches().length > 0} fallback={<p class="py-2 text-sm text-stone-400">見つかりませんでした</p>}>
           <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
             <For keyed={(item) => item.id} each={matches()}>
@@ -168,10 +178,11 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                   <button
                     type="button"
                     disabled={busy()}
-                    class="flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left active:bg-stone-50"
+                    class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left active:bg-stone-50"
                     onClick={() => void place({ dishId: dish().id })}
                   >
-                    <span class="min-w-0">
+                    <ChoiceThumb dish={dish()} class="size-10" />
+                    <span class="min-w-0 flex-1">
                       <span class="block truncate font-medium">
                         <DishName name={dish().name} url={dish().referenceUrl} />
                       </span>
@@ -186,5 +197,32 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
         </Show>
       </section>
     </div>
+  )
+}
+
+// 料理の写真(記録の写真、無ければ料理の写真)。無ければ頭文字。行ごと押すと追加するので、写真は押せない飾り
+function ChoiceThumb(props: { dish: Choice; class: string }) {
+  return (
+    <Show
+      when={props.dish.photoKey}
+      fallback={
+        <span
+          aria-hidden="true"
+          class={['flex shrink-0 items-center justify-center rounded-lg bg-brand-50 font-semibold text-brand-700', props.class]}
+        >
+          {dishInitial(props.dish.name, props.dish.referenceUrl)}
+        </span>
+      }
+    >
+      {(key) => (
+        <img
+          src={photoUrl(key(), 'thumb')}
+          alt=""
+          loading="lazy"
+          data-choice-photo
+          class={['shrink-0 rounded-lg bg-stone-200 object-cover', props.class]}
+        />
+      )}
+    </Show>
   )
 }

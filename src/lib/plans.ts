@@ -6,7 +6,7 @@ export const SUGGEST_MIN_DAYS = 14
 // その日の前後この日数に同じ料理の予定があれば、おすすめに出さない
 export const SUGGEST_PLAN_GAP = 7
 
-// 料理を置くシートの「おすすめ」。★4以上で、その日までに14日以上作っておらず、その日の前後7日に予定の無い料理。
+// 献立に追加するシートの「おすすめ」。★4以上で、その日までに14日以上作っておらず、その日の前後7日に予定の無い料理。
 // ★の高い順、同じなら長く作っていない順
 export function suggestDishes<
   T extends { id: string; name: string; avgRating: number | null; lastCookedOn: string | null },

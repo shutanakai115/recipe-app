@@ -7,14 +7,9 @@ import { getDish, getDishes } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { DishName, LinkBadge, dishInitial } from '../components/LinkBadge'
 import { PickDaySheet } from '../components/PickDaySheet'
+import { SortTabs } from '../components/SortTabs'
 import { StarsValue } from '../components/Stars'
 import { reducedMotion, vtName, waitFor, withViewTransition } from '../motion'
-
-const sortTabs: { key: SortKey; label: string }[] = [
-  { key: 'rating', label: '★が高い' },
-  { key: 'stale', label: 'ご無沙汰' },
-  { key: 'count', label: 'よく作る' },
-]
 
 const minOptions = [
   { value: undefined, label: '★すべて' },
@@ -85,7 +80,6 @@ export function DishesPage() {
   }
 
   const memberName = (id: string) => data().members.find((m) => m.id === id)?.name ?? '?'
-  const currentSort = () => sort()
 
   // 並び替え: 切り替えるとカードが新しい位置へ滑る。動かす間だけ各カードに名前を付ける
   const changeSort = async (key: SortKey) => {
@@ -108,9 +102,9 @@ export function DishesPage() {
 
   return (
     <main class="px-4 pt-4">
-      <Title text="献立を考える" />
+      <Title text="料理の一覧" />
       <div class="mb-3 flex items-center justify-between">
-        <h1 class="text-xl font-bold">献立を考える</h1>
+        <h1 class="text-xl font-bold">料理の一覧</h1>
         <a
           href="/dishes/new"
           class="-mr-1 flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
@@ -127,22 +121,8 @@ export function DishesPage() {
         onInput={(e) => onSearchInput(e.currentTarget.value)}
       />
 
-      <div class="mb-2 grid grid-cols-3 rounded-xl bg-stone-200 p-1 text-sm">
-        <For each={sortTabs}>
-          {(tab) => (
-            <button
-              type="button"
-              aria-pressed={currentSort() === tab.key ? 'true' : 'false'}
-              class={[
-                'min-h-10 rounded-lg',
-                currentSort() === tab.key ? 'bg-white font-semibold shadow-sm' : 'text-stone-600',
-              ]}
-              onClick={() => void changeSort(tab.key)}
-            >
-              {tab.label}
-            </button>
-          )}
-        </For>
+      <div class="mb-2">
+        <SortTabs value={sort()} onChange={(key) => void changeSort(key)} />
       </div>
 
       <div class="mb-2 flex gap-2 overflow-x-auto text-sm">
@@ -283,7 +263,7 @@ export function DishesPage() {
                     class="absolute bottom-0 right-0 flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
                     onClick={() => setPlanFor({ id: dish().id, name: dish().name })}
                   >
-                    ＋ 予定に入れる
+                    ＋ 献立に追加
                   </button>
                 </li>
               )}

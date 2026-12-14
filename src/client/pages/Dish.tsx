@@ -36,7 +36,7 @@ export function DishPage() {
         <Title text={dishLabel(dish().name)} />
         <div class="mb-1 flex items-center justify-between">
           <a href="/dishes" class="flex min-h-11 items-center pr-3 text-sm text-stone-500">
-            ← 献立を考える
+            ← 料理の一覧
           </a>
           <a
             href={`/dishes/${encodeURIComponent(dish().id)}/edit`}
@@ -108,7 +108,7 @@ export function DishPage() {
               class="flex min-h-11 items-center pl-3 text-sm font-semibold text-brand-600"
               onClick={() => setPlanning(true)}
             >
-              ＋ 予定に入れる
+              ＋ 献立に追加
             </button>
           </div>
           <Show

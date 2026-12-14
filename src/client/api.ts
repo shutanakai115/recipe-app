@@ -110,6 +110,25 @@ export const getDraft = query(
 
 export const getShopping = query(() => call(client.api.shopping.$get()), 'shopping')
 
+export const getIngredientCatalog = query(() => call(client.api.dishes.ingredients.$get()), 'ingredient-catalog')
+
+// リンクのレシピを読む。取れないサイト・オフラインは null(登録の邪魔をしない)
+export async function importRecipe(url: string) {
+  if (!navigator.onLine) return null
+  const result = await call(client.api.import.$post({ json: { url } })).catch(() => null)
+  return result?.recipe ?? null
+}
+
+// レシピの画像の中身。取れなければ null
+export async function importImage(url: string): Promise<Blob | null> {
+  try {
+    const res = await client.api.import.image.$post({ json: { url } })
+    return res.ok ? await res.blob() : null
+  } catch {
+    return null
+  }
+}
+
 export const getSessions = query(() => call(client.api.sessions.$get()), 'sessions')
 
 // 招待はキャッシュしない(1回きりで、開くたびに使えるかが変わる)

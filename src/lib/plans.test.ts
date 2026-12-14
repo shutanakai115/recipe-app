@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { parsePlanInput, parsePlanPatch, suggestDishes } from './plans'
 
-describe('料理を置くシートのおすすめ', () => {
+describe('献立に追加するシートのおすすめ', () => {
   const date = '2026-12-20'
   const dish = (id: string, avgRating: number | null, lastCookedOn: string | null) => ({
     id,

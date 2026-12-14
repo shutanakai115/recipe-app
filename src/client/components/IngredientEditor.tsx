@@ -1,13 +1,24 @@
-import { For, Show, createSignal } from 'solid-js'
+import { Errored, For, Loading, Show, createMemo, createSignal, flush } from 'solid-js'
+import { type KnownIngredient, suggestIngredients } from '~/lib/ingredient-catalog'
 import { type IngredientRow, ingredientToRow, parseIngredientText } from '~/lib/ingredients'
+import { getIngredientCatalog } from '../api'
 
 const cell =
   'min-h-11 min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-base outline-none focus:border-brand-500'
 
 // 材料の入力。下の欄に1行ずつ打つ(「豚バラ肉 200g」)と、名前・量・単位に分けて上の表に足す。
-// 複数行を貼ると行ごとに分ける。分けた結果は表で直せる
+// 複数行を貼ると行ごとに分ける。分けた結果は表で直せる。
+// 名前を打っている間は、その家で前に使った材料を候補に出す。押すと名前と単位を表に足し、量の欄へ移る
 export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows: IngredientRow[]) => void }) {
   const [line, setLine] = createSignal('')
+  let root: HTMLDivElement | undefined
+
+  const pick = (known: KnownIngredient) => {
+    props.onChange([...props.rows, { name: known.name, amount: '', unit: known.unit ?? '' }])
+    setLine('')
+    flush()
+    root?.querySelector<HTMLInputElement>('[data-ingredient-row]:last-child input[inputmode="decimal"]')?.focus()
+  }
 
   const addText = (text: string) => {
     const parsed = parseIngredientText(text).map(ingredientToRow)
@@ -22,7 +33,7 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
   const remove = (index: number) => props.onChange(props.rows.filter((_, i) => i !== index))
 
   return (
-    <div class="flex flex-col gap-2">
+    <div class="flex flex-col gap-2" ref={(el) => (root = el)}>
       <Show when={props.rows.length > 0}>
         <div class="grid grid-cols-[1fr_4.75rem_4.25rem_2.75rem] gap-1.5 text-xs text-stone-500" aria-hidden="true">
           <span>名前</span>
@@ -97,7 +108,40 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
           足す
         </button>
       </div>
+      <Errored fallback={null}>
+        <Loading fallback={null}>
+          <Suggestions typed={line()} listed={props.rows.map((r) => r.name)} onPick={pick} />
+        </Loading>
+      </Errored>
       <p class="text-xs text-stone-500">1行ずつ入れると名前・量・単位に分けます。何行かまとめて貼ってもかまいません</p>
     </div>
+  )
+}
+
+function Suggestions(props: { typed: string; listed: string[]; onPick: (known: KnownIngredient) => void }) {
+  const catalog = createMemo(() => getIngredientCatalog())
+  const shown = createMemo(() => suggestIngredients(catalog().ingredients, props.typed, props.listed))
+  return (
+    <Show when={shown().length > 0}>
+      <ul class="flex flex-wrap gap-1.5" aria-label="前に使った材料">
+        <For keyed={(k) => `${k.name}\u0001${k.unit ?? ''}`} each={shown()}>
+          {(known) => (
+            <li>
+              <button
+                type="button"
+                class="flex min-h-11 items-center gap-1.5 rounded-full border border-brand-500 bg-white px-3 text-sm active:bg-brand-50"
+                data-ingredient-suggestion={known().name}
+                onClick={() => props.onPick(known())}
+              >
+                <span class="font-medium text-stone-800">{known().name}</span>
+                <Show when={known().unit}>
+                  <span class="text-xs text-stone-500">{known().unit}</span>
+                </Show>
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
   )
 }

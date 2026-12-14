@@ -30,7 +30,7 @@ export function Calendar(props: {
   day: string
   today: string
   view: CalendarView
-  onSelect: (day: string) => void
+  onSelect: (day: string, empty: boolean) => void
   onView: (view: CalendarView) => void
   onFlip: (dir: -1 | 1) => void
 }) {
@@ -240,7 +240,7 @@ function Weekdays() {
   )
 }
 
-type GridProps = { today: string; day: string; onSelect: (day: string) => void }
+type GridProps = { today: string; day: string; onSelect: (day: string, empty: boolean) => void }
 
 function WeekGrid(props: GridProps & { start: string }) {
   const dates = () => weekDates(props.start)
@@ -297,7 +297,7 @@ function DayCell(props: {
   plans: PlanEntry[]
   today: string
   selected: boolean
-  onSelect: (day: string) => void
+  onSelect: (day: string, empty: boolean) => void
 }) {
   const photoKey = () => props.logs.find((l) => l.photoKey)?.photoKey ?? null
   const isToday = () => props.date === props.today
@@ -339,7 +339,7 @@ function DayCell(props: {
               ? 'border-brand-500 bg-brand-50'
               : 'border-stone-200 bg-white',
       ]}
-      onClick={() => props.onSelect(props.date)}
+      onClick={() => props.onSelect(props.date, props.logs.length === 0 && props.plans.length === 0)}
     >
       <Show when={photoKey()}>
         {(key) => (

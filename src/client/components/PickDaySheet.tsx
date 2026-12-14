@@ -9,13 +9,21 @@ const QUICK_DAYS = 7
 const dayLabel = (d: string, today: string) =>
   d === today ? `今日 ${formatDay(d)}` : d === addDays(today, 1) ? `明日 ${formatDay(d)}` : formatDay(d)
 
-// 料理が決まっていて、日を選んで予定に入れる(料理の一覧・詳細・登録のあと)。人数は家の人数で入り、あとで変えられる
+// 料理が決まっていて、日を選んで献立に追加する(料理の一覧・詳細)。人数は家の人数で入り、あとで変えられる
 export function PickDaySheet(props: {
   dishId: string
   dishName: string
   onClose: () => void
-  onDone?: (date: string) => void
 }) {
+  return (
+    <Sheet title={`${dishLabel(props.dishName)}を献立に追加`} onClose={props.onClose}>
+      <PickDay dishId={props.dishId} onDone={props.onClose} />
+    </Sheet>
+  )
+}
+
+// 日を選んで献立に追加する中身。料理の登録のあとはシートを重ねずにこれをその場に出す
+export function PickDay(props: { dishId: string; onDone: (date: string) => void }) {
   const today = localToday()
   const quickDays = Array.from({ length: QUICK_DAYS }, (_, i) => addDays(today, i))
   const [date, setDate] = createSignal(today)
@@ -28,8 +36,7 @@ export function PickDaySheet(props: {
     setError(null)
     try {
       await send(() => client.api.plans.$post({ json: { plannedOn: date(), dishId: props.dishId } }))
-      props.onDone?.(date())
-      props.onClose()
+      props.onDone(date())
     } catch (e) {
       setError(errorMessage(e))
       setBusy(false)
@@ -37,7 +44,7 @@ export function PickDaySheet(props: {
   }
 
   return (
-    <Sheet title={`${dishLabel(props.dishName)}を予定に入れる`} onClose={props.onClose}>
+    <div>
       <fieldset class="flex flex-col gap-2">
         <legend class="mb-1 text-sm font-medium text-stone-600">作る日</legend>
         <div class="flex flex-wrap gap-2">
@@ -76,8 +83,8 @@ export function PickDaySheet(props: {
         class="mt-4 min-h-12 w-full rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
         onClick={() => void submit()}
       >
-        {busy() ? '入れています…' : `${dayLabel(date(), today)}の予定に入れる`}
+        {busy() ? '追加しています…' : `${dayLabel(date(), today)}の献立に追加`}
       </button>
-    </Sheet>
+    </div>
   )
 }
