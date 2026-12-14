@@ -52,7 +52,10 @@ export const planRoutes = new Hono<AppEnv>()
             ),
           ),
       ])
-      const all = [...dishRows].sort((a, b) => a.name.localeCompare(b.name, 'ja'))
+      // 名前順。名前なしは最後
+      const all = [...dishRows].sort(
+        (a, b) => Number(!a.name) - Number(!b.name) || a.name.localeCompare(b.name, 'ja'),
+      )
       return c.json({ date, suggestions: suggestDishes(dishRows, nearby, date), dishes: all }, 200)
     },
   )
@@ -67,16 +70,25 @@ export const planRoutes = new Hono<AppEnv>()
     const { householdId } = c.var.auth
     const db = getDb()
     const planId = crypto.randomUUID()
-    await db.batch([
-      ensureDish(db, householdId, input.name),
-      db.insert(mealPlans).values({
-        id: planId,
-        householdId,
-        dishId: dishIdByName(householdId, input.name),
-        plannedOn: input.plannedOn,
-        servings: input.servings ?? householdServings(householdId),
-      }),
-    ])
+    const plan = {
+      id: planId,
+      householdId,
+      plannedOn: input.plannedOn,
+      servings: input.servings ?? householdServings(householdId),
+    }
+    if ('id' in input.dish) {
+      const [dish] = await db
+        .select({ id: dishes.id })
+        .from(dishes)
+        .where(and(eq(dishes.id, input.dish.id), eq(dishes.householdId, householdId)))
+      if (!dish) return fail(c, 404, '料理が見つかりません')
+      await db.insert(mealPlans).values({ ...plan, dishId: dish.id })
+    } else {
+      await db.batch([
+        ensureDish(db, householdId, input.dish.name),
+        db.insert(mealPlans).values({ ...plan, dishId: dishIdByName(householdId, input.dish.name) }),
+      ])
+    }
     return c.json({ ok: true as const, planId }, 200)
   })
   // 別の日へ動かす・人数を変える

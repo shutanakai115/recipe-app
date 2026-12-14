@@ -7,7 +7,7 @@ import {
   real,
   sqliteTable,
   text,
-  unique,
+  uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 
 const createdAt = () =>
@@ -40,6 +40,7 @@ export const dishes = sqliteTable(
     householdId: text('household_id')
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
+    // 空の文字は「名前なし」(リンクだけで登録した料理)。あとで名前を付けられる
     name: text('name').notNull(),
     referenceUrl: text('reference_url'),
     // 何人分のレシピか。材料の量はこの人数分
@@ -49,7 +50,12 @@ export const dishes = sqliteTable(
     memo: text('memo'),
     createdAt: createdAt(),
   },
-  (t) => [unique('dishes_household_name_unique').on(t.householdId, t.name)],
+  // 名前の重複は、名前のある料理どうしだけで見る(名前なしは何件あってもよい)
+  (t) => [
+    uniqueIndex('dishes_household_name_unique')
+      .on(t.householdId, t.name)
+      .where(sql`${t.name} <> ''`),
+  ],
 )
 
 export const cookLogs = sqliteTable(

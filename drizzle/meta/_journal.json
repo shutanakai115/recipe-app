@@ -50,6 +50,13 @@
       "when": 1797261394102,
       "tag": "0006_shopping_item_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797262106432,
+      "tag": "0007_dishes_name_optional",
+      "breakpoints": true
     }
   ]
 }

@@ -45,22 +45,29 @@ export function parseServings(raw: unknown): Validation<number> {
   return { ok: true, value: raw as number }
 }
 
-// servings を省くと、家の外していないメンバーの数になる
-export type SavePlanInput = { plannedOn: string; name: string; servings?: number }
+// 料理は id(今ある料理)か名前(新しい名前なら料理も作る)で指す。servings を省くと、家の外していないメンバーの数になる
+export type SavePlanInput = { plannedOn: string; dishId?: string; name?: string; servings?: number }
 
-export type ValidPlan = { plannedOn: string; name: string; servings: number | null }
+export type ValidPlan = {
+  plannedOn: string
+  dish: { id: string } | { name: string }
+  servings: number | null
+}
 
 export function parsePlanInput(raw: unknown): Validation<ValidPlan> {
   if (!isRecord(raw)) return { ok: false, error: '入力が読めませんでした' }
   if (!isIsoDate(raw.plannedOn)) return { ok: false, error: '日付が正しくありません' }
-  const name = parseDishName(raw.name)
-  if (!name.ok) return name
-  if (raw.servings === undefined) {
-    return { ok: true, value: { plannedOn: raw.plannedOn, name: name.value, servings: null } }
+  let dish: ValidPlan['dish']
+  if (typeof raw.dishId === 'string' && raw.dishId) dish = { id: raw.dishId }
+  else {
+    const name = parseDishName(raw.name)
+    if (!name.ok) return name
+    dish = { name: name.value }
   }
+  if (raw.servings === undefined) return { ok: true, value: { plannedOn: raw.plannedOn, dish, servings: null } }
   const servings = parseServings(raw.servings)
   if (!servings.ok) return servings
-  return { ok: true, value: { plannedOn: raw.plannedOn, name: name.value, servings: servings.value } }
+  return { ok: true, value: { plannedOn: raw.plannedOn, dish, servings: servings.value } }
 }
 
 export type PlanPatch = { plannedOn?: string; servings?: number }

@@ -101,6 +101,12 @@ describe('料理の入力', () => {
     })
   })
 
+  test('リンクだけでも通し、名前もリンクも無ければ通さない', () => {
+    const linkOnly = parseDishInput({ referenceUrl: 'https://www.instagram.com/reel/abc/' })
+    expect(linkOnly.ok && linkOnly.value.name).toBe('')
+    expect(parseDishInput({ name: ' ', referenceUrl: '' }).ok).toBe(false)
+  })
+
   test('人数とリンクが正しくなければ通さない', () => {
     expect(parseDishInput({ name: 'x', servings: 0 }).ok).toBe(false)
     expect(parseDishInput({ name: 'x', referenceUrl: 'javascript:alert(1)' }).ok).toBe(false)

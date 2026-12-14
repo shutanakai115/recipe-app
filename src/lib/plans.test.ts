@@ -41,11 +41,18 @@ describe('予定の入力', () => {
   test('人数を省くと null(サーバーで家の人数にする)', () => {
     expect(parsePlanInput({ plannedOn: '2026-12-18', name: ' 回鍋肉 ' })).toEqual({
       ok: true,
-      value: { plannedOn: '2026-12-18', name: '回鍋肉', servings: null },
+      value: { plannedOn: '2026-12-18', dish: { name: '回鍋肉' }, servings: null },
     })
     expect(parsePlanInput({ plannedOn: '2026-12-18', name: '回鍋肉', servings: 3 })).toEqual({
       ok: true,
-      value: { plannedOn: '2026-12-18', name: '回鍋肉', servings: 3 },
+      value: { plannedOn: '2026-12-18', dish: { name: '回鍋肉' }, servings: 3 },
+    })
+  })
+
+  test('今ある料理は id で指せる(名前なしの料理も置ける)', () => {
+    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1' })).toEqual({
+      ok: true,
+      value: { plannedOn: '2026-12-18', dish: { id: 'd1' }, servings: null },
     })
   })
 

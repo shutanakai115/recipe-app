@@ -10,6 +10,7 @@ export type LogEntry = {
   id: string
   dishId: string
   dishName: string
+  referenceUrl: string | null
   cookedOn: string
   comment: string | null
   photoKey: string | null
@@ -51,6 +52,7 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
       id: cookLogs.id,
       dishId: cookLogs.dishId,
       dishName: dishes.name,
+      referenceUrl: dishes.referenceUrl,
       cookedOn: cookLogs.cookedOn,
       comment: cookLogs.comment,
       photoKey: cookLogs.photoKey,
@@ -121,12 +123,13 @@ export const nextPlannedOn = (from: string) =>
     string | null
   >`(select min(p.planned_on) from meal_plans p where p.dish_id = dishes.id and p.cook_log_id is null and p.planned_on >= ${from})`
 
-// 料理を名前で作る(記録0件・材料なし・2人分)。同じ名前の料理があれば何もしない
+// 料理を名前で作る(記録0件・材料なし・2人分)。同じ名前の料理があれば何もしない。
+// 名前の重複の索引は名前のある料理だけに効くので、衝突の対象にも同じ条件を付ける
 export function ensureDish(db: Db, householdId: string, name: string) {
   return db
     .insert(dishes)
     .values({ id: crypto.randomUUID(), householdId, name })
-    .onConflictDoNothing({ target: [dishes.householdId, dishes.name] })
+    .onConflictDoNothing({ target: [dishes.householdId, dishes.name], where: sql`name <> ''` })
 }
 
 // 同じバッチで ensureDish した料理の id

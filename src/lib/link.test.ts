@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { classifyLink, normalizeLink } from './link'
+import { classifyLink, linkFromText, normalizeLink } from './link'
 
 describe('classifyLink', () => {
   test.each([
@@ -65,5 +65,26 @@ describe('normalizeLink', () => {
 
   test('URL でない文字列は弾く', () => {
     expect(normalizeLink('肉じゃが').ok).toBe(false)
+  })
+})
+
+describe('linkFromText', () => {
+  test('リンクだけの文字はリンクだけ', () => {
+    expect(linkFromText('https://www.instagram.com/reel/abc/?igsh=x')).toEqual({
+      url: 'https://www.instagram.com/reel/abc/',
+      title: null,
+    })
+  })
+
+  test('前に題があれば料理名の候補にする', () => {
+    expect(linkFromText('簡単！回鍋肉 by たろう\nhttps://cookpad.com/jp/recipes/1')).toEqual({
+      url: 'https://cookpad.com/jp/recipes/1',
+      title: '簡単！回鍋肉 by たろう',
+    })
+  })
+
+  test('リンクが無ければ null', () => {
+    expect(linkFromText('肉じゃが')).toBeNull()
+    expect(linkFromText('')).toBeNull()
   })
 })

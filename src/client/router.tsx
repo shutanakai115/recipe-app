@@ -1,14 +1,14 @@
 import { createRouter } from '@solidjs/router'
-import { DaysPage } from './pages/Days'
 import { DishPage } from './pages/Dish'
 import { DishesPage } from './pages/Dishes'
 import { EditDishPage } from './pages/EditDish'
+import { HomePage } from './pages/Home'
 import { JoinPage } from './pages/Join'
-import { PlanPage } from './pages/Plan'
-import { RecordPage } from './pages/Record'
+import { MakeListPage } from './pages/MakeList'
+import { NewDishPage } from './pages/NewDish'
+import { DaysRedirect, PlanRedirect, RecordRedirect } from './pages/Redirects'
 import { SettingsPage } from './pages/Settings'
 import { ShoppingPage } from './pages/Shopping'
-import { TodayPage } from './pages/Today'
 
 function NotFound() {
   return <p class="p-6 text-center text-stone-500">見つかりませんでした</p>
@@ -16,16 +16,18 @@ function NotFound() {
 
 export const Router = createRouter({
   routes: [
-    { path: '/', component: TodayPage },
+    { path: '/', component: HomePage },
     { path: '/join', component: JoinPage },
     { path: '/dishes', component: DishesPage },
+    { path: '/dishes/new', component: NewDishPage },
     { path: '/dishes/:id', component: DishPage },
     { path: '/dishes/:id/edit', component: EditDishPage },
-    { path: '/record', component: RecordPage },
-    { path: '/plan', component: PlanPage },
-    { path: '/days', component: DaysPage },
     { path: '/shopping', component: ShoppingPage },
+    { path: '/shopping/new', component: MakeListPage },
     { path: '/settings', component: SettingsPage },
+    { path: '/record', component: RecordRedirect },
+    { path: '/plan', component: PlanRedirect },
+    { path: '/days', component: DaysRedirect },
     { path: '*404', component: NotFound },
   ],
 })

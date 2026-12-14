@@ -65,8 +65,9 @@ async function findDish(householdId: string, id: string) {
   return dish && { ...dish, ingredients: readIngredients(dish.ingredients) }
 }
 
-// 同じ名前の別の料理があるか
+// 同じ名前の別の料理があるか。名前なしの料理は重ねてよい
 async function nameTaken(householdId: string, name: string, exceptId?: string) {
+  if (!name) return false
   const [clash] = await getDb()
     .select({ id: dishes.id })
     .from(dishes)

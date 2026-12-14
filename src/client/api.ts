@@ -88,29 +88,24 @@ export const getDish = query(
   'dish',
 )
 
-export const getRecord = query(
-  (date: string | undefined) => call(client.api.record.$get({ query: { date } })),
-  'record',
-)
-
 export const getDays = query(
-  (month: string | undefined) => call(client.api.days.$get({ query: { month: month ?? '' } })),
+  (month: string) => call(client.api.days.$get({ query: { month } })),
   'days',
 )
 
-export const getToday = query(
-  (date: string) => call(client.api.today.$get({ query: { date } })),
-  'today',
-)
-
-export const getPlans = query(
-  (from: string, to: string) => call(client.api.plans.$get({ query: { from, to } })),
-  'plans',
+export const getChoices = query(
+  (date: string) => call(client.api.plans.choices.$get({ query: { date } })),
+  'choices',
 )
 
 export const getPlan = query(
   (id: string) => call(client.api.plans[':id'].$get({ param: { id } })),
   'plan',
+)
+
+export const getDraft = query(
+  (from: string, to: string) => call(client.api.shopping.draft.$get({ query: { from, to } })),
+  'draft',
 )
 
 export const getShopping = query(() => call(client.api.shopping.$get()), 'shopping')

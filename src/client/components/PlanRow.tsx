@@ -1,19 +1,23 @@
 import { revalidate } from '@solidjs/router'
 import { Show, createSignal, onSettled } from 'solid-js'
+import { dishLabel } from '~/lib/dishes'
 import type { PlanEntry } from '~/worker/queries'
 import { client, errorMessage, send, showNotice } from '../api'
 import { vtName, waitFor, withViewTransition } from '../motion'
+import { RecordSheet } from './RecordSheet'
+import { ServingsStepper } from './Sheet'
 
 const ARM_DELAY_MS = 400
 
 const smallButton = 'min-h-11 rounded-lg px-3 text-sm active:bg-stone-100'
 
-// 予定の1行。作った予定は印だけ、まだの予定は「作った」「動かす」「やめる」を出す。
-// showDate は日ごとに並べない画面(料理の詳細など)で日付を出すとき
-export function PlanRow(props: { plan: PlanEntry; showDate?: string; past?: boolean }) {
-  const [mode, setMode] = createSignal<'idle' | 'move' | 'cancel'>('idle')
+// まだ作っていない予定の操作。「作った」で記録のシート、「動かす」で別の日、人数、「やめる」。
+// card はトップの献立カード(「作った」を大きく出す)、row は料理の詳細の予定の行
+export function PlanActions(props: { plan: PlanEntry; variant: 'card' | 'row' }) {
+  const [mode, setMode] = createSignal<'idle' | 'move' | 'cancel' | 'servings'>('idle')
+  const [recording, setRecording] = createSignal(false)
 
-  // 別の日へ動かす。献立の画面では、行が新しい日へ滑る
+  // 別の日へ動かす。カードは元の日から外れる(滑って消える)
   const move = async (to: string) => {
     if (!to || to === props.plan.plannedOn) return setMode('idle')
     const { id, plannedOn: from } = props.plan
@@ -24,7 +28,6 @@ export function PlanRow(props: { plan: PlanEntry; showDate?: string; past?: bool
       await withViewTransition(async () => {
         revalidate()
         setMode('idle')
-        // 読み直したリストで、行が元の日から外れるのを待つ(画面に出ない日へ動かしたときは消える)
         await waitFor(
           () => !document.querySelector(`[data-plan-id="${id}"][data-planned-on="${from}"]`),
           1200,
@@ -36,86 +39,126 @@ export function PlanRow(props: { plan: PlanEntry; showDate?: string; past?: bool
   }
 
   return (
+    <>
+      <Show when={mode() === 'idle'}>
+        <div class={props.variant === 'card' ? 'flex flex-col gap-1' : '-ml-3 mt-0.5 flex flex-wrap items-center'}>
+          <button
+            type="button"
+            class={
+              props.variant === 'card'
+                ? 'flex min-h-12 items-center justify-center rounded-xl bg-brand-600 text-lg font-semibold text-white active:bg-brand-700'
+                : [smallButton, 'font-semibold text-brand-600 active:bg-brand-50']
+            }
+            onClick={() => setRecording(true)}
+          >
+            作った
+          </button>
+          <div class={props.variant === 'card' ? '-ml-3 flex flex-wrap items-center' : 'contents'}>
+            <button type="button" class={[smallButton, 'text-stone-600']} onClick={() => setMode('move')}>
+              動かす
+            </button>
+            <button
+              type="button"
+              class={[smallButton, 'text-stone-600']}
+              aria-label={`人数を変える(今は${props.plan.servings}人分)`}
+              onClick={() => setMode('servings')}
+            >
+              {props.plan.servings}人分
+            </button>
+            <button
+              type="button"
+              class={[smallButton, 'text-red-600 active:bg-red-50']}
+              onClick={() => setMode('cancel')}
+            >
+              やめる
+            </button>
+          </div>
+        </div>
+      </Show>
+      <Show when={mode() === 'move'}>
+        <div class="mt-1 flex items-center gap-2">
+          <input
+            type="date"
+            aria-label={`${dishLabel(props.plan.dishName)}を動かす日`}
+            class="min-h-11 min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 text-base"
+            value={props.plan.plannedOn}
+            onChange={(e) => void move(e.currentTarget.value)}
+          />
+          <button type="button" class={[smallButton, 'text-stone-500']} onClick={() => setMode('idle')}>
+            やめる
+          </button>
+        </div>
+      </Show>
+      <Show when={mode() === 'servings'}>
+        <ServingsEditor plan={props.plan} onDone={() => setMode('idle')} />
+      </Show>
+      <Show when={mode() === 'cancel'}>
+        <CancelPlan planId={props.plan.id} openItems={props.plan.openItems} onBack={() => setMode('idle')} />
+      </Show>
+      <Show when={recording()}>
+        <RecordSheet plan={props.plan} onClose={() => setRecording(false)} />
+      </Show>
+    </>
+  )
+}
+
+// 人数を − ＋ で選んで「決める」で送る(押すたびに送らない)
+function ServingsEditor(props: { plan: PlanEntry; onDone: () => void }) {
+  const [value, setValue] = createSignal(() => props.plan.servings)
+  const [busy, setBusy] = createSignal(false)
+  const save = async () => {
+    if (busy()) return
+    if (value() === props.plan.servings) return props.onDone()
+    setBusy(true)
+    try {
+      await send(() =>
+        client.api.plans[':id'].$patch({ param: { id: props.plan.id }, json: { servings: value() } }),
+      )
+      props.onDone()
+    } catch (e) {
+      showNotice(errorMessage(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <div class="mt-1 flex flex-wrap items-center gap-2" role="group" aria-label="人数を変える">
+      <ServingsStepper value={value()} onChange={setValue} />
+      <button
+        type="button"
+        disabled={busy()}
+        class="min-h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
+        onClick={() => void save()}
+      >
+        決める
+      </button>
+      <button type="button" class={[smallButton, 'text-stone-500']} onClick={() => props.onDone()}>
+        やめる
+      </button>
+    </div>
+  )
+}
+
+// 料理の詳細の「この料理の予定」の1行。日付と操作
+export function PlanRow(props: { plan: PlanEntry; showDate: string; past?: boolean }) {
+  return (
     <li
       class="px-3 py-2.5"
       data-plan-id={props.plan.id}
       data-planned-on={props.plan.plannedOn}
       style={{ 'view-transition-name': vtName('plan', props.plan.id) }}
     >
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0 flex-1">
-          <Show when={props.showDate}>
-            {(label) => <p class="text-xs text-stone-500">{label()}</p>}
-          </Show>
-          <a
-            href={`/dishes/${encodeURIComponent(props.plan.dishId)}`}
-            class={['font-medium', props.past && !props.plan.cookLogId ? 'text-stone-500' : 'text-stone-900']}
-          >
-            {props.plan.dishName}
-          </a>
-          <Show when={props.plan.note}>
-            <p class="text-sm text-stone-500">{props.plan.note}</p>
-          </Show>
-          <Show when={props.past && !props.plan.cookLogId}>
-            <p class="text-xs text-stone-400">作らなかった</p>
-          </Show>
-        </div>
-        <Show when={props.plan.cookLogId}>
-          <span class="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-            作った ✓
-          </span>
+      <p class={['text-sm font-medium', props.past ? 'text-stone-500' : 'text-stone-900']}>
+        {props.showDate}
+        <Show when={props.past}>
+          <span class="ml-2 text-xs font-normal text-stone-400">作らなかった</span>
         </Show>
-      </div>
-      <Show when={!props.plan.cookLogId}>
-        <Show
-          when={mode() === 'idle'}
-          fallback={
-            <Show
-              when={mode() === 'move'}
-              fallback={
-                <CancelPlan
-                  planId={props.plan.id}
-                  openItems={props.plan.openItems}
-                  onBack={() => setMode('idle')}
-                />
-              }
-            >
-              <div class="mt-1 flex items-center gap-2">
-                <input
-                  type="date"
-                  aria-label={`${props.plan.dishName}を動かす日`}
-                  class="min-h-11 min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 text-base"
-                  value={props.plan.plannedOn}
-                  onChange={(e) => void move(e.currentTarget.value)}
-                />
-                <button type="button" class={[smallButton, 'text-stone-500']} onClick={() => setMode('idle')}>
-                  やめる
-                </button>
-              </div>
-            </Show>
-          }
-        >
-          <div class="-ml-3 mt-0.5 flex flex-wrap items-center">
-            <a
-              href={`/record?plan=${encodeURIComponent(props.plan.id)}`}
-              class={[smallButton, 'flex items-center font-semibold text-brand-600 active:bg-brand-50']}
-            >
-              作った
-            </a>
-            <button type="button" class={[smallButton, 'text-stone-600']} onClick={() => setMode('move')}>
-              動かす
-            </button>
-            <button type="button" class={[smallButton, 'text-red-600 active:bg-red-50']} onClick={() => setMode('cancel')}>
-              やめる
-            </button>
-          </div>
-        </Show>
-      </Show>
+      </p>
+      <PlanActions plan={props.plan} variant="row" />
     </li>
   )
 }
 
-// 予定をやめる。この予定から足したまだ買っていない物があれば、一緒に消すかをその場で聞く。
+// 予定をやめる。この予定の材料からだけ足したまだ買っていない物があれば、一緒に消すかをその場で聞く。
 // 確定のボタンは出てから400ms押せない(連打で確認を飛ばさないため)
 function CancelPlan(props: { planId: string; openItems: number; onBack: () => void }) {
   const [ready, setReady] = createSignal(false)
@@ -155,7 +198,7 @@ function CancelPlan(props: { planId: string; openItems: number; onBack: () => vo
         fallback={<p class="text-sm text-stone-600">この予定をやめますか</p>}
       >
         <p class="text-sm text-stone-600">
-          この予定から買い物リストに入れた、まだ買っていない物が{props.openItems}品あります
+          この予定の材料から買い物リストに入れた、まだ買っていない物が{props.openItems}品あります
         </p>
       </Show>
       <div class="flex flex-wrap items-center gap-1">
