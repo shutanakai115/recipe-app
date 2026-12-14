@@ -1,6 +1,6 @@
 # じすいログ
 
-同棲中の2人が、作った料理を記録して、次の献立を考えるときに過去の料理から選ぶためのアプリ。スマホのブラウザで使う前提で作っている。設計は [docs/design.md](docs/design.md)。
+同棲中の2人が、作った料理を記録して、次の献立を考えるときに過去の料理から選ぶためのアプリ。スマホのブラウザで使う前提で作っている。仕様はコード(`src/db/schema.ts`、`src/routes/`、`src/lib/`)が正。判断の理由は [じすいログ 設計の判断](https://claude.ai/artifact/6AvPZkn179RU5JmviECZUX) に置く。
 
 - TanStack Start(Solid アダプタ)+ Solid 2
 - Drizzle ORM + Cloudflare D1(ローカルは wrangler の local D1)
