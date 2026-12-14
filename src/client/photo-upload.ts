@@ -1,4 +1,5 @@
-import { PHOTO_LONG_SIDE, THUMB_LONG_SIDE, fitWithin } from './photos'
+import { PHOTO_LONG_SIDE, THUMB_LONG_SIDE, fitWithin, photoUrl } from '~/lib/photos'
+import { client, forgetPhotoCache, send } from './api'
 
 // ブラウザでだけ動く。選んだ画像を縮小し、記録に付ける・外す
 
@@ -38,23 +39,24 @@ export async function resizePhoto(file: Blob): Promise<ResizedPhoto> {
   }
 }
 
-async function errorOf(res: Response) {
-  const body = (await res.json().catch(() => null)) as { error?: string } | null
-  return new Error(body?.error ?? '写真を送れませんでした')
+// 付ける・差し替える・外すのどれも、前の写真の URL はこの端末のキャッシュから消す(サーバーは R2 から消している)
+const photoUrls = (photoKey: string | null) =>
+  photoKey ? [photoUrl(photoKey, 'full'), photoUrl(photoKey, 'thumb')] : []
+
+export async function uploadLogPhoto(logId: string, photo: ResizedPhoto, previous: string | null) {
+  await send(() =>
+    client.api.logs[':id'].photo.$post({
+      param: { id: logId },
+      form: {
+        photo: new File([photo.full], 'photo.jpg', { type: 'image/jpeg' }),
+        thumb: new File([photo.thumb], 'thumb.jpg', { type: 'image/jpeg' }),
+      },
+    }),
+  )
+  await forgetPhotoCache(photoUrls(previous))
 }
 
-export async function uploadLogPhoto(logId: string, photo: ResizedPhoto) {
-  const form = new FormData()
-  form.append('photo', photo.full, 'photo.jpg')
-  form.append('thumb', photo.thumb, 'thumb.jpg')
-  const res = await fetch(`/api/logs/${encodeURIComponent(logId)}/photo`, {
-    method: 'POST',
-    body: form,
-  })
-  if (!res.ok) throw await errorOf(res)
-}
-
-export async function removeLogPhoto(logId: string) {
-  const res = await fetch(`/api/logs/${encodeURIComponent(logId)}/photo`, { method: 'DELETE' })
-  if (!res.ok) throw await errorOf(res)
+export async function removeLogPhoto(logId: string, previous: string | null) {
+  await send(() => client.api.logs[':id'].photo.$delete({ param: { id: logId } }))
+  await forgetPhotoCache(photoUrls(previous))
 }

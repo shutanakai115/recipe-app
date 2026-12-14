@@ -16,7 +16,8 @@ export default defineConfig({
     tailwindcss(),
     cloudflare(),
     viteSolid(),
-    VitePWA({
+    // PWA の manifest と sw.js は画面(client)の出力にだけ置く。Worker の出力には要らない
+    ...VitePWA({
       // 新しい版は勝手に入れ替えず、画面下の「更新」で入れ替える
       registerType: 'prompt',
       injectRegister: false,
@@ -44,9 +45,12 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/photos\//],
         runtimeCaching: [
           {
-            // 読む API は通信を先に試し、つながらなければ前回の内容を出す
+            // 読む API は通信を先に試し、つながらなければ前回の内容を出す。招待は1回きりなので残さない
             urlPattern: ({ url, request, sameOrigin }) =>
-              sameOrigin && request.method === 'GET' && url.pathname.startsWith('/api/'),
+              sameOrigin &&
+              request.method === 'GET' &&
+              url.pathname.startsWith('/api/') &&
+              !url.pathname.startsWith('/api/join'),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'api',
@@ -67,6 +71,9 @@ export default defineConfig({
           },
         ],
       },
-    }),
+    }).map((plugin) => ({
+      ...plugin,
+      applyToEnvironment: (env: { name: string }) => env.name === 'client',
+    })),
   ],
 })

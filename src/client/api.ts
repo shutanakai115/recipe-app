@@ -51,18 +51,29 @@ export async function call<R extends ClientResponse<unknown, number, 'json'>>(
   return (await res.json()) as OkBody<R>
 }
 
-// 書き込み。オフラインなら送る前に断る(後で送る仕組みは無い)。通ったら画面の読み込みを全部やり直す
+// 書き込み。オフラインなら送る前に断る(後で送る仕組みは無い)。通ったら画面の読み込みを全部やり直す。
+// 書いたあとに別の画面へ移るときは、今の画面を読み直さないよう revalidate: false にする
 export async function send<R extends ClientResponse<unknown, number, 'json'>>(
   request: () => Promise<R>,
+  options: { revalidate?: boolean } = {},
 ): Promise<OkBody<R>> {
   if (!navigator.onLine) throw new ApiError(0, OFFLINE_MESSAGE)
   const result = await call(request())
-  revalidate()
+  if (options.revalidate !== false) revalidate()
   return result
 }
 
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'うまくいきませんでした。もう一度試してください'
+
+// 画面の下に数秒だけ出すお知らせ。その場に書く欄の無い操作(削除など)の失敗に使う
+export const [notice, setNotice] = createSignal<string | null>(null)
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+export function showNotice(message: string) {
+  setNotice(message)
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => setNotice(null), 5000)
+}
 
 export const getMe = query(() => call(client.api.me.$get()), 'me')
 
@@ -87,6 +98,12 @@ export const getDays = query(
 )
 
 export const getSessions = query(() => call(client.api.sessions.$get()), 'sessions')
+
+// 招待はキャッシュしない(1回きりで、開くたびに使えるかが変わる)
+export const getInvite = (token: string) => call(client.api.join.$get({ query: { t: token } }))
+export const lookupInviteCode = (code: string) =>
+  call(client.api.join.lookup.$post({ json: { code } }))
+export type InvitePreview = Awaited<ReturnType<typeof lookupInviteCode>>
 
 // ログアウトしたら、この端末に残した前回の内容と写真を消す
 export async function clearOfflineCaches() {

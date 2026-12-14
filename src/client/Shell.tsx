@@ -1,0 +1,60 @@
+import { useLocation } from '@solidjs/router'
+import type { JSX } from '@solidjs/web'
+import { Show } from 'solid-js'
+import { TabBar } from './components/TabBar'
+import { notice, signedOut } from './api'
+import { SignedOutPage } from './pages/SignedOut'
+import { applyUpdate, needRefresh, online } from './pwa'
+
+// /join 以外は、未ログインなら「招待リンクから開いてください」に差し替える。
+// 未ログインかどうかは、最初に呼んだ API が 401 を返したかで決まる
+export function Shell(props: { children: JSX.Element }) {
+  const location = useLocation()
+  return (
+    <>
+      <Show when={location.pathname !== '/join'} fallback={props.children}>
+        <Show when={!signedOut()} fallback={<SignedOutPage />}>
+          <div class="mx-auto min-h-dvh max-w-xl pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
+            <Show when={!online()}>
+              <p
+                role="status"
+                class="sticky top-0 z-20 bg-stone-800 px-4 py-2 text-center text-xs text-white"
+              >
+                オフラインです。前に開いたときの内容を出しています。記録や変更は送れません
+              </p>
+            </Show>
+            {props.children}
+            <TabBar />
+          </div>
+        </Show>
+      </Show>
+      <Show when={notice()}>
+        {(message) => (
+          <p
+            role="alert"
+            class="fixed inset-x-4 bottom-[calc(8rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-xl bg-red-700 px-4 py-3 text-sm text-white shadow-lg"
+          >
+            {message()}
+          </p>
+        )}
+      </Show>
+      <Show when={needRefresh()}>
+        <div
+          role="status"
+          class="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl items-center justify-between gap-3 px-4"
+        >
+          <div class="flex w-full items-center justify-between gap-3 rounded-xl bg-stone-900 py-1 pl-4 pr-1 text-sm text-white shadow-lg">
+            <span>新しい版があります</span>
+            <button
+              type="button"
+              class="min-h-11 rounded-lg bg-brand-500 px-4 font-semibold active:bg-brand-600"
+              onClick={() => void applyUpdate()}
+            >
+              更新
+            </button>
+          </div>
+        </div>
+      </Show>
+    </>
+  )
+}
