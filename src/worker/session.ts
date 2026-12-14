@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import type { Context } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import { getCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
 import { validator } from 'hono/validator'
@@ -63,12 +63,20 @@ export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
   await next()
 })
 
-// 入力の検証は API の境界でだけ行う。通った値は handler で c.req.valid('json') として読む
-export function jsonBody<T>(parse: (raw: unknown) => Validation<T>) {
-  return validator('json', (value, c) => {
+// 入力の検証は API の境界でだけ行う。通った値は handler で c.req.valid('json') として読む。
+// In は画面から送る形(型付きクライアントの引数になる)、Out は検証を通ったあとの形
+export function jsonBody<In, Out>(
+  parse: (raw: unknown) => Validation<Out>,
+) {
+  const handler = validator('json', (value, c) => {
     const result = parse(value)
     return result.ok ? result.value : c.json({ ok: false as const, error: result.error }, 400)
   })
+  return handler as unknown as MiddlewareHandler<
+    AppEnv,
+    string,
+    { in: { json: In }; out: { json: Out } }
+  >
 }
 
 export const fail = (c: Context, status: 400 | 404 | 409, error: string) =>

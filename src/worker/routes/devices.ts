@@ -61,7 +61,7 @@ export const sessionRoutes = new Hono<AppEnv>()
     return c.json(rows.map((row) => ({ ...row, current: row.id === sessionId })), 200)
   })
   // 自分の端末の名前と、この端末を使う人を変える
-  .patch('/current', jsonBody(parseSessionPatch), async (c) => {
+  .patch('/current', jsonBody<{ name?: string; memberId?: string }, SessionPatch>(parseSessionPatch), async (c) => {
     const { householdId, sessionId } = c.var.auth
     const patch = c.req.valid('json')
     const db = getDb()

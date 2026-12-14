@@ -1,5 +1,5 @@
 import type { Validation } from './log-input'
-import { parseMemberName } from './members'
+import { parseMemberName } from './members.ts'
 
 // 端末の Cookie と招待リンクに使う乱数。Cookie と URL にはこれだけを置き、DB にはハッシュを置く
 export const TOKEN_BYTES = 32

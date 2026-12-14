@@ -6,9 +6,8 @@ import { cookLogCooks, cookLogs, dishes, logRatings, members } from '~/db/schema
 import { isMonth, monthOf, monthRange } from '~/lib/calendar'
 import { isIsoDate, todayInJapan } from '~/lib/dates'
 import { ingredientsFromJson } from '~/lib/dishes'
-import { validateLogInput } from '~/lib/log-input'
-import { MAX_PHOTO_BYTES, MAX_THUMB_BYTES } from '~/lib/photos'
-import { deletePhotoObjects, putPhoto, readJpeg } from '../photos'
+import { type SaveLogInput, type ValidLog, validateLogInput } from '~/lib/log-input'
+import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
 import { listLogs, listMembers, logInHousehold } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
@@ -69,7 +68,7 @@ export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
 
 export const logRoutes = new Hono<AppEnv>()
   .use(requireSession)
-  .post('/', jsonBody(validateLogInput), async (c) => {
+  .post('/', jsonBody<SaveLogInput, ValidLog>(validateLogInput), async (c) => {
     const log = c.req.valid('json')
     const { householdId } = c.var.auth
     const db = getDb()
@@ -132,21 +131,16 @@ export const logRoutes = new Hono<AppEnv>()
     return c.json({ ok: true as const }, 200)
   })
   // 写真を付ける・差し替える。multipart の photo(本体)と thumb(サムネイル)
-  .post('/:id/photo', async (c) => {
+  .post('/:id/photo', photoForm, async (c) => {
     const { householdId } = c.var.auth
     const logId = c.req.param('id')
+    const { full, thumb } = c.req.valid('form')
     const db = getDb()
     const where = logInHousehold(db, householdId, logId)
     const [log] = await db.select({ id: cookLogs.id }).from(cookLogs).where(where)
     if (!log) return fail(c, 404, LOG_NOT_FOUND)
 
-    const form = await c.req.formData().catch(() => null)
-    const full = await readJpeg(form?.get('photo') ?? null, MAX_PHOTO_BYTES)
-    if (!full.ok) return fail(c, 400, full.error)
-    const thumb = await readJpeg(form?.get('thumb') ?? null, MAX_THUMB_BYTES)
-    if (!thumb.ok) return fail(c, 400, thumb.error)
-
-    const photoKey = await putPhoto(householdId, logId, full.value, thumb.value)
+    const photoKey = await putPhoto(householdId, logId, full, thumb)
     // 前の写真の読み出しと差し替えを1つのバッチにして、同時に差し替えても前の写真を取りこぼさない
     const [before, updated] = await db.batch([
       db.select({ photoKey: cookLogs.photoKey }).from(cookLogs).where(where),

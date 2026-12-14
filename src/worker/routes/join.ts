@@ -6,6 +6,7 @@ import { households } from '~/db/schema'
 import {
   INVITE_UNUSABLE,
   type InviteRef,
+  type JoinInput,
   formatInviteCode,
   guessDeviceName,
   hashToken,
@@ -20,6 +21,9 @@ import { type UsableInvite, checkInvite, findUsableInvite } from '../invites'
 import { activeOnly, listMembers } from '../queries'
 import { fail, jsonBody, setSessionCookie } from '../session'
 import { insertMemberSql } from './members'
+
+type JoinRequest = ({ token: string } | { code: string }) &
+  ({ memberId: string } | { newMemberName: string }) & { deviceName?: string }
 
 // 「あなたは誰ですか」に出す家の名前と、外していないメンバー
 async function preview(db: Db, c: Context, invite: UsableInvite) {
@@ -48,9 +52,9 @@ export const joinRoutes = new Hono()
   // リンクで開いたとき。リンクを持っている人には、ホーム画面のアプリで打つコードも見せる
   .get(
     '/',
-    validator('query', (query) => ({ token: isToken(query.t) ? query.t : '' })),
+    validator('query', (query) => ({ t: isToken(query.t) ? query.t : '' })),
     async (c) => {
-      const { token } = c.req.valid('query')
+      const { t: token } = c.req.valid('query')
       const { invite, error } = await check(c, { token })
       if (error) return error
       const code = formatInviteCode(await inviteCodeFromToken(token))
@@ -58,13 +62,13 @@ export const joinRoutes = new Hono()
     },
   )
   // ホーム画面のアプリでコードを打ったとき
-  .post('/lookup', jsonBody(parseInviteRef), async (c) => {
+  .post('/lookup', jsonBody<{ code: string }, InviteRef>(parseInviteRef), async (c) => {
     const { invite, error } = await check(c, c.req.valid('json'))
     if (error) return error
     return c.json(await preview(getDb(), c, invite), 200)
   })
   // 招待を使って、この端末のセッションを作る。新しい人の追加・セッション作成・招待の消費は1つのバッチ
-  .post('/', jsonBody(parseJoinInput), async (c) => {
+  .post('/', jsonBody<JoinRequest, JoinInput>(parseJoinInput), async (c) => {
     const input = c.req.valid('json')
     const { invite, error } = await check(c, input.invite)
     if (error) return error

@@ -1,6 +1,9 @@
 import { env } from 'cloudflare:workers'
-import { Hono } from 'hono'
+import { Hono, type MiddlewareHandler } from 'hono'
+import { validator } from 'hono/validator'
 import {
+  MAX_PHOTO_BYTES,
+  MAX_THUMB_BYTES,
   checkJpeg,
   newPhotoKey,
   parsePhotoPath,
@@ -42,10 +45,24 @@ export async function putPhoto(
   return photoKey
 }
 
-export async function readJpeg(value: FormDataEntryValue | null, maxBytes: number) {
-  if (!(value instanceof File)) return { ok: false as const, error: '写真がありません' }
-  return checkJpeg(new Uint8Array(await value.arrayBuffer()), maxBytes)
+async function readJpeg(value: unknown, maxBytes: number) {
+  const file = Array.isArray(value) ? value[0] : value
+  if (!(file instanceof File)) return { ok: false as const, error: '写真がありません' }
+  return checkJpeg(new Uint8Array(await file.arrayBuffer()), maxBytes)
 }
+
+// multipart の photo(本体)と thumb(サムネイル)。どちらも JPEG で、大きさの上限を超えないこと
+export const photoForm = validator('form', async (form, c) => {
+  const full = await readJpeg(form.photo, MAX_PHOTO_BYTES)
+  if (!full.ok) return c.json({ ok: false as const, error: full.error }, 400)
+  const thumb = await readJpeg(form.thumb, MAX_THUMB_BYTES)
+  if (!thumb.ok) return c.json({ ok: false as const, error: thumb.error }, 400)
+  return { full: full.value, thumb: thumb.value }
+}) as unknown as MiddlewareHandler<
+  AppEnv,
+  string,
+  { in: { form: { photo: File; thumb: File } }; out: { form: { full: Uint8Array; thumb: Uint8Array } } }
+>
 
 // GET /photos/<photo_key>/(full|thumb).jpg。Cookie の家の写真だけ返し、それ以外は無いのと同じ 404
 export const photoFileRoutes = new Hono<AppEnv>().get('/*', async (c) => {

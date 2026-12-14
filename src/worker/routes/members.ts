@@ -47,13 +47,13 @@ const ok = { ok: true as const }
 export const memberRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .get('/', async (c) => c.json(await listMembers(getDb(), c.var.auth.householdId), 200))
-  .post('/', jsonBody(parseName), async (c) => {
+  .post('/', jsonBody<{ name: string }, string>(parseName), async (c) => {
     const { householdId } = c.var.auth
     const result = await getDb().run(insertMemberSql(householdId, crypto.randomUUID(), c.req.valid('json')))
     if (result.meta.changes === 0) return fail(c, 409, `メンバーは${MAX_MEMBERS}人までです`)
     return c.json(ok, 200)
   })
-  .patch('/:id', jsonBody(parseName), async (c) => {
+  .patch('/:id', jsonBody<{ name: string }, string>(parseName), async (c) => {
     await getDb()
       .update(members)
       .set({ name: c.req.valid('json') })
@@ -61,7 +61,7 @@ export const memberRoutes = new Hono<AppEnv>()
     return c.json(ok, 200)
   })
   // 外していないメンバー全員を新しい順に並べた id の列を受け取る
-  .put('/order', jsonBody(parseIds), async (c) => {
+  .put('/order', jsonBody<{ ids: string[] }, unknown>(parseIds), async (c) => {
     const { householdId } = c.var.auth
     const db = getDb()
     const active = activeOnly(await listMembers(db, householdId)).map((m) => m.id)

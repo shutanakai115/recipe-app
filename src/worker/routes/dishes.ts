@@ -80,6 +80,8 @@ export type UpdateDish = {
   memo: string | null
 }
 
+type UpdateDishRequest = { name: string; referenceUrl: string; ingredients: string[]; memo: string }
+
 function parseUpdateDish(raw: unknown): Validation<UpdateDish> {
   const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const name = parseDishName(data.name)
@@ -164,7 +166,7 @@ export const dishRoutes = new Hono<AppEnv>()
       200,
     )
   })
-  .put('/:id', jsonBody(parseUpdateDish), async (c) => {
+  .put('/:id', jsonBody<UpdateDishRequest, UpdateDish>(parseUpdateDish), async (c) => {
     const { householdId } = c.var.auth
     const id = c.req.param('id')
     const input = c.req.valid('json')
