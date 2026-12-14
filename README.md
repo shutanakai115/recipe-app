@@ -1,6 +1,6 @@
 # じすいログ
 
-同棲中の2人が、作った料理を記録して、次の献立を考えるときに過去の料理から選ぶためのアプリ。スマホのホーム画面に追加して使う前提で作っている(PWA)。仕様はコード(`src/db/schema.ts`、`src/worker/`、`src/client/`、`src/lib/`)が正。判断の理由は [じすいログ 設計の判断](https://claude.ai/artifact/6AvPZkn179RU5JmviECZUX) に置く。
+同棲中の2人が、作った料理を記録して、次の献立を考えるときに過去の料理から選ぶためのアプリ。前もって献立の予定を立て、材料を買い物リストにし、作った日にそのまま記録できる。スマホのホーム画面に追加して使う前提で作っている(PWA)。仕様はコード(`src/db/schema.ts`、`src/worker/`、`src/client/`、`src/lib/`)が正。判断の理由は [じすいログ 設計の判断](https://claude.ai/artifact/6AvPZkn179RU5JmviECZUX) に置く。
 
 - 画面は Vite + Solid 2 の SPA(ルーターは `@solidjs/router` 2.x)
 - API は Cloudflare Workers 上の Hono。画面からは Hono の型付きクライアント(`hc`)で呼ぶ
@@ -22,7 +22,7 @@ pnpm install
 # local D1 にテーブルを作る
 pnpm db:migrate:local
 
-# デモデータを入れる(家「わが家」、メンバー3人・料理10件・記録30件・写真7枚・作った人つきの記録)
+# デモデータを入れる(家「わが家」、メンバー3人・料理10件・記録30件・写真7枚・作った人つきの記録・献立の予定6件・買い物リスト7品)
 # 先にデモの家を消してから入れ直し、写真は local R2 に同じキーで上書きするので、何度流しても同じ中身になる。
 # 最後に、デモの家に入るための開発用の招待(リンクとコード)を出す。招待だけは流すたびに新しくなる
 pnpm db:seed:local
@@ -43,7 +43,7 @@ seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、
 | `pnpm dev:lan` | 同じ Wi-Fi の端末からも開ける開発サーバー |
 | `pnpm build` | `dist/client`(画面・`sw.js`・`manifest.webmanifest`)と `dist/jisui_log`(Worker)を作る |
 | `pnpm preview` | ビルドしたものを手元の Worker で動かす(PWA を確かめるとき) |
-| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、token・招待・コード・Cookie、メンバーの人数、写真のキー、カレンダーの日付計算、ホーム画面への追加の案内) |
+| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、token・招待・コード・Cookie、メンバーの人数、写真のキー、カレンダーの日付計算、ホーム画面への追加の案内、予定と記録の結び付け、「今日なに作る？」の候補、買い物の印の貯め方と衝突) |
 | `pnpm typecheck` | `wrangler types` で `worker-configuration.d.ts` を作ってから `tsc --noEmit` |
 | `pnpm db:generate` | `src/db/schema.ts` を変えたあと、`drizzle/` にマイグレーションを足す |
 | `pnpm db:migrate:local` | local D1 にマイグレーションを流す |
@@ -76,7 +76,7 @@ pnpm invite:create --remote --household わが家 --members わたし,パート�
 
 1. `pnpm build` で `dist/client/sw.js` と `dist/client/manifest.webmanifest` ができることを見る
 2. `pnpm preview` で開き、Chrome の DevTools の Application タブで、Service Worker が動いていることと、Manifest が読めていることを見る
-3. 一度いくつかの画面を開いてから、Network を Offline にして読み直す。前に開いた画面は前回の内容で出て、上に「オフラインです」の帯が出る。記録を保存しようとすると「オフラインなので送れませんでした」が出る(あとで送る仕組みは無い)
+3. 一度いくつかの画面を開いてから、Network を Offline にして読み直す。前に開いた画面は前回の内容で出て、上に「オフラインです」の帯が出る。記録を保存しようとすると「オフラインなので送れませんでした」が出る。あとで送れるのは買い物リストの印だけで、端末(localStorage)に貯め、つながったときと画面に戻ったときに送る
 4. コードを少し変えて `pnpm build` し直し、開いたままの画面を読み直すと、画面下に「新しい版があります・更新」が出る
 
 キャッシュの中身: アプリの外枠(HTML・JS・CSS・アイコン)は precache、`GET /api/*` は NetworkFirst(招待の `/api/join` は除く)、写真は CacheFirst。ログアウトすると、この端末に残した API の内容と写真を消す。
@@ -115,6 +115,12 @@ pnpm invite:create --remote --household わが家 --members わたし,パート�
 `@cloudflare/vite-plugin` は 1.x のままにする(2.x は wrangler でデプロイできない)。
 
 ## 作りのメモ
+
+- 画面: `/` 今日、`/dishes` 一覧(右上に設定)、`/plan` 献立(今日から2週間)と `/days` カレンダー、`/shopping` 買い物リスト、`/record?plan=<id>` 予定から記録。下のタブは「今日 / 一覧 / 献立 / 買い物」
+- 献立の予定は `meal_plans`。状態の列は持たず、`cook_log_id` が入っていれば「作った」。記録を消すと空に戻る(外部キーの SET NULL)。記録を保存するとき、予定から開いた記録はその予定に、そうでなければ同じ日・同じ料理のまだ作っていない予定に結ぶ(`src/lib/plans.ts` の `planToLink`)。一覧の平均★・回数・最後に作った日は今までどおり `cook_logs` だけから数える
+- 買い物リストは `shopping_items`。予定をやめると、選べばその予定から来たまだ買っていない物を一緒に消し、残りは `meal_plan_id` が空になって「その他」に移る。印は端末に貯めてから `POST /api/shopping/marks` で送り、サーバーは `updated_at` の新しい方を残す(`src/lib/shopping.ts`)
+- 2人の画面は、画面に戻ったとき(`visibilitychange`・`focus`)と開き直したときに読み直す(`src/client/sync.ts`)
+- 動きは View Transitions API(`src/client/motion.ts`)。未対応のブラウザと「視差効果を減らす」の端末では動かさずに切り替える
 
 - 家のデータに触る API は `requireSession`(`src/worker/session.ts`)を通し、Cookie の端末の家の行だけを扱う。他の家の料理・記録・写真の id を渡されたら「無い」と同じ 404 を返す。入力の検証は API の境界(`jsonBody`・`photoForm` などの validator)で行い、中では検証済みの値だけを扱う
 - Hono の子のアプリの `use()` は付けた prefix の下にしか効かないので、`src/worker/index.ts` では prefix を重ねずに並べる
