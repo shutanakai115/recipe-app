@@ -20,7 +20,9 @@ export function Shell(props: { children: JSX.Element }) {
                 role="status"
                 class="sticky top-0 z-20 bg-stone-800 px-4 py-2 text-center text-xs text-white"
               >
-                オフラインです。前に開いたときの内容を出しています。記録や変更は送れません
+                {location.pathname === '/shopping'
+                  ? 'オフラインです。買った物の印はこの端末に残し、つながったら送ります'
+                  : 'オフラインです。前に開いたときの内容を出しています。記録や変更は送れません'}
               </p>
             </Show>
             {props.children}

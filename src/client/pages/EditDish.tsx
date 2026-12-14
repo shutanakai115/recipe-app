@@ -117,7 +117,7 @@ export function EditDishPage() {
 
         <section class="mt-10 flex flex-col items-end gap-2 rounded-xl border border-red-200 bg-red-50/50 p-3">
           <p class="w-full text-sm text-stone-600">
-            料理を削除すると、{dish().count}件の記録と★・写真もすべて消えます。
+            料理を削除すると、{dish().count}件の記録と★・写真、この料理の予定もすべて消えます。
           </p>
           <ConfirmButton label="この料理を削除" confirmLabel="削除する" onConfirm={remove} />
         </section>

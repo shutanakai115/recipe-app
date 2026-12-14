@@ -5,6 +5,7 @@ import type { SuccessStatusCode } from 'hono/utils/http-status'
 import { createSignal } from 'solid-js'
 import type { DishesSearch } from '~/lib/dishes'
 import type { AppType } from '~/worker'
+import { forgetMarks } from './sync'
 
 export const client = hc<AppType>('/')
 
@@ -97,6 +98,23 @@ export const getDays = query(
   'days',
 )
 
+export const getToday = query(
+  (date: string) => call(client.api.today.$get({ query: { date } })),
+  'today',
+)
+
+export const getPlans = query(
+  (from: string, to: string) => call(client.api.plans.$get({ query: { from, to } })),
+  'plans',
+)
+
+export const getPlan = query(
+  (id: string) => call(client.api.plans[':id'].$get({ param: { id } })),
+  'plan',
+)
+
+export const getShopping = query(() => call(client.api.shopping.$get()), 'shopping')
+
 export const getSessions = query(() => call(client.api.sessions.$get()), 'sessions')
 
 // 招待はキャッシュしない(1回きりで、開くたびに使えるかが変わる)
@@ -105,9 +123,10 @@ export const lookupInviteCode = (code: string) =>
   call(client.api.join.lookup.$post({ json: { code } }))
 export type InvitePreview = Awaited<ReturnType<typeof lookupInviteCode>>
 
-// ログアウトしたら、この端末に残した前回の内容と写真を消す
+// ログアウトしたら、この端末に残した前回の内容と写真、まだ送っていない買い物の印を消す
 export async function clearOfflineCaches() {
   query.clear()
+  forgetMarks()
   if (!('caches' in window)) return
   await Promise.all(['api', 'photos'].map((name) => caches.delete(name).catch(() => false)))
 }

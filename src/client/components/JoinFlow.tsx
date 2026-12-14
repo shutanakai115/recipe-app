@@ -46,7 +46,7 @@ export function JoinFlow(props: {
       // 前にこの端末で別の家を見ていたら、その内容を残さない
       await clearOfflineCaches()
       setSignedOut(false)
-      navigate('/dishes', { replace: true })
+      navigate('/', { replace: true })
     } catch (e) {
       setError(errorMessage(e))
     } finally {

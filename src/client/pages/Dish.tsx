@@ -1,12 +1,15 @@
 import { useParams } from '@solidjs/router'
-import { For, Show, createMemo } from 'solid-js'
+import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
+import { photoUrl } from '~/lib/photos'
 import { client, getDish, send } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { ReferenceLink } from '../components/LinkBadge'
 import { LogCooks, LogRatings } from '../components/LogRatings'
 import { LogPhotoActions, PhotoThumb } from '../components/Photo'
+import { PlanRow } from '../components/PlanRow'
+import { PlanSheet } from '../components/PlanSheet'
 import { StarsValue } from '../components/Stars'
 
 export function DishPage() {
@@ -19,6 +22,8 @@ export function DishPage() {
     dish().memberAverages.filter((a) =>
       data().members.some((m) => m.id === a.memberId && !m.archived),
     )
+
+  const [planning, setPlanning] = createSignal(false)
 
   const removeLog = (logId: string) =>
     send(() => client.api.logs[':id'].$delete({ param: { id: logId } }))
@@ -38,7 +43,24 @@ export function DishPage() {
             編集
           </a>
         </div>
-        <h1 class="mb-3 text-2xl font-bold">{dish().name}</h1>
+        {/* 一覧のカードから開いたとき、写真と料理名がここへ移る(view-transition-name を一覧の側と合わせる) */}
+        <Show when={dish().photoKey}>
+          {(key) => (
+            <img
+              src={photoUrl(key(), 'thumb')}
+              alt=""
+              class="mb-3 aspect-[4/3] max-h-56 w-full rounded-xl bg-stone-200 object-cover"
+              style={{ 'view-transition-name': 'dish-photo' }}
+            />
+          )}
+        </Show>
+        <h1
+          class="mb-3 w-fit max-w-full text-2xl font-bold break-words"
+          data-dish-title={dish().id}
+          style={{ 'view-transition-name': 'dish-name' }}
+        >
+          {dish().name}
+        </h1>
 
         <Show when={dish().referenceUrl}>
           {(url) => (
@@ -73,6 +95,35 @@ export function DishPage() {
                 )}
               </For>
             </div>
+          </Show>
+        </section>
+
+        <section class="mb-4">
+          <div class="mb-1.5 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-stone-600">この料理の予定</h2>
+            <button
+              type="button"
+              class="flex min-h-11 items-center pl-3 text-sm font-semibold text-brand-600"
+              onClick={() => setPlanning(true)}
+            >
+              ＋ 予定に入れる
+            </button>
+          </div>
+          <Show
+            when={data().plans.length > 0}
+            fallback={<p class="text-sm text-stone-400">予定はありません</p>}
+          >
+            <ul class="divide-y divide-stone-200 rounded-xl border border-dashed border-stone-300 bg-white">
+              <For keyed={(item) => item.id} each={data().plans}>
+                {(plan) => (
+                  <PlanRow
+                    plan={plan()}
+                    showDate={formatDay(plan().plannedOn)}
+                    past={plan().plannedOn < today}
+                  />
+                )}
+              </For>
+            </ul>
           </Show>
         </section>
 
@@ -136,6 +187,12 @@ export function DishPage() {
             </ul>
           </Show>
         </section>
+        <Show when={planning()}>
+          <PlanSheet
+            dish={{ name: dish().name, ingredients: dish().ingredients }}
+            onClose={() => setPlanning(false)}
+          />
+        </Show>
       </Boundary>
     </main>
   )

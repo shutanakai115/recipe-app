@@ -1,14 +1,15 @@
-import { useSearchParams } from '@solidjs/router'
-import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
+import { revalidate, useSearchParams } from '@solidjs/router'
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 import { formatDay, isIsoDate, localToday } from '~/lib/dates'
 import { parseIngredientLines } from '~/lib/dishes'
 import type { DishOption } from '~/worker/routes/logs'
-import { client, errorMessage, getMe, getRecord, send } from '../api'
+import { client, errorMessage, getMe, getPlan, getRecord, send } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { LinkBadge } from '../components/LinkBadge'
 import { LogCooks, LogRatings } from '../components/LogRatings'
 import { LogPhotoActions, PhotoPicker, PhotoThumb } from '../components/Photo'
 import { StarsInput } from '../components/Stars'
+import { waitFor, withViewTransition } from '../motion'
 import { type ResizedPhoto, resizePhoto, uploadLogPhoto } from '../photo-upload'
 
 const inputClass =
@@ -18,6 +19,9 @@ export function RecordPage() {
   const [params, setParams] = useSearchParams()
   const date = createMemo(() => (isIsoDate(params.date) ? params.date : ''))
   const sharedUrl = createMemo(() => (typeof params.url === 'string' ? params.url : ''))
+  // 予定の「作った」から開いたときの予定
+  const planId = createMemo(() => (typeof params.plan === 'string' ? params.plan : ''))
+  const plan = createMemo(() => (planId() ? getPlan(planId()).then((r) => r.plan) : null))
   const data = createMemo(() => getRecord(date() || undefined))
   const me = createMemo(() => getMe())
   // 作った人の初期値はこの端末の人。外したメンバーなら空から選ぶ
@@ -39,6 +43,7 @@ export function RecordPage() {
   const [photo, setPhoto] = createSignal<{ resized: ResizedPhoto; preview: string } | null>(null)
   const [photoBusy, setPhotoBusy] = createSignal(false)
   const [photoError, setPhotoError] = createSignal<string | null>(null)
+  let form: HTMLFormElement | undefined
 
   const clearPhoto = () => {
     const current = photo()
@@ -63,10 +68,26 @@ export function RecordPage() {
     }
   }
 
-  // 日付の初期値は端末の今日
-  onSettled(() => {
-    if (!isIsoDate(params.date)) setParams({ date: localToday() }, { replace: true })
-  })
+  // 日付の初期値は、予定から開いたらその予定の日、そうでなければ端末の今日
+  createEffect(
+    () => ({ date: params.date, plannedOn: plan()?.plannedOn }),
+    ({ date, plannedOn }) => {
+      if (!isIsoDate(date)) setParams({ date: plannedOn ?? localToday() }, { replace: true })
+    },
+  )
+
+  // 予定から開いたら、料理名・リンク・材料を入れておく。読み直しで同じ予定が届いても入れ直さない
+  let prefilledPlan: string | null = null
+  createEffect(
+    () => plan(),
+    (p) => {
+      if (!p || prefilledPlan === p.id) return
+      prefilledPlan = p.id
+      setName(p.dishName)
+      setUrl(p.referenceUrl ?? '')
+      setIngredients(p.ingredients.join('\n'))
+    },
+  )
 
   const suggestions = createMemo(() => {
     const q = name().trim().toLowerCase()
@@ -111,18 +132,21 @@ export function RecordPage() {
     try {
       const dishName = name().trim()
       const active = new Set(activeMembers().map((m) => m.id))
-      const result = await send(() =>
-        client.api.logs.$post({
-          json: {
-            cookedOn: date(),
-            name: dishName,
-            referenceUrl: url(),
-            ingredients: parseIngredientLines(ingredients()),
-            comment: comment(),
-            ratings: Object.entries(ratings()).map(([memberId, rating]) => ({ memberId, rating })),
-            cooks: cooks().filter((id) => active.has(id)),
-          },
-        }),
+      const result = await send(
+        () =>
+          client.api.logs.$post({
+            json: {
+              cookedOn: date(),
+              name: dishName,
+              referenceUrl: url(),
+              ingredients: parseIngredientLines(ingredients()),
+              comment: comment(),
+              ratings: Object.entries(ratings()).map(([memberId, rating]) => ({ memberId, rating })),
+              cooks: cooks().filter((id) => active.has(id)),
+              ...(planId() ? { planId: planId() } : {}),
+            },
+          }),
+        { revalidate: false },
       )
       const picked = photo()
       if (picked) {
@@ -134,15 +158,28 @@ export function RecordPage() {
           )
         }
       }
-      // 日付と作った人は残して、続けて次の料理を入れられるようにする
-      clearPhoto()
-      setName('')
-      setUrl('')
-      setIngredients('')
-      setComment('')
-      setRatings({})
-      setSavedName(dishName)
-      if (params.url) setParams({ url: undefined }, { replace: true })
+      // 入力のカードが縮んで「この日の記録」の新しい行に入る。日付と作った人は残して、続けて次の料理を入れられるようにする。
+      // 動きが終わるまで saving のままにして、空になった入力カードの保存ボタンを連打できないようにする
+      if (form) form.style.viewTransitionName = 'record-card'
+      await withViewTransition(async () => {
+        if (form) form.style.viewTransitionName = ''
+        clearPhoto()
+        setName('')
+        setUrl('')
+        setIngredients('')
+        setComment('')
+        setRatings({})
+        setSavedName(dishName)
+        if (params.url || params.plan) setParams({ url: undefined, plan: undefined }, { replace: true })
+        revalidate()
+        const row = await waitFor(() =>
+          document.querySelector<HTMLElement>(`[data-log-id="${result.logId}"]`),
+        )
+        if (row) row.style.viewTransitionName = 'record-card'
+      })
+      document
+        .querySelector<HTMLElement>(`[data-log-id="${result.logId}"]`)
+        ?.style.removeProperty('view-transition-name')
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -155,7 +192,12 @@ export function RecordPage() {
       <Title text="記録" />
       <h1 class="mb-4 text-xl font-bold">記録する</h1>
       <Boundary>
-        <form class="flex flex-col gap-4" onSubmit={submit}>
+        <Show when={plan()?.cookLogId}>
+          <p class="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            この予定はもう記録してあります。保存すると、もう1件の記録になります
+          </p>
+        </Show>
+        <form ref={(el) => (form = el)} class="flex flex-col gap-4" onSubmit={submit}>
           <label class="flex flex-col gap-1">
             <span class="text-sm font-medium text-stone-600">作った日</span>
             <input
@@ -336,7 +378,7 @@ export function RecordPage() {
             <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
               <For keyed={(item) => item.id} each={data().dayLogs}>
                 {(log) => (
-                  <li class="flex items-start gap-3 px-3 py-2.5">
+                  <li class="flex items-start gap-3 bg-white px-3 py-2.5" data-log-id={log().id}>
                     <Show when={log().photoKey}>
                       {(key) => <PhotoThumb photoKey={key()} alt={log().dishName} />}
                     </Show>

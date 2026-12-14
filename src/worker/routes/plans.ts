@@ -87,9 +87,9 @@ export const planRoutes = new Hono<AppEnv>()
   // 残した物(と買った物)は meal_plan_id が空になり「その他」に移る
   .delete(
     '/:id',
-    validator('query', (query) => ({ dropItems: query.items === 'drop' })),
+    validator('query', (query) => ({ items: query.items === 'drop' ? ('drop' as const) : ('keep' as const) })),
     async (c) => {
-      const { dropItems } = c.req.valid('query')
+      const dropItems = c.req.valid('query').items === 'drop'
       const { householdId } = c.var.auth
       const id = c.req.param('id')
       const db = getDb()

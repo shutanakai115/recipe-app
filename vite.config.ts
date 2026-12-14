@@ -27,7 +27,7 @@ export default defineConfig({
         short_name: 'じすいログ',
         description: '2人で作った料理を記録して、次の献立を選ぶ',
         lang: 'ja',
-        start_url: '/dishes',
+        start_url: '/',
         scope: '/',
         display: 'standalone',
         background_color: '#fafaf9',
