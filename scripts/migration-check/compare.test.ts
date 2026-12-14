@@ -54,7 +54,9 @@ describe('買い物リストの移し替え(0010・0011)', () => {
   const afterItems = byId(after.shopping_items!)
 
   test('予定は1件も消えず、listed_at のほかは変わらない', () => {
-    expect(after.meal_plans!.map((p) => p)).toEqual(before.meal_plans!.map((p) => omit(p, ['listed_at'])))
+    expect(after.meal_plans!.map((p) => omit(p, ['outcome', 'meal_tag_id']))).toEqual(
+      before.meal_plans!.map((p) => omit(p, ['listed_at'])),
+    )
   })
 
   test('印の key はどれも、画面が計算する予定の材料に当たる(SQL で作った key と lineKey が同じ)', () => {
@@ -104,6 +106,35 @@ describe('買い物リストの移し替え(0010・0011)', () => {
     for (const table of ['households', 'members', 'dishes', 'cook_logs', 'cook_log_cooks', 'sessions', 'invites']) {
       expect(after[table], table).toEqual(before[table])
     }
+  })
+})
+
+describe('予定の状態・タグ(0012・0013)', () => {
+  test('家ごとに初めのタグが13個(反応4・品目5・時間4)、決まった順で入る', () => {
+    for (const household of after.households!) {
+      const own = after.tags!.filter((t) => t.household_id === household.id).sort((a, b) => Number(a.created_at) - Number(b.created_at))
+      expect(own.map((t) => `${t.kind}:${t.name}`)).toEqual([
+        'reaction:お気に入り', 'reaction:また食べたい', 'reaction:苦手', 'reaction:失敗',
+        'course:主食', 'course:主菜', 'course:副菜', 'course:汁物', 'course:デザート',
+        'meal:朝食', 'meal:昼食', 'meal:夕食', 'meal:夜食',
+      ])
+    }
+  })
+
+  test('記録と結んだ予定は「予定どおり作った」、ほかは状態なし。どの予定も時間は夕食', () => {
+    const dinner = new Map(after.tags!.filter((t) => t.name === '夕食').map((t) => [t.household_id, t.id]))
+    for (const plan of after.meal_plans!) {
+      expect(plan.outcome).toBe(plan.cook_log_id === null ? null : 'cooked')
+      expect(plan.meal_tag_id).toBe(dinner.get(plan.household_id))
+    }
+  })
+
+  test('記録と前の版のコメントはそのまま残り、★の表は消える', () => {
+    expect(after.cook_logs).toEqual(before.cook_logs)
+    expect(before.log_ratings!.length).toBeGreaterThan(0)
+    expect(after.log_ratings).toBeUndefined()
+    expect(after.log_reactions).toEqual([])
+    expect(after.log_comments).toEqual([])
   })
 })
 

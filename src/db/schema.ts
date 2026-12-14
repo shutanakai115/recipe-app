@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm'
 import {
-  check,
   index,
   integer,
   primaryKey,
@@ -32,7 +31,7 @@ export const members = sqliteTable('members', {
   name: text('name').notNull(),
   // 使っていない(前の版の並び替えの名残)。メンバーは足した順(created_at)に並べる
   sortOrder: integer('sort_order').notNull(),
-  // 外したメンバー。過去の★は残し、記録画面の★の行や一覧のメンバー別平均には出さない
+  // 外したメンバー。過去の反応・コメント・作った人には名前で残し、記録のシートの作った人の行には出さない
   archivedAt: integer('archived_at'),
   createdAt: createdAt(),
 })
@@ -72,29 +71,13 @@ export const cookLogs = sqliteTable(
       .notNull()
       .references(() => dishes.id, { onDelete: 'cascade' }),
     cookedOn: text('cooked_on').notNull(),
+    // 前の版の記録のコメント(誰が書いたかは持たない)。今のコメントは log_comments に一人ずつ
     comment: text('comment'),
     // R2 の写真。本体とサムネイルは `<photo_key>/full.jpg` と `<photo_key>/thumb.jpg`
     photoKey: text('photo_key'),
     createdAt: createdAt(),
   },
   (t) => [index('cook_logs_dish_cooked_on_idx').on(t.dishId, t.cookedOn)],
-)
-
-export const logRatings = sqliteTable(
-  'log_ratings',
-  {
-    logId: text('log_id')
-      .notNull()
-      .references(() => cookLogs.id, { onDelete: 'cascade' }),
-    memberId: text('member_id')
-      .notNull()
-      .references(() => members.id, { onDelete: 'cascade' }),
-    rating: integer('rating').notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.logId, t.memberId] }),
-    check('log_ratings_rating_range', sql`${t.rating} BETWEEN 1 AND 5`),
-  ],
 )
 
 // 記録を作った人。0人の記録もある
@@ -111,8 +94,73 @@ export const cookLogCooks = sqliteTable(
   (t) => [primaryKey({ columns: [t.logId, t.memberId] })],
 )
 
-// 献立の予定。記録とは別の表で、一覧の平均★・回数・最後に作った日には入れない。
-// 状態の列は持たず、cook_log_id が入っていれば「作った」。記録を消すと空に戻り、予定に戻る
+// 家ごとのタグ。kind は 'reaction' 記録への反応 / 'course' 料理の品目 / 'meal' 予定の時間(src/lib/tags.ts)。
+// 名前は直せない。消すと付けた記録・料理から外れ、予定の時間は空になる
+export const tags = sqliteTable(
+  'tags',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'reaction' | 'course' | 'meal'>().notNull(),
+    name: text('name').notNull(),
+    // 並べる順(足した順)。初めのタグは決まった順に振ってある
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('tags_household_kind_name_unique').on(t.householdId, t.kind, t.name)],
+)
+
+// 料理の品目のタグ(主食・主菜など。いくつでも)
+export const dishTags = sqliteTable(
+  'dish_tags',
+  {
+    dishId: text('dish_id')
+      .notNull()
+      .references(() => dishes.id, { onDelete: 'cascade' }),
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.dishId, t.tagId] }), index('dish_tags_tag_idx').on(t.tagId)],
+)
+
+// 記録への反応のタグ。一人ずつ付ける(お気に入り・また食べたいなど。いくつでも)
+export const logReactions = sqliteTable(
+  'log_reactions',
+  {
+    logId: text('log_id')
+      .notNull()
+      .references(() => cookLogs.id, { onDelete: 'cascade' }),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.logId, t.memberId, t.tagId] }), index('log_reactions_tag_idx').on(t.tagId)],
+)
+
+// 記録へのコメント。一人1つ
+export const logComments = sqliteTable(
+  'log_comments',
+  {
+    logId: text('log_id')
+      .notNull()
+      .references(() => cookLogs.id, { onDelete: 'cascade' }),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    comment: text('comment').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.logId, t.memberId] })],
+)
+
+// 献立の予定。記録とは別の表で、一覧の回数・最後に作った日には入れない。
+// outcome が空ならまだ状態が決まっていない予定。'cooked' 予定どおり作った / 'other' 別の料理を作った / 'skipped' 作らなかった(やめた)。
+// cook_log_id は作った記録(別の料理を作ったときはその料理の記録。記録しなかったときは空)。記録を消すと状態も空に戻す
 export const mealPlans = sqliteTable(
   'meal_plans',
   {
@@ -127,6 +175,9 @@ export const mealPlans = sqliteTable(
     note: text('note'),
     // 何人分作るか。材料の量は 予定の人数 / 料理の人数 倍にする
     servings: integer('servings').notNull().default(2),
+    outcome: text('outcome').$type<'cooked' | 'other' | 'skipped'>(),
+    // 時間のタグ(朝食・夕食など。1つ)
+    mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
     // 1つの記録に結ぶ予定は1つまで
     cookLogId: text('cook_log_id')
       .unique()
