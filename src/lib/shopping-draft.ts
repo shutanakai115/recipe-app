@@ -26,15 +26,20 @@ export type DraftLine = {
   sources: DraftSource[]
 }
 
-// まだ作っていない・まだ足していない、範囲の中(両端を含む)の予定
+// 範囲の初期値は今日から7日
+export const DRAFT_DAYS = 7
+
+// まだ作っていない・まだ材料を足していない予定
+export const isUnlisted = (p: Pick<DraftPlan, 'cookLogId' | 'listedAt'>) =>
+  p.cookLogId === null && p.listedAt === null
+
+// 範囲の中(両端を含む)の、まだ足していない予定
 export function plansToList<T extends Pick<DraftPlan, 'plannedOn' | 'cookLogId' | 'listedAt'>>(
   plans: T[],
   from: string,
   to: string,
 ): T[] {
-  return plans.filter(
-    (p) => p.cookLogId === null && p.listedAt === null && p.plannedOn >= from && p.plannedOn <= to,
-  )
+  return plans.filter((p) => isUnlisted(p) && p.plannedOn >= from && p.plannedOn <= to)
 }
 
 // 量の無い材料(「塩 少々」「鶏むね肉」)は量のある材料と合計しない。同じ書き方のものは1行にまとめる

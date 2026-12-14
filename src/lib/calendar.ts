@@ -1,4 +1,4 @@
-import { isIsoDate } from './dates'
+import { addDays, isIsoDate } from './dates'
 
 // 月は 'YYYY-MM'。日付の計算はすべて UTC の暦で行い、端末のタイムゾーンに左右されないようにする
 
@@ -61,14 +61,29 @@ export function formatMonth(month: string): string {
   return `${year}年${m}月`
 }
 
-export type DaysSearch = { month?: string; day?: string }
+// 日曜始まりの週の最初の日
+export function weekStart(day: string): string {
+  return addDays(day, -new Date(`${day}T00:00:00Z`).getUTCDay())
+}
 
-// ?day= だけなら、その日の月を開く。?month= と食い違う ?day= は捨てる
-export function parseDaysSearch(search: Record<string, unknown>): DaysSearch {
-  const day = isIsoDate(search.day) ? search.day : undefined
-  const month = isMonth(search.month) ? search.month : day ? monthOf(day) : undefined
-  return {
-    ...(month ? { month } : {}),
-    ...(day && month === monthOf(day) ? { day } : {}),
-  }
+export function weekDates(start: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i))
+}
+
+// 月をめくったときの日。同じ日にち(無ければその月の最後の日)、今月に戻ったら今日
+export function shiftMonth(day: string, delta: number, today: string): string {
+  const month = addMonths(monthOf(day), delta)
+  if (month === monthOf(today)) return today
+  const date = Math.min(Number(day.slice(8)), daysInMonth(month))
+  return `${month}-${pad(date)}`
+}
+
+export const CALENDAR_VIEWS = ['week', 'month'] as const
+export type CalendarView = (typeof CALENDAR_VIEWS)[number]
+
+// トップの URL。?day= が無ければ今日、?view= が無ければ週
+export function parseHomeSearch(search: Record<string, unknown>, today: string) {
+  const day = isIsoDate(search.day) ? search.day : today
+  const view: CalendarView = search.view === 'month' ? 'month' : 'week'
+  return { day, view }
 }

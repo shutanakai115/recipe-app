@@ -294,3 +294,29 @@ export function parseIngredientList(raw: unknown): Validation<Ingredient[]> {
   if (list.length > INGREDIENTS_MAX) return { ok: false, error: `材料は${INGREDIENTS_MAX}行までです` }
   return { ok: true, value: list }
 }
+
+// 材料の入力欄の1行。量は打った文字のまま持ち、保存するときに読む。名前の欄のかっこは書き添えになる
+export type IngredientRow = { name: string; amount: string; unit: string }
+
+export function ingredientToRow(i: Ingredient): IngredientRow {
+  return {
+    name: i.note ? `${i.name}(${i.note})` : i.name,
+    amount: i.amount === null ? '' : formatAmount(i.amount),
+    unit: i.unit ?? '',
+  }
+}
+
+// 名前の空の行は捨てる。量が読めない行があれば通さない
+export function rowsToIngredients(rows: IngredientRow[]): Validation<Ingredient[]> {
+  const list: Ingredient[] = []
+  for (const row of rows) {
+    const { rest, notes } = takeNotes(normalizeText(row.name))
+    const name = rest || normalizeText(row.name)
+    if (!name) continue
+    const amount = parseAmountText(row.amount)
+    if (!amount.ok) return { ok: false, error: `${name}の${amount.error}` }
+    const ingredient: Ingredient = { name, amount: amount.value, unit: normalizeUnit(row.unit) }
+    list.push(notes.length > 0 ? { ...ingredient, note: notes.join('・') } : ingredient)
+  }
+  return { ok: true, value: list }
+}

@@ -119,7 +119,12 @@ describe('買い物リストの並び', () => {
     sources: [],
     ...patch,
   })
-  const from = (planId: string, dishName: string, plannedOn: string) => ({ planId, dishName, plannedOn })
+  const from = (planId: string, dishName: string, plannedOn: string) => ({
+    planId,
+    dishId: `d-${planId}`,
+    dishName,
+    plannedOn,
+  })
   const hoikoro = from('p2', '回鍋肉', '2026-12-18')
   const mapo = from('p1', '麻婆豆腐', '2026-12-16')
 

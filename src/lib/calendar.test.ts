@@ -7,7 +7,10 @@ import {
   isMonth,
   monthGrid,
   monthRange,
-  parseDaysSearch,
+  parseHomeSearch,
+  shiftMonth,
+  weekDates,
+  weekStart,
 } from './calendar'
 
 describe('月初の曜日', () => {
@@ -75,16 +78,34 @@ describe('月の移動と範囲', () => {
   })
 })
 
-describe('parseDaysSearch', () => {
-  test('day だけならその月を開く', () => {
-    expect(parseDaysSearch({ day: '2026-11-03' })).toEqual({ month: '2026-11', day: '2026-11-03' })
+describe('週と月のめくり', () => {
+  test('週は日曜始まりで、月や年をまたぐ', () => {
+    expect(weekStart('2026-12-15')).toBe('2026-12-13')
+    expect(weekStart('2026-12-13')).toBe('2026-12-13')
+    expect(weekStart('2027-01-01')).toBe('2026-12-27')
+    expect(weekDates('2026-12-27')).toEqual([
+      '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02',
+    ])
   })
 
-  test('month と食い違う day は捨てる', () => {
-    expect(parseDaysSearch({ month: '2026-12', day: '2026-11-03' })).toEqual({ month: '2026-12' })
+  test('月をめくると同じ日にち、無ければ月末、今月に戻ると今日', () => {
+    const today = '2026-12-15'
+    expect(shiftMonth('2026-12-15', 1, today)).toBe('2027-01-15')
+    expect(shiftMonth('2027-01-31', 1, today)).toBe('2027-02-28')
+    expect(shiftMonth('2027-01-03', -1, today)).toBe('2026-12-15')
   })
+})
 
-  test('形の違う値は捨てる', () => {
-    expect(parseDaysSearch({ month: '2026-13', day: '2026-02-30' })).toEqual({})
+describe('トップの URL', () => {
+  test('日が無ければ今日、表示が無ければ週', () => {
+    expect(parseHomeSearch({}, '2026-12-15')).toEqual({ day: '2026-12-15', view: 'week' })
+    expect(parseHomeSearch({ day: '2026-11-03', view: 'month' }, '2026-12-15')).toEqual({
+      day: '2026-11-03',
+      view: 'month',
+    })
+    expect(parseHomeSearch({ day: '2026-02-30', view: 'year' }, '2026-12-15')).toEqual({
+      day: '2026-12-15',
+      view: 'week',
+    })
   })
 })

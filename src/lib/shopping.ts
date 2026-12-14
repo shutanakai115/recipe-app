@@ -89,7 +89,7 @@ export function parseMarks(raw: unknown, now: number): Validation<Mark[]> {
   return { ok: true, value: marks }
 }
 
-export type ItemSource = { planId: string; dishName: string; plannedOn: string }
+export type ItemSource = { planId: string; dishId: string; dishName: string; plannedOn: string }
 
 export type ShoppingRow = {
   id: string

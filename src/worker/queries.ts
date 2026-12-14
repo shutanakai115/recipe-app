@@ -1,7 +1,7 @@
 import { type SQL, and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Db } from '~/db/client'
 import { cookLogCooks, cookLogs, dishes, logRatings, mealPlans, members } from '~/db/schema'
-import { ingredientsFromJson } from '~/lib/dishes'
+import { type Ingredient, readIngredients } from '~/lib/ingredients'
 
 // archived は外したメンバー。名前は過去の★と作った人の表示に使うので、外しても読む
 export type Member = { id: string; name: string; archived: boolean }
@@ -121,31 +121,25 @@ export const nextPlannedOn = (from: string) =>
     string | null
   >`(select min(p.planned_on) from meal_plans p where p.dish_id = dishes.id and p.cook_log_id is null and p.planned_on >= ${from})`
 
-export type DishInput = { name: string; referenceUrl: string | null; ingredients: string[] }
-
-// 料理を名前で作る。同じ名前の料理があれば、リンクと材料は入力されていればそれで書き換え、空なら今の値を残す
-export function upsertDish(db: Db, householdId: string, dish: DishInput) {
+// 料理を名前で作る(記録0件・材料なし・2人分)。同じ名前の料理があれば何もしない
+export function ensureDish(db: Db, householdId: string, name: string) {
   return db
     .insert(dishes)
-    .values({
-      id: crypto.randomUUID(),
-      householdId,
-      name: dish.name,
-      referenceUrl: dish.referenceUrl,
-      ingredients: JSON.stringify(dish.ingredients),
-    })
-    .onConflictDoUpdate({
-      target: [dishes.householdId, dishes.name],
-      set: {
-        referenceUrl: sql`coalesce(excluded.reference_url, ${dishes.referenceUrl})`,
-        ingredients: sql`case when excluded.ingredients = '[]' then ${dishes.ingredients} else excluded.ingredients end`,
-      },
-    })
+    .values({ id: crypto.randomUUID(), householdId, name })
+    .onConflictDoNothing({ target: [dishes.householdId, dishes.name] })
 }
 
-// 同じバッチで upsertDish した料理の id
+// 同じバッチで ensureDish した料理の id
 export const dishIdByName = (householdId: string, name: string) =>
   sql`(select id from dishes where household_id = ${householdId} and name = ${name})`
+
+// 家の外していないメンバーの数(0人なら1)。予定の人数の初期値
+export const householdServings = (householdId: string) =>
+  sql`(select max(1, count(*)) from members where household_id = ${householdId} and archived_at is null)`
+
+// この予定の材料からだけ足した品目(いくつかの料理の材料を合計した品目は入れない)
+export const itemsOnlyFrom = (planId: SQL | string) =>
+  sql`(select sp.item_id from shopping_item_plans sp where sp.meal_plan_id = ${planId} and not exists (select 1 from shopping_item_plans o where o.item_id = sp.item_id and o.meal_plan_id <> sp.meal_plan_id))`
 
 export type PlanEntry = {
   id: string
@@ -153,12 +147,15 @@ export type PlanEntry = {
   dishName: string
   plannedOn: string
   note: string | null
+  servings: number
   cookLogId: string | null
+  listedAt: number | null
   createdAt: number
   referenceUrl: string | null
-  ingredients: string[]
+  dishServings: number
+  ingredients: Ingredient[]
   photoKey: string | null
-  // この予定から足した、まだ買っていない物の数
+  // この予定の材料からだけ足した、まだ買っていない物の数(予定をやめるときに一緒に消せる物)
   openItems: number
 }
 
@@ -171,16 +168,19 @@ export async function listPlans(db: Db, householdId: string, where?: SQL): Promi
       dishName: dishes.name,
       plannedOn: mealPlans.plannedOn,
       note: mealPlans.note,
+      servings: mealPlans.servings,
       cookLogId: mealPlans.cookLogId,
+      listedAt: mealPlans.listedAt,
       createdAt: mealPlans.createdAt,
       referenceUrl: dishes.referenceUrl,
+      dishServings: dishes.servings,
       ingredients: dishes.ingredients,
       photoKey: dishStats.photoKey,
-      openItems: sql<number>`(select count(*) from shopping_items s where s.meal_plan_id = ${mealPlans.id} and s.checked_at is null)`,
+      openItems: sql<number>`(select count(*) from shopping_items s where s.checked_at is null and s.id in ${itemsOnlyFrom(sql`${mealPlans.id}`)})`,
     })
     .from(mealPlans)
     .innerJoin(dishes, eq(dishes.id, mealPlans.dishId))
     .where(and(eq(mealPlans.householdId, householdId), where))
     .orderBy(asc(mealPlans.plannedOn), asc(mealPlans.createdAt))
-  return rows.map((row) => ({ ...row, ingredients: ingredientsFromJson(row.ingredients) }))
+  return rows.map((row) => ({ ...row, ingredients: readIngredients(row.ingredients) }))
 }

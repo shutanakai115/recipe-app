@@ -4,12 +4,14 @@ import {
   amountLabel,
   formatAmount,
   ingredientLabel,
+  ingredientToRow,
   parseAmountText,
   parseIngredientLine,
   parseIngredientList,
   parseIngredientText,
   readIngredients,
   roundAmount,
+  rowsToIngredients,
   scaleAmount,
 } from './ingredients'
 
@@ -170,6 +172,21 @@ describe('保存してある材料を読む', () => {
     ])
     expect(readIngredients(json)).toEqual([ing('卵', 2, '個'), ing('塩', null, '少々')])
     expect(readIngredients('not json')).toEqual([])
+  })
+})
+
+describe('材料の入力欄', () => {
+  test('分けた材料を欄に出し、そのまま戻すと同じ材料になる', () => {
+    const list = [ing('玉ねぎ', 0.5, '個', 'みじん切り'), ing('塩', null, '少々'), ing('甜麺醤', 1.5, '大さじ')]
+    const rows = list.map(ingredientToRow)
+    expect(rows[0]).toEqual({ name: '玉ねぎ(みじん切り)', amount: '1/2', unit: '個' })
+    expect(rows[2]).toEqual({ name: '甜麺醤', amount: '1と1/2', unit: '大さじ' })
+    expect(rowsToIngredients(rows)).toEqual({ ok: true, value: list })
+  })
+
+  test('名前の空の行は捨て、読めない量は通さない', () => {
+    expect(rowsToIngredients([{ name: ' ', amount: '2', unit: '個' }])).toEqual({ ok: true, value: [] })
+    expect(rowsToIngredients([{ name: '卵', amount: 'たくさん', unit: '' }]).ok).toBe(false)
   })
 })
 

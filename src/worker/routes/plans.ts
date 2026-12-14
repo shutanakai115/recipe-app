@@ -1,11 +1,19 @@
-import { and, eq, gte, isNull, lte } from 'drizzle-orm'
+import { and, eq, gte, isNull, lte, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
-import { mealPlans, shoppingItems } from '~/db/schema'
+import { dishes, mealPlans, shoppingItems } from '~/db/schema'
 import { addDays, isIsoDate, todayInJapan } from '~/lib/dates'
-import { type PlanPatch, type SavePlanInput, type ValidPlan, parsePlanInput, parsePlanPatch } from '~/lib/plans'
-import { dishIdByName, listPlans, upsertDish } from '../queries'
+import {
+  type PlanPatch,
+  SUGGEST_PLAN_GAP,
+  type SavePlanInput,
+  type ValidPlan,
+  parsePlanInput,
+  parsePlanPatch,
+  suggestDishes,
+} from '~/lib/plans'
+import { dishIdByName, dishStats, ensureDish, householdServings, itemsOnlyFrom, listPlans } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 const NOT_FOUND = '予定が見つかりません'
@@ -13,23 +21,39 @@ const NOT_FOUND = '予定が見つかりません'
 // 献立の予定。どれも Cookie の端末の家の予定だけを扱い、他の家の予定 id は「無い」と同じ 404 にする
 export const planRoutes = new Hono<AppEnv>()
   .use(requireSession)
-  // from〜to(両端を含む)の予定。作った予定も含む
+  // 料理を置くシートの中身。その日のおすすめと、全部の料理
   .get(
-    '/',
-    validator('query', (query) => {
-      const today = todayInJapan()
-      const from = isIsoDate(query.from) ? query.from : today
-      const to = isIsoDate(query.to) ? query.to : addDays(from, 13)
-      return { from, to }
-    }),
+    '/choices',
+    validator('query', (query) => ({ date: isIsoDate(query.date) ? query.date : todayInJapan() })),
     async (c) => {
-      const { from, to } = c.req.valid('query')
-      const plans = await listPlans(
-        getDb(),
-        c.var.auth.householdId,
-        and(gte(mealPlans.plannedOn, from), lte(mealPlans.plannedOn, to)),
-      )
-      return c.json({ from, to, plans }, 200)
+      const { date } = c.req.valid('query')
+      const { householdId } = c.var.auth
+      const db = getDb()
+      const [dishRows, nearby] = await Promise.all([
+        db
+          .select({
+            id: dishes.id,
+            name: dishes.name,
+            referenceUrl: dishes.referenceUrl,
+            count: dishStats.count,
+            lastCookedOn: dishStats.lastCookedOn,
+            avgRating: dishStats.avgRating,
+          })
+          .from(dishes)
+          .where(eq(dishes.householdId, householdId)),
+        db
+          .select({ dishId: mealPlans.dishId, plannedOn: mealPlans.plannedOn })
+          .from(mealPlans)
+          .where(
+            and(
+              eq(mealPlans.householdId, householdId),
+              gte(mealPlans.plannedOn, addDays(date, -SUGGEST_PLAN_GAP)),
+              lte(mealPlans.plannedOn, addDays(date, SUGGEST_PLAN_GAP)),
+            ),
+          ),
+      ])
+      const all = [...dishRows].sort((a, b) => a.name.localeCompare(b.name, 'ja'))
+      return c.json({ date, suggestions: suggestDishes(dishRows, nearby, date), dishes: all }, 200)
     },
   )
   .get('/:id', async (c) => {
@@ -37,41 +61,25 @@ export const planRoutes = new Hono<AppEnv>()
     if (!plan) return fail(c, 404, NOT_FOUND)
     return c.json({ plan }, 200)
   })
-  // 予定を置く。新しい料理名なら料理も作り(記録0件)、チェックした材料を買い物リストに足す
+  // 料理を日に置く。新しい料理名なら料理も作る(記録0件)。人数を省くと家の外していないメンバーの数
   .post('/', jsonBody<SavePlanInput, ValidPlan>(parsePlanInput), async (c) => {
     const input = c.req.valid('json')
     const { householdId } = c.var.auth
     const db = getDb()
     const planId = crypto.randomUUID()
-    const now = Date.now()
     await db.batch([
-      upsertDish(db, householdId, input),
+      ensureDish(db, householdId, input.name),
       db.insert(mealPlans).values({
         id: planId,
         householdId,
         dishId: dishIdByName(householdId, input.name),
         plannedOn: input.plannedOn,
-        note: input.note,
+        servings: input.servings ?? householdServings(householdId),
       }),
-      ...(input.shopping.length > 0
-        ? [
-            db.insert(shoppingItems).values(
-              input.shopping.map((text, i) => ({
-                id: crypto.randomUUID(),
-                householdId,
-                text,
-                mealPlanId: planId,
-                // 材料の並びのまま出るよう、作った時刻を1msずつずらす
-                createdAt: now + i,
-                updatedAt: now,
-              })),
-            ),
-          ]
-        : []),
     ])
     return c.json({ ok: true as const, planId }, 200)
   })
-  // 別の日へ動かす・メモを書き換える
+  // 別の日へ動かす・人数を変える
   .patch('/:id', jsonBody<PlanPatch, PlanPatch>(parsePlanPatch), async (c) => {
     const patch = c.req.valid('json')
     const owned = and(eq(mealPlans.id, c.req.param('id')), eq(mealPlans.householdId, c.var.auth.householdId))
@@ -83,8 +91,8 @@ export const planRoutes = new Hono<AppEnv>()
     if (updated.length === 0) return fail(c, 404, NOT_FOUND)
     return c.json({ ok: true as const }, 200)
   })
-  // 予定をやめる。?items=drop なら、この予定から足したまだ買っていない物も一緒に消す。
-  // 残した物(と買った物)は meal_plan_id が空になり「その他」に移る
+  // 予定をやめる。?items=drop なら、この予定の材料からだけ足したまだ買っていない物も一緒に消す。
+  // いくつかの料理の材料を合計した物と買った物は残る(結び付きだけ消え、合計した物は残りの料理に付く)
   .delete(
     '/:id',
     validator('query', (query) => ({ items: query.items === 'drop' ? ('drop' as const) : ('keep' as const) })),
@@ -97,7 +105,7 @@ export const planRoutes = new Hono<AppEnv>()
         .delete(mealPlans)
         .where(and(eq(mealPlans.id, id), eq(mealPlans.householdId, householdId)))
         .returning({ id: mealPlans.id })
-      // 予定を消すと meal_plan_id が空になるので、物は先に消す
+      // 予定を消すと結び付きも消えるので、物は先に消す
       const deleted = dropItems
         ? (
             await db.batch([
@@ -106,8 +114,8 @@ export const planRoutes = new Hono<AppEnv>()
                 .where(
                   and(
                     eq(shoppingItems.householdId, householdId),
-                    eq(shoppingItems.mealPlanId, id),
                     isNull(shoppingItems.checkedAt),
+                    sql`${shoppingItems.id} in ${itemsOnlyFrom(id)}`,
                   ),
                 ),
               deletePlan,
