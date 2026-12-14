@@ -3,7 +3,7 @@ import {
   type DishSummary,
   likePattern,
   parseDishesSearch,
-  parseIngredientLines,
+  parseDishInput,
   rankDishes,
 } from './dishes'
 
@@ -80,8 +80,31 @@ describe('parseDishesSearch', () => {
   })
 })
 
-test('parseIngredientLines は空行と重複を落とす', () => {
-  expect(parseIngredientLines('豆腐\n\n 豚ひき肉 \n豆腐\n')).toEqual(['豆腐', '豚ひき肉'])
+describe('料理の入力', () => {
+  test('何人分は省くと2人分、材料は分けた形で受け取る', () => {
+    expect(
+      parseDishInput({
+        name: ' 回鍋肉 ',
+        referenceUrl: '',
+        ingredients: [{ name: 'キャベツ', amount: 0.25, unit: '個' }],
+        memo: '  ',
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        name: '回鍋肉',
+        referenceUrl: null,
+        servings: 2,
+        ingredients: [{ name: 'キャベツ', amount: 0.25, unit: '個' }],
+        memo: null,
+      },
+    })
+  })
+
+  test('人数とリンクが正しくなければ通さない', () => {
+    expect(parseDishInput({ name: 'x', servings: 0 }).ok).toBe(false)
+    expect(parseDishInput({ name: 'x', referenceUrl: 'javascript:alert(1)' }).ok).toBe(false)
+  })
 })
 
 test('likePattern は % と _ を文字として探す', () => {
