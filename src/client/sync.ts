@@ -1,6 +1,6 @@
 import { revalidate } from '@solidjs/router'
 import { createSignal } from 'solid-js'
-import { type Mark, dropSent, parseQueue, queueMark } from '~/lib/shopping'
+import { MARKS_PER_REQUEST, type Mark, type MarkState, dropSent, parseQueue, queueMark } from '~/lib/shopping'
 import { ApiError, call, client, errorMessage, getShopping, showNotice } from './api'
 
 // 2人の画面は、画面に戻ったとき(タブやアプリに戻ったとき)と開き直したときに読み直すだけ。
@@ -46,7 +46,8 @@ let sending: Promise<void> | null = null
 export function flushMarks(): Promise<void> {
   if (sending) return sending
   if (queue.length === 0 || !navigator.onLine) return Promise.resolve()
-  const batch = queue
+  // 一度に送れる数ずつ。残りは送り終えてから続けて送る
+  const batch = queue.slice(0, MARKS_PER_REQUEST)
   sending = (async () => {
     let sent = false
     try {
@@ -70,8 +71,10 @@ export function flushMarks(): Promise<void> {
   return sending
 }
 
-export function markItem(itemId: string, checked: boolean) {
-  setQueue(queueMark(queue, { itemId, checked, at: Date.now() }))
+// 行を押したときの印。合計した行は内訳(どの予定のどの材料の分か)の全部に同じ印を付ける
+export function markRow(markIds: string[], state: MarkState) {
+  const at = Date.now()
+  setQueue(markIds.reduce((next, id) => queueMark(next, { id, state, at }), queue))
   void flushMarks()
 }
 

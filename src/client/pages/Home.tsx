@@ -61,13 +61,6 @@ export function HomePage() {
               今日へ
             </button>
           </Show>
-          <a
-            href="/settings"
-            aria-label="設定"
-            class="-mr-2 flex size-11 items-center justify-center rounded-lg text-xl text-stone-500 active:bg-stone-100"
-          >
-            ⚙
-          </a>
         </div>
       </div>
 
@@ -79,13 +72,6 @@ export function HomePage() {
         <Calendar day={day()} today={today} view={view()} onSelect={tapDay} onView={setView} onFlip={flip} />
       </div>
 
-      <a
-        href="/shopping/new"
-        class="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white font-semibold text-stone-700 active:bg-stone-50"
-      >
-        <span aria-hidden="true">✓</span>
-        買い物リストを作る
-      </a>
       <Show when={placing()}>
         <PlaceDishSheet date={day()} onClose={() => setPlacing(false)} />
       </Show>

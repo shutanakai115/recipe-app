@@ -103,11 +103,6 @@ export const getPlan = query(
   'plan',
 )
 
-export const getDraft = query(
-  (from: string, to: string) => call(client.api.shopping.draft.$get({ query: { from, to } })),
-  'draft',
-)
-
 export const getShopping = query(() => call(client.api.shopping.$get()), 'shopping')
 
 export const getIngredientCatalog = query(() => call(client.api.dishes.ingredients.$get()), 'ingredient-catalog')

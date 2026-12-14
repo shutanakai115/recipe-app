@@ -1,4 +1,4 @@
-import { type SQL, and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { type SQL, and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '~/db/client'
 import { cookLogCooks, cookLogs, dishes, logRatings, mealPlans, members } from '~/db/schema'
 import { type Ingredient, readIngredients } from '~/lib/ingredients'
@@ -138,9 +138,8 @@ export const dishIdByName = (householdId: string, name: string) =>
 export const householdServings = (householdId: string) =>
   sql`(select max(1, count(*)) from members where household_id = ${householdId} and archived_at is null)`
 
-// この予定の材料からだけ足した品目(いくつかの料理の材料を合計した品目は入れない)
-export const itemsOnlyFrom = (planId: SQL | string) =>
-  sql`(select sp.item_id from shopping_item_plans sp where sp.meal_plan_id = ${planId} and not exists (select 1 from shopping_item_plans o where o.item_id = sp.item_id and o.meal_plan_id <> sp.meal_plan_id))`
+// 今日以降の、まだ作っていない予定(買い物リストに材料を出す予定)
+export const openPlansFrom = (today: string) => and(gte(mealPlans.plannedOn, today), isNull(mealPlans.cookLogId))
 
 export type PlanEntry = {
   id: string
@@ -150,14 +149,11 @@ export type PlanEntry = {
   note: string | null
   servings: number
   cookLogId: string | null
-  listedAt: number | null
   createdAt: number
   referenceUrl: string | null
   dishServings: number
   ingredients: Ingredient[]
   photoKey: string | null
-  // この予定の材料からだけ足した、まだ買っていない物の数(予定をやめるときに一緒に消せる物)
-  openItems: number
 }
 
 // その家の予定を日付の順に読む。where で日付や料理を足して絞る
@@ -171,13 +167,11 @@ export async function listPlans(db: Db, householdId: string, where?: SQL): Promi
       note: mealPlans.note,
       servings: mealPlans.servings,
       cookLogId: mealPlans.cookLogId,
-      listedAt: mealPlans.listedAt,
       createdAt: mealPlans.createdAt,
       referenceUrl: dishes.referenceUrl,
       dishServings: dishes.servings,
       ingredients: dishes.ingredients,
       photoKey: dishStats.photoKey,
-      openItems: sql<number>`(select count(*) from shopping_items s where s.checked_at is null and s.id in ${itemsOnlyFrom(sql`${mealPlans.id}`)})`,
     })
     .from(mealPlans)
     .innerJoin(dishes, eq(dishes.id, mealPlans.dishId))
@@ -187,7 +181,7 @@ export async function listPlans(db: Db, householdId: string, where?: SQL): Promi
 }
 
 // D1 は1つの文に渡せる値が100個まで。複数行の insert は、1行の列の数から割った行数ずつに分ける
-const D1_MAX_PARAMS = 100
+export const D1_MAX_PARAMS = 100
 
 export function chunkRows<T extends Record<string, unknown>>(rows: T[]): T[][] {
   const columns = Math.max(1, ...rows.map((r) => Object.keys(r).length))

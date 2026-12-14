@@ -1,8 +1,8 @@
-import { and, eq, gte, isNull, lte, sql } from 'drizzle-orm'
+import { and, eq, gte, lte } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
-import { dishes, mealPlans, shoppingItems } from '~/db/schema'
+import { dishes, mealPlans } from '~/db/schema'
 import { addDays, isIsoDate, todayInJapan } from '~/lib/dates'
 import {
   type PlanPatch,
@@ -13,7 +13,7 @@ import {
   parsePlanPatch,
   suggestDishes,
 } from '~/lib/plans'
-import { dishIdByName, dishStats, ensureDish, householdServings, itemsOnlyFrom, listPlans } from '../queries'
+import { dishIdByName, dishStats, ensureDish, householdServings, listPlans } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 const NOT_FOUND = '予定が見つかりません'
@@ -104,38 +104,12 @@ export const planRoutes = new Hono<AppEnv>()
     if (updated.length === 0) return fail(c, 404, NOT_FOUND)
     return c.json({ ok: true as const }, 200)
   })
-  // 予定をやめる。?items=drop なら、この予定の材料からだけ足したまだ買っていない物も一緒に消す。
-  // いくつかの料理の材料を合計した物と買った物は残る(結び付きだけ消え、合計した物は残りの料理に付く)
-  .delete(
-    '/:id',
-    validator('query', (query) => ({ items: query.items === 'drop' ? ('drop' as const) : ('keep' as const) })),
-    async (c) => {
-      const dropItems = c.req.valid('query').items === 'drop'
-      const { householdId } = c.var.auth
-      const id = c.req.param('id')
-      const db = getDb()
-      const deletePlan = db
-        .delete(mealPlans)
-        .where(and(eq(mealPlans.id, id), eq(mealPlans.householdId, householdId)))
-        .returning({ id: mealPlans.id })
-      // 予定を消すと結び付きも消えるので、物は先に消す
-      const deleted = dropItems
-        ? (
-            await db.batch([
-              db
-                .delete(shoppingItems)
-                .where(
-                  and(
-                    eq(shoppingItems.householdId, householdId),
-                    isNull(shoppingItems.checkedAt),
-                    sql`${shoppingItems.id} in ${itemsOnlyFrom(id)}`,
-                  ),
-                ),
-              deletePlan,
-            ])
-          )[1]
-        : await deletePlan
-      if (deleted.length === 0) return fail(c, 404, NOT_FOUND)
-      return c.json({ ok: true as const }, 200)
-    },
-  )
+  // 予定をやめる。買い物リストの予定の材料は予定から計算しているので、まだ買っていない分も一緒に消える(印も CASCADE で消える)
+  .delete('/:id', async (c) => {
+    const deleted = await getDb()
+      .delete(mealPlans)
+      .where(and(eq(mealPlans.id, c.req.param('id')), eq(mealPlans.householdId, c.var.auth.householdId)))
+      .returning({ id: mealPlans.id })
+    if (deleted.length === 0) return fail(c, 404, NOT_FOUND)
+    return c.json({ ok: true as const }, 200)
+  })

@@ -93,7 +93,7 @@ export function PlanActions(props: { plan: PlanEntry; variant: 'card' | 'row' })
         <ServingsEditor plan={props.plan} onDone={() => setMode('idle')} />
       </Show>
       <Show when={mode() === 'cancel'}>
-        <CancelPlan planId={props.plan.id} openItems={props.plan.openItems} onBack={() => setMode('idle')} />
+        <CancelPlan planId={props.plan.id} onBack={() => setMode('idle')} />
       </Show>
       <Show when={recording()}>
         <RecordSheet plan={props.plan} onClose={() => setRecording(false)} />
@@ -158,9 +158,9 @@ export function PlanRow(props: { plan: PlanEntry; showDate: string; past?: boole
   )
 }
 
-// 予定をやめる。この予定の材料からだけ足したまだ買っていない物があれば、一緒に消すかをその場で聞く。
+// 予定をやめる。買い物リストのこの予定の材料(まだ買っていない分)も一緒に消える。
 // 確定のボタンは出てから400ms押せない(連打で確認を飛ばさないため)
-function CancelPlan(props: { planId: string; openItems: number; onBack: () => void }) {
+function CancelPlan(props: { planId: string; onBack: () => void }) {
   const [ready, setReady] = createSignal(false)
   const [busy, setBusy] = createSignal(false)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -170,61 +170,32 @@ function CancelPlan(props: { planId: string; openItems: number; onBack: () => vo
     return () => clearTimeout(timer)
   })
 
-  const run = async (dropItems: boolean) => {
+  const run = async () => {
     if (!ready() || busy()) return
     setBusy(true)
     try {
-      await send(() =>
-        client.api.plans[':id'].$delete({
-          param: { id: props.planId },
-          query: { items: dropItems ? 'drop' : 'keep' },
-        }),
-      )
+      await send(() => client.api.plans[':id'].$delete({ param: { id: props.planId } }))
     } catch (e) {
       showNotice(errorMessage(e))
       setBusy(false)
     }
   }
 
-  const confirmClass = () => [
-    'min-h-11 rounded-lg bg-red-600 px-3 text-sm font-semibold text-white transition-opacity',
-    { 'opacity-60': !ready() || busy() },
-  ]
-
   return (
     <div class="mt-1 flex flex-col gap-1.5 rounded-lg bg-red-50/60 p-2" role="group" aria-label="予定をやめる">
-      <Show
-        when={props.openItems > 0}
-        fallback={<p class="text-sm text-stone-600">この予定をやめますか</p>}
-      >
-        <p class="text-sm text-stone-600">
-          この予定の材料から買い物リストに入れた、まだ買っていない物が{props.openItems}品あります
-        </p>
-      </Show>
+      <p class="text-sm text-stone-600">この予定をやめますか。買い物リストのこの料理の材料も外れます</p>
       <div class="flex flex-wrap items-center gap-1">
-        <Show
-          when={props.openItems > 0}
-          fallback={
-            <button type="button" aria-disabled={!ready() || busy() ? 'true' : undefined} class={confirmClass()} onClick={() => void run(false)}>
-              やめる
-            </button>
-          }
+        <button
+          type="button"
+          aria-disabled={!ready() || busy() ? 'true' : undefined}
+          class={[
+            'min-h-11 rounded-lg bg-red-600 px-3 text-sm font-semibold text-white transition-opacity',
+            { 'opacity-60': !ready() || busy() },
+          ]}
+          onClick={() => void run()}
         >
-          <button type="button" aria-disabled={!ready() || busy() ? 'true' : undefined} class={confirmClass()} onClick={() => void run(true)}>
-            買う物も消す
-          </button>
-          <button
-            type="button"
-            aria-disabled={!ready() || busy() ? 'true' : undefined}
-            class={[
-              'min-h-11 rounded-lg border border-red-300 bg-white px-3 text-sm font-semibold text-red-700 transition-opacity',
-              { 'opacity-60': !ready() || busy() },
-            ]}
-            onClick={() => void run(false)}
-          >
-            買う物は残す
-          </button>
-        </Show>
+          やめる
+        </button>
         <button type="button" class={[smallButton, 'text-stone-500']} onClick={() => props.onBack()}>
           やめない
         </button>
