@@ -4,7 +4,7 @@ import { getCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
-import { sessions } from '~/db/schema'
+import { households, sessions } from '~/db/schema'
 import {
   SESSION_COOKIE,
   clearedSessionCookie,
@@ -14,8 +14,10 @@ import {
   shouldTouchSession,
 } from '~/lib/auth'
 import type { Validation } from '~/lib/log-input'
+import type { Permission } from '~/lib/members'
 
-export type Auth = { sessionId: string; householdId: string; memberId: string }
+// ownerId は家の持ち主の member id(src/lib/members.ts の Viewer の形で権限を判定する)
+export type Auth = { sessionId: string; householdId: string; memberId: string; ownerId: string | null }
 
 export type AppEnv = { Variables: { auth: Auth } }
 
@@ -37,9 +39,11 @@ export async function readSession(c: Context): Promise<Auth | null> {
       sessionId: sessions.id,
       householdId: sessions.householdId,
       memberId: sessions.memberId,
+      ownerId: households.ownerMemberId,
       lastUsedAt: sessions.lastUsedAt,
     })
     .from(sessions)
+    .innerJoin(households, eq(households.id, sessions.householdId))
     .where(and(eq(sessions.tokenHash, await hashToken(token)), isNull(sessions.revokedAt)))
   if (!row) return null
   const now = Date.now()
@@ -47,7 +51,7 @@ export async function readSession(c: Context): Promise<Auth | null> {
     await db.update(sessions).set({ lastUsedAt: now }).where(eq(sessions.id, row.sessionId))
     setSessionCookie(c, token)
   }
-  return { sessionId: row.sessionId, householdId: row.householdId, memberId: row.memberId }
+  return { sessionId: row.sessionId, householdId: row.householdId, memberId: row.memberId, ownerId: row.ownerId }
 }
 
 export const UNAUTHORIZED = '招待リンクから開いてください'
@@ -81,5 +85,9 @@ export function jsonBody<In, Out>(
   >
 }
 
-export const fail = (c: Context, status: 400 | 404 | 409, error: string) =>
+export const fail = (c: Context, status: 400 | 403 | 404 | 409, error: string) =>
   c.json({ ok: false as const, error }, status)
+
+// 権限の判定で断られたら、その理由と status で返す
+export const deny = (c: Context, permission: Extract<Permission, { ok: false }>) =>
+  fail(c, permission.status, permission.error)

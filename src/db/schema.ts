@@ -18,6 +18,9 @@ const createdAt = () =>
 export const households = sqliteTable('households', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  // 家の持ち主。招待で最初に入った人(前からある家は一番古いメンバー)。メンバーを外す・戻す、ほかの端末をログアウトさせるのは持ち主だけ。
+  // members が households を指すので、ここは外部キーにしない
+  ownerMemberId: text('owner_member_id'),
   createdAt: createdAt(),
 })
 

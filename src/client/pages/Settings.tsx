@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
-import { MAX_MEMBERS } from '~/lib/members'
+import { MAX_MEMBERS, isOwner } from '~/lib/members'
 import type { Member } from '~/worker/queries'
 import {
   client,
@@ -55,66 +55,127 @@ function StatusLine(props: { message: Message }) {
   )
 }
 
+// 設定。上から「あなた」(自分の名前だけ直せる)、メンバー、招待、ログアウト、たたんだログイン中の端末。
+// メンバーを外す・戻す、ほかの端末をログアウトさせるのは家の持ち主だけ(ほかの人にはボタンを出さない。API でも断る)
 export function SettingsPage() {
   const me = createMemo(() => getMe())
+  const viewer = () => ({ memberId: me().session.memberId, ownerId: me().household.ownerMemberId })
+  const self = () => me().members.find((m) => m.id === me().session.memberId)
   return (
     <main class="px-4 pt-4">
       <Title text="設定" />
       <h1 class="mb-1 text-xl font-bold">設定</h1>
       <Boundary>
-        <p class="mb-6 text-sm text-stone-500">{me().household.name}</p>
-        <MembersSection members={me().members} />
-        <DevicesSection />
+        <p class="mb-4 text-sm text-stone-500">{me().household.name}</p>
+        <Show when={self()}>{(member) => <YouSection member={member()} owner={isOwner(viewer())} />}</Show>
+        <MembersSection
+          members={me().members}
+          ownerId={me().household.ownerMemberId}
+          canManage={isOwner(viewer())}
+        />
+        <InviteSection />
+        <LogoutSection sessionId={me().session.id} />
+        <SessionsSection canRevoke={isOwner(viewer())} />
       </Boundary>
     </main>
   )
 }
 
-function MembersSection(props: { members: Member[] }) {
-  const active = createMemo(() => props.members.filter((m) => !m.archived))
-  const archived = createMemo(() => props.members.filter((m) => m.archived))
+function YouSection(props: { member: Member; owner: boolean }) {
   const { message, busy, run } = useRunner()
-  const [newName, setNewName] = createSignal('')
-  const full = () => active().length >= MAX_MEMBERS
+  const [editing, setEditing] = createSignal(false)
+  const [name, setName] = createSignal(() => props.member.name)
 
-  const rename = (member: Member, value: string) => {
-    if (value.trim() === member.name) return
-    void run(
-      () => send(() => client.api.members[':id'].$patch({ param: { id: member.id }, json: { name: value } })),
-      '名前を変えました',
-    )
-  }
-
-  const add = async (event: SubmitEvent) => {
+  const save = async (event: SubmitEvent) => {
     event.preventDefault()
     const ok = await run(
-      () => send(() => client.api.members.$post({ json: { name: newName() } })),
-      'メンバーを足しました',
+      () =>
+        send(() => client.api.members[':id'].$patch({ param: { id: props.member.id }, json: { name: name() } })),
+      '名前を直しました',
     )
-    if (ok) setNewName('')
+    if (ok) setEditing(false)
   }
 
   return (
-    <section class="mb-10 flex flex-col gap-3">
+    <section class="mb-8 flex flex-col gap-2" aria-label="あなた">
+      <Show
+        when={editing()}
+        fallback={
+          <button
+            type="button"
+            class="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-3 text-left active:bg-stone-50"
+            onClick={() => {
+              setName(props.member.name)
+              setEditing(true)
+            }}
+            data-you
+          >
+            <span class="min-w-0 truncate">
+              <span class="text-sm text-stone-500">あなた: </span>
+              <span class="font-semibold">{props.member.name}</span>
+              <Show when={props.owner}>
+                <span class="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-700">持ち主</span>
+              </Show>
+            </span>
+            <span class="shrink-0 text-sm font-semibold text-brand-600">名前を直す</span>
+          </button>
+        }
+      >
+        <form class="flex gap-2" onSubmit={save}>
+          <input
+            required
+            maxlength={20}
+            aria-label="あなたの名前"
+            class={inputClass}
+            value={name()}
+            onInput={(e) => setName(e.currentTarget.value)}
+          />
+          <button
+            type="submit"
+            disabled={busy() || !name().trim()}
+            class="min-h-11 shrink-0 rounded-xl bg-brand-600 px-4 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
+          >
+            保存
+          </button>
+          <button
+            type="button"
+            class="min-h-11 shrink-0 rounded-xl px-3 text-sm text-stone-500 active:bg-stone-100"
+            onClick={() => setEditing(false)}
+          >
+            やめる
+          </button>
+        </form>
+      </Show>
+      <StatusLine message={message()} />
+    </section>
+  )
+}
+
+function MembersSection(props: { members: Member[]; ownerId: string | null; canManage: boolean }) {
+  const active = createMemo(() => props.members.filter((m) => !m.archived))
+  const archived = createMemo(() => props.members.filter((m) => m.archived))
+  const { message, busy, run } = useRunner()
+  const full = () => active().length >= MAX_MEMBERS
+
+  return (
+    <section class="mb-8 flex flex-col gap-3">
       <div class="flex items-baseline justify-between">
         <h2 class="text-sm font-semibold text-stone-600">メンバー</h2>
         <span class="text-xs text-stone-400">
           {active().length}/{MAX_MEMBERS}人
         </span>
       </div>
-      <ul class="flex flex-col gap-2">
+      <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white" data-members>
         <For keyed={(item) => item.id} each={active()}>
-          {(member, i) => (
-            <li class="flex items-center gap-1">
-              <input
-                required
-                maxlength={20}
-                aria-label={`${i() + 1}人目の名前`}
-                class={inputClass}
-                value={member().name}
-                onChange={(e) => rename(member(), e.currentTarget.value)}
-              />
-              <Show when={active().length > 1}>
+          {(member) => (
+            <li class="flex min-h-12 items-center justify-between gap-2 px-3 py-1">
+              <span class="min-w-0 truncate">
+                {member().name}
+                <Show when={member().id === props.ownerId}>
+                  <span class="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-700">持ち主</span>
+                </Show>
+              </span>
+              <Show when={props.canManage && member().id !== props.ownerId && active().length > 1}>
                 <ConfirmButton
                   label="外す"
                   confirmLabel="外す"
@@ -133,35 +194,11 @@ function MembersSection(props: { members: Member[] }) {
         </For>
       </ul>
       <p class="text-xs text-stone-500">
-        外したメンバーの★と「作った人」は過去の記録と平均に残ります。記録画面の★と作った人の行、一覧のメンバー別平均からは消えます。
+        メンバーは招待で入るときに足します。
+        <Show when={props.canManage}>
+          外したメンバーの端末はログアウトします。★と「作った人」は過去の記録と平均に残り、記録画面の★と作った人の行、一覧のメンバー別平均からは消えます。
+        </Show>
       </p>
-
-      <Show
-        when={!full()}
-        fallback={
-          <p class="rounded-xl bg-stone-100 px-3 py-2.5 text-sm text-stone-600" data-members-full>
-            メンバーは{MAX_MEMBERS}人までです。足すときは、先にだれかを外してください
-          </p>
-        }
-      >
-        <form class="flex gap-2" onSubmit={add}>
-          <input
-            maxlength={20}
-            placeholder="新しいメンバーの名前"
-            aria-label="新しいメンバーの名前"
-            class={inputClass}
-            value={newName()}
-            onInput={(e) => setNewName(e.currentTarget.value)}
-          />
-          <button
-            type="submit"
-            disabled={busy() || !newName().trim()}
-            class="min-h-11 shrink-0 rounded-xl bg-brand-600 px-4 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
-          >
-            足す
-          </button>
-        </form>
-      </Show>
 
       <StatusLine message={message()} />
 
@@ -170,22 +207,24 @@ function MembersSection(props: { members: Member[] }) {
         <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
           <For keyed={(item) => item.id} each={archived()}>
             {(member) => (
-              <li class="flex items-center justify-between gap-2 px-3 py-1">
+              <li class="flex min-h-12 items-center justify-between gap-2 px-3 py-1">
                 <span class="min-w-0 truncate text-sm text-stone-500">{member().name}</span>
-                <button
-                  type="button"
-                  disabled={busy() || full()}
-                  class="min-h-11 shrink-0 rounded-lg px-3 text-sm text-brand-600 active:bg-brand-50 disabled:text-stone-300"
-                  onClick={() =>
-                    run(
-                      () =>
-                        send(() => client.api.members[':id'].restore.$post({ param: { id: member().id } })),
-                      `${member().name}を戻しました`,
-                    )
-                  }
-                >
-                  戻す
-                </button>
+                <Show when={props.canManage}>
+                  <button
+                    type="button"
+                    disabled={busy() || full()}
+                    class="min-h-11 shrink-0 rounded-lg px-3 text-sm text-brand-600 active:bg-brand-50 disabled:text-stone-300"
+                    onClick={() =>
+                      run(
+                        () =>
+                          send(() => client.api.members[':id'].restore.$post({ param: { id: member().id } })),
+                        `${member().name}を戻しました`,
+                      )
+                    }
+                  >
+                    戻す
+                  </button>
+                </Show>
               </li>
             )}
           </For>
@@ -197,58 +236,17 @@ function MembersSection(props: { members: Member[] }) {
 
 type Invite = { url: string; code: string; expiresAt: number }
 
-function DevicesSection() {
-  const me = createMemo(() => getMe())
-  const sessions = createMemo(() => getSessions())
-  const activeMembers = createMemo(() => me().members.filter((m) => !m.archived))
+// 招待は誰でも作れる。入る人は招待を開いた画面で、今いるメンバーか「新しい人」を選ぶ
+function InviteSection() {
   const { message, busy, run } = useRunner()
   const [invite, setInvite] = createSignal<Invite | null>(null)
-  const today = todayInJapan()
 
   const createInvite = () =>
     run(async () => setInvite(await send(() => client.api.invites.$post(), { revalidate: false })), '')
 
-  const updateCurrent = (json: { name?: string; memberId?: string }, done: string) =>
-    run(() => send(() => client.api.sessions.current.$patch({ json })), done)
-
-  const revoke = (id: string) =>
-    send(() => client.api.sessions[':id'].$delete({ param: { id } }))
-
-  const logout = async () => {
-    await send(() => client.api.sessions[':id'].$delete({ param: { id: me().session.id } }), {
-      revalidate: false,
-    })
-    await clearOfflineCaches()
-    setSignedOut(true)
-  }
-
   return (
-    <section class="mb-10 flex flex-col gap-3">
-      <h2 class="text-sm font-semibold text-stone-600">この端末</h2>
-      <div class="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-3">
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-stone-500">端末の名前</span>
-          <input
-            maxlength={30}
-            placeholder="例: わたしの iPhone"
-            class={inputClass}
-            value={me().session.name ?? ''}
-            onChange={(e) => updateCurrent({ name: e.currentTarget.value }, '端末の名前を変えました')}
-          />
-        </label>
-        <label class="flex flex-col gap-1">
-          <span class="text-xs text-stone-500">この端末を使う人(記録の「作った人」の初期値)</span>
-          <select
-            class={inputClass}
-            value={me().session.memberId}
-            onChange={(e) => updateCurrent({ memberId: e.currentTarget.value }, '使う人を変えました')}
-          >
-            <For keyed={(item) => item.id} each={activeMembers()}>{(m) => <option value={m().id}>{m().name}</option>}</For>
-          </select>
-        </label>
-      </div>
-
-      <h2 class="mt-4 text-sm font-semibold text-stone-600">別の端末を招待</h2>
+    <section class="mb-8 flex flex-col gap-3">
+      <h2 class="text-sm font-semibold text-stone-600">招待(メンバー・別の端末を足す)</h2>
       <Show
         when={invite()}
         fallback={
@@ -290,45 +288,80 @@ function DevicesSection() {
           </div>
         )}
       </Show>
-
-      <h2 class="mt-4 text-sm font-semibold text-stone-600">ログイン中の端末</h2>
-      <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white" data-sessions>
-        <For keyed={(item) => item.id} each={sessions()}>
-          {(session) => (
-            <li class="flex items-center justify-between gap-2 px-3 py-2">
-              <div class="min-w-0">
-                <p class="truncate text-sm font-medium">
-                  {session().name ?? '名前なし'}
-                  <Show when={session().current}>
-                    <span class="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-700">この端末</span>
-                  </Show>
-                </p>
-                <p class="text-xs text-stone-500">
-                  {session().memberName}・最後に使った日 {formatDay(japanDay(session().lastUsedAt))}(
-                  {agoLabel(japanDay(session().lastUsedAt), today)})
-                </p>
-              </div>
-              <Show when={!session().current}>
-                <ConfirmButton
-                  label="ログアウトさせる"
-                  confirmLabel="ログアウトさせる"
-                  class="shrink-0"
-                  onConfirm={() => revoke(session().id)}
-                />
-              </Show>
-            </li>
-          )}
-        </For>
-      </ul>
-
       <StatusLine message={message()?.text ? message() : null} />
+    </section>
+  )
+}
 
+function LogoutSection(props: { sessionId: string }) {
+  const logout = async () => {
+    await send(() => client.api.sessions[':id'].$delete({ param: { id: props.sessionId } }), {
+      revalidate: false,
+    })
+    await clearOfflineCaches()
+    setSignedOut(true)
+  }
+  return (
+    <section class="mb-8">
       <ConfirmButton
         label="この端末からログアウト"
         confirmLabel="ログアウトする"
-        class="mt-4 w-full border border-stone-300 bg-white text-stone-700"
+        class="w-full border border-stone-300 bg-white text-stone-700"
         onConfirm={logout}
       />
     </section>
+  )
+}
+
+// ログイン中の端末。開いたときだけ読む
+function SessionsSection(props: { canRevoke: boolean }) {
+  const [open, setOpen] = createSignal(false)
+  return (
+    <details class="mb-10 rounded-xl border border-stone-200 bg-white" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary class="flex min-h-12 cursor-pointer items-center px-3 text-sm font-semibold text-stone-600">
+        ログイン中の端末
+      </summary>
+      <Show when={open()}>
+        <Boundary>
+          <SessionList canRevoke={props.canRevoke} />
+        </Boundary>
+      </Show>
+    </details>
+  )
+}
+
+function SessionList(props: { canRevoke: boolean }) {
+  const sessions = createMemo(() => getSessions())
+  const today = todayInJapan()
+  const revoke = (id: string) => send(() => client.api.sessions[':id'].$delete({ param: { id } }))
+  return (
+    <ul class="divide-y divide-stone-200 border-t border-stone-200" data-sessions>
+      <For keyed={(item) => item.id} each={sessions()}>
+        {(session) => (
+          <li class="flex items-center justify-between gap-2 px-3 py-2">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium">
+                {session().memberName}の端末
+                <Show when={session().current}>
+                  <span class="ml-2 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-700">この端末</span>
+                </Show>
+              </p>
+              <p class="text-xs text-stone-500">
+                <Show when={session().name}>{(name) => <>{name()}・</>}</Show>
+                最後に使った日 {formatDay(japanDay(session().lastUsedAt))}({agoLabel(japanDay(session().lastUsedAt), today)})
+              </p>
+            </div>
+            <Show when={props.canRevoke && !session().current}>
+              <ConfirmButton
+                label="ログアウトさせる"
+                confirmLabel="ログアウトさせる"
+                class="shrink-0"
+                onConfirm={() => revoke(session().id)}
+              />
+            </Show>
+          </li>
+        )}
+      </For>
+    </ul>
   )
 }

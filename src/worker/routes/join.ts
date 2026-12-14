@@ -92,6 +92,10 @@ export const joinRoutes = new Hono()
         select ${sessionId}, ${householdId}, ${memberId}, ${input.deviceName}, ${await hashToken(token)}, ${now}, ${now}
         where ${usable} and exists (
           select 1 from members where id = ${memberId} and household_id = ${householdId} and archived_at is null)`,
+      // 持ち主のまだ決まっていない家(invite:create で作ったばかりの家)は、最初に入った人を持ち主にする
+      sql`
+        update households set owner_member_id = ${memberId}
+        where id = ${householdId} and owner_member_id is null and exists (select 1 from sessions where id = ${sessionId})`,
       sql`
         update invites set used_at = ${now}
         where id = ${invite.id} and used_at is null and exists (select 1 from sessions where id = ${sessionId})`,

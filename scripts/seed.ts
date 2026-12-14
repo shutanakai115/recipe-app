@@ -184,6 +184,8 @@ const lines: string[] = [
   `INSERT INTO members (id, household_id, name, sort_order, created_at) VALUES ${MEMBERS.map(
     (m, i) => `(${q(m.id)}, ${q(HOUSEHOLD)}, ${q(m.name)}, 0, ${i})`,
   ).join(', ')};`,
+  // 家の持ち主は最初のメンバー(わたし)
+  `UPDATE households SET owner_member_id = ${q(MEMBERS[0]!.id)} WHERE id = ${q(HOUSEHOLD)};`,
 ]
 
 function rgb(hex: string): [number, number, number] {
