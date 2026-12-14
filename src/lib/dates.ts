@@ -36,3 +36,17 @@ export function agoLabel(iso: string, today: string): string {
   if (days < 60) return `${Math.floor(days / 7)}週間前`
   return `${Math.floor(days / 30)}か月前`
 }
+
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+// 一覧のカードの「85日前」。週や月に丸めず、日数のまま出す
+export function daysAgoText(iso: string, today: string): string {
+  const days = daysBetween(iso, today)
+  if (days <= 0) return '今日'
+  if (days === 1) return '昨日'
+  return `${days}日前`
+}
