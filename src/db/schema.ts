@@ -28,6 +28,8 @@ export const members = sqliteTable('members', {
     .references(() => households.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   sortOrder: integer('sort_order').notNull(),
+  // 外したメンバー。過去の★は残し、記録画面の★の行や一覧のメンバー別平均には出さない
+  archivedAt: integer('archived_at'),
   createdAt: createdAt(),
 })
 

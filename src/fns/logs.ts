@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/solid-start'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { getDb } from '~/db/client'
 import { cookLogs, dishes, logRatings, members } from '~/db/schema'
 import { isIsoDate } from '~/lib/dates'
@@ -58,7 +58,14 @@ export const saveLog = createServerFn({ method: 'POST' })
     const owned = await db
       .select({ id: members.id })
       .from(members)
-      .where(and(eq(members.householdId, householdId), inArray(members.id, memberIds)))
+      .where(
+        and(
+          eq(members.householdId, householdId),
+          inArray(members.id, memberIds),
+          isNull(members.archivedAt),
+        ),
+      )
+    // 外したメンバーには新しい★を付けない
     if (owned.length !== memberIds.length) return { ok: false, error: 'メンバーが見つかりません' }
 
     const logId = crypto.randomUUID()

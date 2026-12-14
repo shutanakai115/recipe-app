@@ -14,7 +14,7 @@ import {
 } from '~/lib/dishes'
 import { type Validation, parseDishName, parseIngredients, parseReferenceUrl } from '~/lib/log-input'
 import { householdMiddleware } from '~/server/middleware'
-import { listLogs, listMembers } from '~/server/queries'
+import { activeOnly, listLogs, listMembers } from '~/server/queries'
 
 // 相関サブクエリ。drizzle は単一表の列を表名なしで出すので、外側の dishes.id は文字で書く
 const logCount = sql<number>`(select count(*) from cook_logs l where l.dish_id = dishes.id)`
@@ -78,11 +78,14 @@ export const listDishes = createServerFn({ method: 'GET' })
         ),
       memberAveragesByDish(householdId),
     ])
+    // 一覧のメンバー別平均は外していないメンバーだけ。全体の平均には外したメンバーの★も入る
+    const active = activeOnly(memberList)
+    const activeIds = new Set(active.map((m) => m.id))
     const summaries: DishSummary[] = rows.map((r) => ({
       ...r,
-      memberAverages: averages.get(r.id) ?? [],
+      memberAverages: (averages.get(r.id) ?? []).filter((m) => activeIds.has(m.memberId)),
     }))
-    return { members: memberList, dishes: rankDishes(summaries, data) }
+    return { members: active, dishes: rankDishes(summaries, data) }
   })
 
 async function findDish(householdId: string, id: string) {

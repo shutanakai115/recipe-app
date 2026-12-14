@@ -1,8 +1,9 @@
-import { type SQL, and, asc, desc, eq } from 'drizzle-orm'
+import { type SQL, and, asc, desc, eq, sql } from 'drizzle-orm'
 import type { Db } from '~/db/client'
 import { cookLogs, dishes, logRatings, members } from '~/db/schema'
 
-export type Member = { id: string; name: string }
+// archived は外したメンバー。名前は過去の★の表示に使うので、外しても読む
+export type Member = { id: string; name: string; archived: boolean }
 
 export type LogEntry = {
   id: string
@@ -13,13 +14,20 @@ export type LogEntry = {
   ratings: { memberId: string; rating: number }[]
 }
 
+// 外していないメンバーを並び順で先に、外したメンバーをそのあとに返す
 export function listMembers(db: Db, householdId: string): Promise<Member[]> {
   return db
-    .select({ id: members.id, name: members.name })
+    .select({
+      id: members.id,
+      name: members.name,
+      archived: sql<boolean>`${members.archivedAt} is not null`.mapWith(Boolean),
+    })
     .from(members)
     .where(eq(members.householdId, householdId))
-    .orderBy(asc(members.sortOrder), asc(members.createdAt))
+    .orderBy(sql`${members.archivedAt} is not null`, asc(members.sortOrder), asc(members.createdAt))
 }
+
+export const activeOnly = (list: Member[]) => list.filter((m) => !m.archived)
 
 // その家の記録を新しい順に読む。where で日付や料理を足して絞る
 export async function listLogs(db: Db, householdId: string, where?: SQL): Promise<LogEntry[]> {

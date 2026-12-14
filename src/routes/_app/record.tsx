@@ -57,6 +57,7 @@ function RecordPage() {
       .slice(0, 6)
   })
   const existing = createMemo(() => data().dishes.some((d) => d.name === name().trim()))
+  const activeMembers = createMemo(() => data().members.filter((m) => !m.archived))
   const ratingCount = () => Object.keys(ratings()).length
   const canSave = () => !!date() && !!name().trim() && ratingCount() > 0 && !saving()
 
@@ -195,9 +196,9 @@ function RecordPage() {
           />
         </label>
 
-        <fieldset class="flex flex-col gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2">
+        <fieldset class="flex flex-col gap-1 rounded-xl border border-stone-200 bg-white px-3 py-2">
           <legend class="px-1 text-sm font-medium text-stone-600">★(食べた人だけ)</legend>
-          <For each={data().members}>
+          <For each={activeMembers()}>
             {(member) => (
               <StarsInput
                 label={member.name}

@@ -3,6 +3,7 @@
 //   HOUSEHOLD_PASSPHRASE='...' node scripts/create-household.ts わが家 わたし パートナー
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { hashPassphrase } from '../src/lib/auth-crypto.ts'
+import { MAX_MEMBERS } from '../src/lib/members.ts'
 
 const [name, ...memberNames] = process.argv.slice(2)
 const passphrase = process.env.HOUSEHOLD_PASSPHRASE
@@ -10,6 +11,10 @@ if (!name || memberNames.length === 0 || !passphrase) {
   console.error(
     "使い方: HOUSEHOLD_PASSPHRASE='合言葉' node scripts/create-household.ts <家の名前> <メンバー名>...",
   )
+  process.exit(1)
+}
+if (memberNames.length > MAX_MEMBERS) {
+  console.error(`メンバーは${MAX_MEMBERS}人までです`)
   process.exit(1)
 }
 

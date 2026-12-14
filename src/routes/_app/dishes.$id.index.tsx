@@ -22,6 +22,8 @@ function DishPage() {
   const today = todayInJapan()
   const dish = () => data().dish
   const memberName = (id: string) => data().members.find((m) => m.id === id)?.name ?? '?'
+  const activeAverages = () =>
+    dish().memberAverages.filter((a) => data().members.some((m) => m.id === a.memberId && !m.archived))
 
   const removeLog = async (logId: string) => {
     await deleteLog({ data: { logId } })
@@ -67,9 +69,9 @@ function DishPage() {
             {dish().lastCookedOn ? agoLabel(dish().lastCookedOn!, today) : '未記録'}
           </p>
         </div>
-        <Show when={dish().memberAverages.length > 0}>
-          <div class="col-span-3 flex justify-center gap-4 border-t border-stone-100 pt-2 text-sm text-stone-600">
-            <For each={dish().memberAverages}>
+        <Show when={activeAverages().length > 0}>
+          <div class="col-span-3 flex flex-wrap justify-center gap-x-4 gap-y-1 border-t border-stone-100 pt-2 text-sm text-stone-600">
+            <For each={activeAverages()}>
               {(m) => (
                 <span>
                   {memberName(m.memberId)} <StarsValue value={m.avg} />
