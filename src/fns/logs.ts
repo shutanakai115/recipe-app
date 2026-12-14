@@ -1,8 +1,9 @@
 import { createServerFn } from '@tanstack/solid-start'
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '~/db/client'
 import { cookLogs, dishes, logRatings, members } from '~/db/schema'
-import { isIsoDate } from '~/lib/dates'
+import { isMonth, monthOf, monthRange } from '~/lib/calendar'
+import { isIsoDate, todayInJapan } from '~/lib/dates'
 import { ingredientsFromJson } from '~/lib/dishes'
 import { type SaveLogInput, validateLogInput } from '~/lib/log-input'
 import { householdMiddleware } from '~/server/middleware'
@@ -115,13 +116,17 @@ export const deleteLog = createServerFn({ method: 'POST' })
     return { ok: true as const }
   })
 
-export const getDays = createServerFn({ method: 'GET' })
+export const getMonthLogs = createServerFn({ method: 'GET' })
   .middleware([householdMiddleware])
-  .handler(async ({ context }) => {
+  .validator((data: { month: string }) => ({
+    month: isMonth(data?.month) ? data.month : monthOf(todayInJapan()),
+  }))
+  .handler(async ({ data, context }) => {
     const db = getDb()
+    const { from, to } = monthRange(data.month)
     const [memberList, logs] = await Promise.all([
       listMembers(db, context.householdId),
-      listLogs(db, context.householdId),
+      listLogs(db, context.householdId, and(gte(cookLogs.cookedOn, from), lt(cookLogs.cookedOn, to))),
     ])
-    return { members: memberList, logs }
+    return { month: data.month, members: memberList, logs }
   })
