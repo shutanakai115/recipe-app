@@ -1,13 +1,13 @@
-import { and, eq, gte, inArray, isNull, lt } from 'drizzle-orm'
+import { and, eq, gte, isNull, lt } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
-import { cookLogCooks, cookLogs, logRatings, mealPlans, members } from '~/db/schema'
+import { cookLogs, logComments, logReactions, mealPlans } from '~/db/schema'
 import { isMonth, monthOf, monthRange } from '~/lib/calendar'
 import { todayInJapan } from '~/lib/dates'
-import { type SaveLogInput, type ValidLog, validateLogInput } from '~/lib/log-input'
+import { type ReactionInput, type ValidReaction, parseReaction } from '~/lib/log-input'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
-import { listLogs, listMembers, listPlans, logInHousehold } from '../queries'
+import { listLogs, listMembers, listPlans, logInHousehold, ownsTags } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
@@ -23,7 +23,7 @@ export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
       const [memberList, logs, plans] = await Promise.all([
         listMembers(db, householdId),
         listLogs(db, householdId, and(gte(cookLogs.cookedOn, from), lt(cookLogs.cookedOn, to))),
-        // 作った予定は記録の方で出すので、まだ作っていない予定だけ
+        // 記録のある予定は記録の方で出すので、記録の無い予定だけ(まだ決まっていない・作らなかった・別の料理を作って記録しなかった)
         listPlans(
           db,
           householdId,
@@ -36,54 +36,40 @@ export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
 
 export const logRoutes = new Hono<AppEnv>()
   .use(requireSession)
-  // 予定の「作った」から記録する。料理と日付は予定のもの
-  .post('/', jsonBody<SaveLogInput, ValidLog>(validateLogInput), async (c) => {
-    const log = c.req.valid('json')
-    const { householdId } = c.var.auth
+  // この端末の人の反応(タグとコメント)を付け直す。相手の反応はそのまま。どちらも空なら自分の反応を外す
+  .put('/:id/reaction', jsonBody<ReactionInput, ValidReaction>(parseReaction), async (c) => {
+    const { tagIds, comment } = c.req.valid('json')
+    const { householdId, memberId } = c.var.auth
+    const logId = c.req.param('id')
     const db = getDb()
-
-    // ★と作った人は、外していないこの家のメンバーだけ
-    const memberIds = [...new Set([...log.ratings.map((r) => r.memberId), ...log.cooks])]
-    const [owned, [plan]] = await Promise.all([
-      db
-        .select({ id: members.id })
-        .from(members)
-        .where(
-          and(
-            eq(members.householdId, householdId),
-            inArray(members.id, memberIds),
-            isNull(members.archivedAt),
-          ),
-        ),
-      db
-        .select({ dishId: mealPlans.dishId, plannedOn: mealPlans.plannedOn, cookLogId: mealPlans.cookLogId })
-        .from(mealPlans)
-        .where(and(eq(mealPlans.id, log.planId), eq(mealPlans.householdId, householdId))),
+    const [[log], tagsOk] = await Promise.all([
+      db.select({ id: cookLogs.id }).from(cookLogs).where(logInHousehold(db, householdId, logId)),
+      ownsTags(db, householdId, 'reaction', tagIds),
     ])
-    if (owned.length !== memberIds.length) return fail(c, 400, 'メンバーが見つかりません')
-    if (!plan) return fail(c, 404, '予定が見つかりません')
-    if (plan.cookLogId) return fail(c, 409, 'この予定はもう記録してあります')
-
-    const logId = crypto.randomUUID()
-    // 記録・★・作った人・予定との結び付けを1つのバッチ(= 1トランザクション)で書く
+    if (!log) return fail(c, 404, LOG_NOT_FOUND)
+    if (!tagsOk) return fail(c, 400, 'タグが見つかりません')
+    const mine = (table: typeof logReactions | typeof logComments) =>
+      and(eq(table.logId, logId), eq(table.memberId, memberId))
     await db.batch([
-      db.insert(cookLogs).values({ id: logId, dishId: plan.dishId, cookedOn: plan.plannedOn, comment: log.comment }),
-      db.insert(logRatings).values(log.ratings.map((r) => ({ logId, ...r }))),
-      ...(log.cooks.length > 0
-        ? [db.insert(cookLogCooks).values(log.cooks.map((memberId) => ({ logId, memberId })))]
+      db.delete(logReactions).where(mine(logReactions)),
+      db.delete(logComments).where(mine(logComments)),
+      ...(tagIds.length > 0
+        ? [db.insert(logReactions).values(tagIds.map((tagId) => ({ logId, memberId, tagId })))]
         : []),
-      db
-        .update(mealPlans)
-        .set({ cookLogId: logId })
-        .where(and(eq(mealPlans.id, log.planId), eq(mealPlans.householdId, householdId), isNull(mealPlans.cookLogId))),
+      ...(comment ? [db.insert(logComments).values({ logId, memberId, comment, updatedAt: Date.now() })] : []),
     ])
-    return c.json({ ok: true as const, logId }, 200)
+    return c.json({ ok: true as const }, 200)
   })
+  // 記録を消すと、結んだ予定はまだ状態の決まっていない予定に戻る
   .delete('/:id', async (c) => {
     const db = getDb()
     const where = logInHousehold(db, c.var.auth.householdId, c.req.param('id'))
     const [photos] = await db.batch([
       db.select({ photoKey: cookLogs.photoKey }).from(cookLogs).where(where),
+      db
+        .update(mealPlans)
+        .set({ outcome: null })
+        .where(and(eq(mealPlans.householdId, c.var.auth.householdId), eq(mealPlans.cookLogId, c.req.param('id')))),
       db.delete(cookLogs).where(where),
     ])
     await deletePhotoObjects(photos.map((p) => p.photoKey))
