@@ -6,6 +6,9 @@ import { inviteRoutes, meRoutes, sessionRoutes } from './routes/devices'
 import { joinRoutes } from './routes/join'
 import { dayRoutes, logRoutes, recordRoutes } from './routes/logs'
 import { memberRoutes } from './routes/members'
+import { planRoutes } from './routes/plans'
+import { shoppingRoutes } from './routes/shopping'
+import { todayRoutes } from './routes/today'
 
 // 静的アセット(SPA)は Workers static assets が出し、/api/* と /photos/* だけがここに来る(wrangler.jsonc の run_worker_first)。
 // 子のアプリの use() は付けた prefix の下にしか効かないので、prefix は重ねない
@@ -23,6 +26,9 @@ const app = new Hono()
   .route('/api/record', recordRoutes)
   .route('/api/days', dayRoutes)
   .route('/api/logs', logRoutes)
+  .route('/api/plans', planRoutes)
+  .route('/api/shopping', shoppingRoutes)
+  .route('/api/today', todayRoutes)
   .route('/photos', photoFileRoutes)
 
 app.notFound((c) => c.json({ ok: false as const, error: '見つかりませんでした' }, 404))

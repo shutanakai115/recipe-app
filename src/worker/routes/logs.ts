@@ -1,14 +1,22 @@
-import { and, asc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
-import { cookLogCooks, cookLogs, dishes, logRatings, members } from '~/db/schema'
+import { cookLogCooks, cookLogs, dishes, logRatings, mealPlans, members } from '~/db/schema'
 import { isMonth, monthOf, monthRange } from '~/lib/calendar'
 import { isIsoDate, todayInJapan } from '~/lib/dates'
 import { ingredientsFromJson } from '~/lib/dishes'
 import { type SaveLogInput, type ValidLog, validateLogInput } from '~/lib/log-input'
+import { planToLink } from '~/lib/plans'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
-import { listLogs, listMembers, logInHousehold } from '../queries'
+import {
+  dishIdByName,
+  listLogs,
+  listMembers,
+  listPlans,
+  logInHousehold,
+  upsertDish,
+} from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 export type DishOption = {
@@ -58,11 +66,17 @@ export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
       const { householdId } = c.var.auth
       const db = getDb()
       const { from, to } = monthRange(month)
-      const [memberList, logs] = await Promise.all([
+      const [memberList, logs, plans] = await Promise.all([
         listMembers(db, householdId),
         listLogs(db, householdId, and(gte(cookLogs.cookedOn, from), lt(cookLogs.cookedOn, to))),
+        // 作った予定は記録の方で出すので、まだ作っていない予定だけ
+        listPlans(
+          db,
+          householdId,
+          and(gte(mealPlans.plannedOn, from), lt(mealPlans.plannedOn, to), isNull(mealPlans.cookLogId)),
+        ),
       ])
-      return c.json({ month, members: memberList, logs }, 200)
+      return c.json({ month, members: memberList, logs, plans }, 200)
     },
   )
 
@@ -87,29 +101,40 @@ export const logRoutes = new Hono<AppEnv>()
       )
     if (owned.length !== memberIds.length) return fail(c, 400, 'メンバーが見つかりません')
 
+    // 同じ料理のまだ作っていない予定から、この記録に結ぶものを選ぶ。新しい料理なら予定は無い
+    const [dish] = await db
+      .select({ id: dishes.id })
+      .from(dishes)
+      .where(and(eq(dishes.householdId, householdId), eq(dishes.name, log.name)))
+    const openPlans = dish
+      ? await db
+          .select({
+            id: mealPlans.id,
+            dishId: mealPlans.dishId,
+            plannedOn: mealPlans.plannedOn,
+            cookLogId: mealPlans.cookLogId,
+            createdAt: mealPlans.createdAt,
+          })
+          .from(mealPlans)
+          .where(
+            and(
+              eq(mealPlans.householdId, householdId),
+              eq(mealPlans.dishId, dish.id),
+              isNull(mealPlans.cookLogId),
+            ),
+          )
+      : []
+    const planId = dish
+      ? planToLink(openPlans, { dishId: dish.id, cookedOn: log.cookedOn }, log.planId ?? undefined)
+      : null
+
     const logId = crypto.randomUUID()
-    // 料理の upsert・記録・★・作った人を1つのバッチ(= 1トランザクション)で書く。
-    // 既存の料理は、リンクと材料が入力されていればそれで書き換え、空なら今の値を残す
+    // 料理の upsert・記録・★・作った人・予定との結び付けを1つのバッチ(= 1トランザクション)で書く
     await db.batch([
-      db
-        .insert(dishes)
-        .values({
-          id: crypto.randomUUID(),
-          householdId,
-          name: log.name,
-          referenceUrl: log.referenceUrl,
-          ingredients: JSON.stringify(log.ingredients),
-        })
-        .onConflictDoUpdate({
-          target: [dishes.householdId, dishes.name],
-          set: {
-            referenceUrl: sql`coalesce(excluded.reference_url, ${dishes.referenceUrl})`,
-            ingredients: sql`case when excluded.ingredients = '[]' then ${dishes.ingredients} else excluded.ingredients end`,
-          },
-        }),
+      upsertDish(db, householdId, log),
       db.insert(cookLogs).values({
         id: logId,
-        dishId: sql`(select id from dishes where household_id = ${householdId} and name = ${log.name})`,
+        dishId: dishIdByName(householdId, log.name),
         cookedOn: log.cookedOn,
         comment: log.comment,
       }),
@@ -117,8 +142,22 @@ export const logRoutes = new Hono<AppEnv>()
       ...(log.cooks.length > 0
         ? [db.insert(cookLogCooks).values(log.cooks.map((memberId) => ({ logId, memberId })))]
         : []),
+      ...(planId
+        ? [
+            db
+              .update(mealPlans)
+              .set({ cookLogId: logId })
+              .where(
+                and(
+                  eq(mealPlans.id, planId),
+                  eq(mealPlans.householdId, householdId),
+                  isNull(mealPlans.cookLogId),
+                ),
+              ),
+          ]
+        : []),
     ])
-    return c.json({ ok: true as const, logId }, 200)
+    return c.json({ ok: true as const, logId, planId }, 200)
   })
   .delete('/:id', async (c) => {
     const db = getDb()

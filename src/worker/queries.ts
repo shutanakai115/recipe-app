@@ -1,6 +1,7 @@
 import { type SQL, and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Db } from '~/db/client'
-import { cookLogCooks, cookLogs, dishes, logRatings, members } from '~/db/schema'
+import { cookLogCooks, cookLogs, dishes, logRatings, mealPlans, members } from '~/db/schema'
+import { ingredientsFromJson } from '~/lib/dishes'
 
 // archived は外したメンバー。名前は過去の★と作った人の表示に使うので、外しても読む
 export type Member = { id: string; name: string; archived: boolean }
@@ -96,4 +97,90 @@ export function logInHousehold(db: Db, householdId: string, logId: string) {
       db.select({ id: dishes.id }).from(dishes).where(eq(dishes.householdId, householdId)),
     ),
   )
+}
+
+// 料理の集計。どれも cook_logs だけから数え、予定は入れない。
+// 相関サブクエリなので、drizzle が表名なしで出す外側の dishes.id は文字で書く
+export const dishStats = {
+  count: sql<number>`(select count(*) from cook_logs l where l.dish_id = dishes.id)`,
+  lastCookedOn: sql<
+    string | null
+  >`(select max(l.cooked_on) from cook_logs l where l.dish_id = dishes.id)`,
+  avgRating: sql<
+    number | null
+  >`(select avg(r.rating) from log_ratings r join cook_logs l on l.id = r.log_id where l.dish_id = dishes.id)`,
+  // その料理で一番新しい写真(一覧のカードのサムネイル)
+  photoKey: sql<
+    string | null
+  >`(select l.photo_key from cook_logs l where l.dish_id = dishes.id and l.photo_key is not null order by l.cooked_on desc, l.created_at desc limit 1)`,
+}
+
+// その料理のいちばん近い、まだ作っていない予定の日(from 以降)
+export const nextPlannedOn = (from: string) =>
+  sql<
+    string | null
+  >`(select min(p.planned_on) from meal_plans p where p.dish_id = dishes.id and p.cook_log_id is null and p.planned_on >= ${from})`
+
+export type DishInput = { name: string; referenceUrl: string | null; ingredients: string[] }
+
+// 料理を名前で作る。同じ名前の料理があれば、リンクと材料は入力されていればそれで書き換え、空なら今の値を残す
+export function upsertDish(db: Db, householdId: string, dish: DishInput) {
+  return db
+    .insert(dishes)
+    .values({
+      id: crypto.randomUUID(),
+      householdId,
+      name: dish.name,
+      referenceUrl: dish.referenceUrl,
+      ingredients: JSON.stringify(dish.ingredients),
+    })
+    .onConflictDoUpdate({
+      target: [dishes.householdId, dishes.name],
+      set: {
+        referenceUrl: sql`coalesce(excluded.reference_url, ${dishes.referenceUrl})`,
+        ingredients: sql`case when excluded.ingredients = '[]' then ${dishes.ingredients} else excluded.ingredients end`,
+      },
+    })
+}
+
+// 同じバッチで upsertDish した料理の id
+export const dishIdByName = (householdId: string, name: string) =>
+  sql`(select id from dishes where household_id = ${householdId} and name = ${name})`
+
+export type PlanEntry = {
+  id: string
+  dishId: string
+  dishName: string
+  plannedOn: string
+  note: string | null
+  cookLogId: string | null
+  createdAt: number
+  referenceUrl: string | null
+  ingredients: string[]
+  photoKey: string | null
+  // この予定から足した、まだ買っていない物の数
+  openItems: number
+}
+
+// その家の予定を日付の順に読む。where で日付や料理を足して絞る
+export async function listPlans(db: Db, householdId: string, where?: SQL): Promise<PlanEntry[]> {
+  const rows = await db
+    .select({
+      id: mealPlans.id,
+      dishId: mealPlans.dishId,
+      dishName: dishes.name,
+      plannedOn: mealPlans.plannedOn,
+      note: mealPlans.note,
+      cookLogId: mealPlans.cookLogId,
+      createdAt: mealPlans.createdAt,
+      referenceUrl: dishes.referenceUrl,
+      ingredients: dishes.ingredients,
+      photoKey: dishStats.photoKey,
+      openItems: sql<number>`(select count(*) from shopping_items s where s.meal_plan_id = ${mealPlans.id} and s.checked_at is null)`,
+    })
+    .from(mealPlans)
+    .innerJoin(dishes, eq(dishes.id, mealPlans.dishId))
+    .where(and(eq(mealPlans.householdId, householdId), where))
+    .orderBy(asc(mealPlans.plannedOn), asc(mealPlans.createdAt))
+  return rows.map((row) => ({ ...row, ingredients: ingredientsFromJson(row.ingredients) }))
 }

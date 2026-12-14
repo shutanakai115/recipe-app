@@ -12,6 +12,8 @@ export type SaveLogInput = {
   ratings: RatingInput[]
   // 作った人の member id。0人でもよい
   cooks: string[]
+  // 予定の「作った」から開いたときの予定
+  planId?: string
 }
 
 export type ValidLog = {
@@ -22,6 +24,7 @@ export type ValidLog = {
   comment: string | null
   ratings: RatingInput[]
   cooks: string[]
+  planId: string | null
 }
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -84,6 +87,7 @@ export function validateLogInput(raw: unknown): Validation<ValidLog> {
       comment: comment || null,
       ratings,
       cooks,
+      planId: typeof raw.planId === 'string' && raw.planId ? raw.planId : null,
     },
   }
 }

@@ -162,6 +162,8 @@ function cooksOf(logNumber: number): string[] {
 }
 
 const lines: string[] = [
+  `DELETE FROM shopping_items WHERE household_id = ${q(HOUSEHOLD)};`,
+  `DELETE FROM meal_plans WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM invites WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM sessions WHERE household_id = ${q(HOUSEHOLD)};`,
   `DELETE FROM cook_log_cooks WHERE log_id IN (SELECT l.id FROM cook_logs l JOIN dishes d ON d.id = l.dish_id WHERE d.household_id = ${q(HOUSEHOLD)});`,
@@ -234,6 +236,41 @@ if (seedDishes.length !== 10 || logCount !== 30) {
   throw new Error(`料理10件・記録30件のはずが ${seedDishes.length} 件・${logCount} 件`)
 }
 
+// 献立の予定。[id, 何日前(負なら先), 料理の番号, メモ, 結ぶ記録]
+//   今日: 豚の生姜焼き / 明日: 回鍋肉(記録0件の料理) / 3日後・5日後にも1件ずつ
+//   2日前の親子丼は作らなかった予定、6日前の麻婆豆腐はその日の記録と結んである
+const seedPlans: [string, number, number, string | null, string | null][] = [
+  ['p_demo_01', 0, 2, null, null],
+  ['p_demo_02', -1, 10, 'キャベツは半玉で足りる', null],
+  ['p_demo_03', -3, 5, null, null],
+  ['p_demo_04', -5, 3, '金曜は早く帰る日', null],
+  ['p_demo_05', 2, 7, null, null],
+  ['p_demo_06', 6, 3, null, 'l_demo_12'],
+]
+seedPlans.forEach(([id, ago, dish, note, logId], i) => {
+  const dishId = `d_demo_${String(dish).padStart(2, '0')}`
+  lines.push(
+    `INSERT INTO meal_plans (id, household_id, dish_id, planned_on, note, cook_log_id, created_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(dishId)}, ${q(daysAgo(ago))}, ${q(note)}, ${q(logId)}, ${i});`,
+  )
+})
+
+// 買い物リスト。[文字, 予定, 買ったか]。時刻は固定の小さな値にして、何度流しても同じ並びにする
+const seedItems: [string, string | null, boolean][] = [
+  ['キャベツ', 'p_demo_02', false],
+  ['ピーマン', 'p_demo_02', false],
+  ['豚バラ肉', 'p_demo_02', true],
+  ['鮭', 'p_demo_03', false],
+  ['しめじ', 'p_demo_03', false],
+  ['牛乳', null, false],
+  ['卵', null, true],
+]
+seedItems.forEach(([text, planId, checked], i) => {
+  const at = i + 1
+  lines.push(
+    `INSERT INTO shopping_items (id, household_id, text, meal_plan_id, checked_at, created_at, updated_at) VALUES (${q(`s_demo_${String(at).padStart(2, '0')}`)}, ${q(HOUSEHOLD)}, ${q(text)}, ${q(planId)}, ${checked ? at : 'NULL'}, ${at}, ${at});`,
+  )
+})
+
 const invite = await inviteSql(q(HOUSEHOLD))
 lines.push(invite.line)
 const origin = (process.env.SEED_ORIGIN ?? 'http://localhost:3210').replace(/\/$/, '')
@@ -245,5 +282,5 @@ writeFileSync(
 )
 writeFileSync('.wrangler/seed-photos.json', `${JSON.stringify(photoObjects, null, 2)}\n`)
 console.log(
-  `.wrangler/seed.sql: メンバー${MEMBERS.length}人・料理${seedDishes.length}件・記録${logCount}件・写真${photoObjects.length / 2}枚`,
+  `.wrangler/seed.sql: メンバー${MEMBERS.length}人・料理${seedDishes.length}件・記録${logCount}件・写真${photoObjects.length / 2}枚・予定${seedPlans.length}件・買い物${seedItems.length}品`,
 )

@@ -1,8 +1,9 @@
-import { and, eq, isNotNull, ne, or, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
-import { cookLogs, dishes, logRatings } from '~/db/schema'
+import { cookLogs, dishes, logRatings, mealPlans } from '~/db/schema'
+import { todayInJapan } from '~/lib/dates'
 import {
   type MemberAverage,
   ingredientsFromJson,
@@ -17,21 +18,16 @@ import {
   parseReferenceUrl,
 } from '~/lib/log-input'
 import { deletePhotoObjects } from '../photos'
-import { activeOnly, listLogs, listMembers } from '../queries'
+import {
+  activeOnly,
+  dishStats,
+  listLogs,
+  listMembers,
+  listPlans,
+  nextPlannedOn,
+} from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
-// 相関サブクエリ。drizzle は単一表の列を表名なしで出すので、外側の dishes.id は文字で書く
-const logCount = sql<number>`(select count(*) from cook_logs l where l.dish_id = dishes.id)`
-const lastCookedOn = sql<
-  string | null
->`(select max(l.cooked_on) from cook_logs l where l.dish_id = dishes.id)`
-// その料理で一番新しい写真(一覧のカードのサムネイル)
-const latestPhotoKey = sql<
-  string | null
->`(select l.photo_key from cook_logs l where l.dish_id = dishes.id and l.photo_key is not null order by l.cooked_on desc, l.created_at desc limit 1)`
-const avgRating = sql<
-  number | null
->`(select avg(r.rating) from log_ratings r join cook_logs l on l.id = r.log_id where l.dish_id = dishes.id)`
 const cookedBy = (memberId: string) =>
   sql`exists (select 1 from cook_log_cooks c join cook_logs l on l.id = c.log_id where l.dish_id = dishes.id and c.member_id = ${memberId})`
 
@@ -64,9 +60,7 @@ async function findDish(householdId: string, id: string) {
       referenceUrl: dishes.referenceUrl,
       ingredients: dishes.ingredients,
       memo: dishes.memo,
-      count: logCount,
-      lastCookedOn,
-      avgRating,
+      ...dishStats,
     })
     .from(dishes)
     .where(and(eq(dishes.id, id), eq(dishes.householdId, householdId)))
@@ -119,10 +113,8 @@ export const dishRoutes = new Hono<AppEnv>()
             id: dishes.id,
             name: dishes.name,
             referenceUrl: dishes.referenceUrl,
-            count: logCount,
-            lastCookedOn,
-            avgRating,
-            photoKey: latestPhotoKey,
+            ...dishStats,
+            nextPlannedOn: nextPlannedOn(todayInJapan()),
           })
           .from(dishes)
           .where(
@@ -153,16 +145,23 @@ export const dishRoutes = new Hono<AppEnv>()
     const { householdId } = c.var.auth
     const id = c.req.param('id')
     const db = getDb()
-    const [dish, memberList, logs, averages] = await Promise.all([
+    const [dish, memberList, logs, averages, plans] = await Promise.all([
       findDish(householdId, id),
       listMembers(db, householdId),
       listLogs(db, householdId, eq(cookLogs.dishId, id)),
       memberAveragesByDish(householdId),
+      // この料理のまだ作っていない予定。過ぎた日のものも出す
+      listPlans(db, householdId, and(eq(mealPlans.dishId, id), isNull(mealPlans.cookLogId))),
     ])
     // 他の家の料理も「無い」と同じ扱いにする
     if (!dish) return fail(c, 404, NOT_FOUND)
     return c.json(
-      { dish: { ...dish, memberAverages: averages.get(dish.id) ?? [] }, members: memberList, logs },
+      {
+        dish: { ...dish, memberAverages: averages.get(dish.id) ?? [] },
+        members: memberList,
+        logs,
+        plans,
+      },
       200,
     )
   })

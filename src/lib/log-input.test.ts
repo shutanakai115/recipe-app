@@ -23,6 +23,7 @@ describe('validateLogInput', () => {
         comment: null,
         ratings: [{ memberId: 'm1', rating: 5 }],
         cooks: ['m1', 'm2'],
+        planId: null,
       },
     })
   })
