@@ -178,7 +178,7 @@ export type DishSummary = {
   nextPlannedOn: string | null
   // 品目のタグ
   courseTagIds: string[]
-  // 記録に付いた反応(タグごとの数)。liked は また食べたい・お気に入りの数、disliked は苦手が付いているか
+  // 記録に付いた反応(タグごとの数)。liked は好評(リピあり・最高)の数、disliked は苦手が付いているか
   reactions: ReactionCount[]
   liked: number
   disliked: boolean

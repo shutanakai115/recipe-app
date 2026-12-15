@@ -3,7 +3,7 @@ import { type Validation, parseReferenceUrl } from './log-input'
 import { parseServings } from './plans'
 import { DISLIKED_TAG_NAME, LIKED_TAG_NAMES, parseTagIds } from './tags'
 
-// liked は「また食べたい・お気に入りが多い順」。前の版の URL の ?sort=rating も liked として読む
+// liked は「好評(リピあり・最高)が多い順」。前の版の URL の ?sort=rating も liked として読む
 export const SORT_KEYS = ['liked', 'stale', 'count'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
 
@@ -30,7 +30,7 @@ export type ReactionCount = { tagId: string; name: string; count: number }
 
 export type ReactionSummary = {
   reactions: ReactionCount[]
-  // また食べたい・お気に入りの数
+  // 好評(リピあり・最高)の数
   liked: number
   // 苦手が1つでも付いているか
   disliked: boolean

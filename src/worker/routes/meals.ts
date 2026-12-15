@@ -28,14 +28,14 @@ type DishRef = { dishId: string } | { name: string }
 // いただきます。食事の予定をどれも「作った」「ずらす」「やめる」に分け、予定にない料理を足し、作った人を食事に1回選ぶ
 export type StartMealRequest = {
   date: string
-  mealTagId: string | null
+  mealTagId: string
   plans: PlanFate[]
   added?: DishRef[]
   cooks?: string[]
 }
-type ValidStart = { date: string; mealTagId: string | null; plans: PlanFate[]; added: DishRef[]; cooks: string[] }
+type ValidStart = { date: string; mealTagId: string; plans: PlanFate[]; added: DishRef[]; cooks: string[] }
 
-export type AddDishesRequest = { added: DishRef[] }
+export type AddDishesRequest = { added: DishRef[]; cooks?: string[] }
 
 // ごちそうさま。食事の料理ごとに、自分の反応のタグとひとこと(どれも空でよい)
 export type FinishMealRequest = { items: (ReactionInput & { logId: string })[] }
@@ -69,9 +69,7 @@ function parseDishRefs(raw: unknown): Validation<DishRef[]> {
 
 function parseStart(raw: unknown): Validation<ValidStart> {
   if (!isRecord(raw) || !isIsoDate(raw.date)) return { ok: false, error: '日付が正しくありません' }
-  if (raw.mealTagId !== null && (typeof raw.mealTagId !== 'string' || !raw.mealTagId)) {
-    return { ok: false, error: '時間が読めませんでした' }
-  }
+  if (typeof raw.mealTagId !== 'string' || !raw.mealTagId) return { ok: false, error: '時間を選んでください' }
   if (!Array.isArray(raw.plans)) return { ok: false, error: '予定が読めませんでした' }
   const plans: PlanFate[] = []
   for (const item of raw.plans) {
@@ -101,10 +99,16 @@ function parseFinish(raw: unknown): Validation<ValidFinish> {
 
 const dateQuery = validator('query', (query) => ({ date: isIsoDate(query.date) ? query.date : todayInJapan() }))
 
-const sameMealTag = (column: typeof mealPlans.mealTagId | typeof meals.mealTagId, mealTagId: string | null) =>
-  mealTagId === null ? isNull(column) : eq(column, mealTagId)
-
 type Db = ReturnType<typeof getDb>
+
+// 送られてきたメンバーの id のうち、この家の外していないメンバー
+const activeMembersOf = (db: Db, householdId: string, memberIds: string[]) =>
+  memberIds.length === 0
+    ? Promise.resolve([])
+    : db
+        .select({ id: members.id })
+        .from(members)
+        .where(and(eq(members.householdId, householdId), inArray(members.id, memberIds), isNull(members.archivedAt)))
 
 // 送られてきた料理の id が、どれもこの家の料理か
 async function ownsDishes(db: Db, householdId: string, refs: DishRef[]) {
@@ -172,23 +176,18 @@ export const mealRoutes = new Hono<AppEnv>()
     return c.json({ meal, logs, members: memberList }, 200)
   })
   // いただきます。作った料理が1つも無ければ、予定をずらす・やめるだけで、食事は作らない。
-  // 時間のある食事を2人がほぼ同時に押したら、一意の索引で後の1人を断る(先の1人の分だけが残る)。時間なしの食事は索引が効かず、前に読んだ行でだけ断る
+  // 同じ食事を2人がほぼ同時に押したら、一意の索引で後の1人を断る(先の1人の分だけが残る)
   .post('/', jsonBody<StartMealRequest, ValidStart>(parseStart), async (c) => {
     const input = c.req.valid('json')
     const { householdId, memberId } = c.var.auth
     const db = getDb()
     const today = todayInJapan()
     const [open, [existing], tagOk, dishesOk, activeCooks] = await Promise.all([
-      listPlans(db, householdId, and(eq(mealPlans.plannedOn, input.date), sameMealTag(mealPlans.mealTagId, input.mealTagId), isNull(mealPlans.outcome))),
-      listMeals(db, householdId, and(eq(meals.eatenOn, input.date), sameMealTag(meals.mealTagId, input.mealTagId))),
-      input.mealTagId === null ? Promise.resolve(true) : ownsTags(db, householdId, 'meal', [input.mealTagId]),
+      listPlans(db, householdId, and(eq(mealPlans.plannedOn, input.date), eq(mealPlans.mealTagId, input.mealTagId), isNull(mealPlans.outcome))),
+      listMeals(db, householdId, and(eq(meals.eatenOn, input.date), eq(meals.mealTagId, input.mealTagId))),
+      ownsTags(db, householdId, 'meal', [input.mealTagId]),
       ownsDishes(db, householdId, input.added),
-      input.cooks.length === 0
-        ? Promise.resolve([])
-        : db
-            .select({ id: members.id })
-            .from(members)
-            .where(and(eq(members.householdId, householdId), inArray(members.id, input.cooks), isNull(members.archivedAt))),
+      activeMembersOf(db, householdId, input.cooks),
     ])
     if (!tagOk) return fail(c, 400, '時間が見つかりません')
     if (!dishesOk) return fail(c, 404, '料理が見つかりません')
@@ -247,29 +246,25 @@ export const mealRoutes = new Hono<AppEnv>()
     }
     return c.json({ ok: true as const, mealId, logIds: logs.map((l) => l.logId) }, 200)
   })
-  // いただきますのあとに料理を足す。作った人は、その食事の記録の作った人と同じにする
-  .post('/:id/dishes', jsonBody<AddDishesRequest, { added: DishRef[] }>((raw) => {
+  // いただきますのあとに料理を足す。作った人は足す画面で選ぶ(初めはその食事のほかの料理の作った人)
+  .post('/:id/dishes', jsonBody<AddDishesRequest, { added: DishRef[]; cooks: string[] }>((raw) => {
     const added = parseDishRefs(isRecord(raw) ? raw.added : undefined)
     if (!added.ok) return added
     if (added.value.length === 0) return { ok: false, error: '料理を選んでください' }
-    return { ok: true, value: { added: added.value } }
+    return { ok: true, value: { added: added.value, cooks: ids(isRecord(raw) ? raw.cooks : undefined) } }
   }), async (c) => {
-    const { added } = c.req.valid('json')
+    const { added, cooks } = c.req.valid('json')
     const { householdId } = c.var.auth
     const db = getDb()
-    const id = c.req.param('id')
-    const [[meal], dishesOk, cooks] = await Promise.all([
-      listMeals(db, householdId, eq(meals.id, id)),
+    const [[meal], dishesOk, activeCooks] = await Promise.all([
+      listMeals(db, householdId, eq(meals.id, c.req.param('id'))),
       ownsDishes(db, householdId, added),
-      db
-        .selectDistinct({ memberId: cookLogCooks.memberId })
-        .from(cookLogCooks)
-        .innerJoin(cookLogs, eq(cookLogs.id, cookLogCooks.logId))
-        .where(eq(cookLogs.mealId, id)),
+      activeMembersOf(db, householdId, cooks),
     ])
     if (!meal) return fail(c, 404, NOT_FOUND)
     if (!dishesOk) return fail(c, 404, '料理が見つかりません')
-    const logs = addDishStatements(db, householdId, meal.id, meal.date, added, cooks.map((r) => r.memberId))
+    if (activeCooks.length !== cooks.length) return fail(c, 400, 'メンバーが見つかりません')
+    const logs = addDishStatements(db, householdId, meal.id, meal.date, added, cooks)
     const [first, ...others] = logs.flatMap((l) => l.statements)
     await db.batch([first!, ...others])
     return c.json({ ok: true as const, logIds: logs.map((l) => l.logId) }, 200)

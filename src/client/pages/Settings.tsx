@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
 import { MAX_MEMBERS, isOwner } from '~/lib/members'
-import { TAG_KINDS, TAG_KIND_LABELS } from '~/lib/tags'
+import { TAG_KINDS, TAG_KIND_LABELS, canDeleteTag } from '~/lib/tags'
 import type { Member } from '~/worker/queries'
 import {
   client,
@@ -238,8 +238,8 @@ function MembersSection(props: { members: Member[]; ownerId: string | null; canM
   )
 }
 
-// 家のタグ(反応・品目・時間)。足すのは反応のシート・料理の登録・献立に追加するシートから。ここでは消すだけ。
-// 消すと、付けた記録・料理から外れ、予定の時間は空になる
+// 家のタグ(反応・品目・時間)。反応と品目は、足すのは反応のシート・料理の登録から。ここでは消すだけ。
+// 消せるのは自分で足したタグだけ(最初からあるタグと時間のタグは消せない)。消すと、付けた記録・料理から外れる
 function TagsSection() {
   const tags = createMemo(() => getTags())
   const remove = (id: string) => send(() => client.api.tags[':id'].$delete({ param: { id } }))
@@ -258,7 +258,9 @@ function TagsSection() {
                       <TagChip tag={tag()} />
                       <span class="text-xs text-stone-400">{tag().uses}件</span>
                     </span>
-                    <ConfirmButton label="消す" confirmLabel="消す" class="shrink-0" onConfirm={() => remove(tag().id)} />
+                    <Show when={canDeleteTag(tag())}>
+                      <ConfirmButton label="消す" confirmLabel="消す" class="shrink-0" onConfirm={() => remove(tag().id)} />
+                    </Show>
                   </li>
                 )}
               </For>
@@ -267,7 +269,7 @@ function TagsSection() {
         )}
       </For>
       <p class="text-xs text-stone-500">
-        タグを消すと、付けた記録・料理からも外れます(時間のタグなら、予定の時間が空になります)。足したタグは名前を直せません
+        消せるのは自分で足したタグだけで、消すと付けた記録・料理からも外れます。足したタグは名前を直せません。時間のタグは決まった5つで、足すこともできません
       </p>
     </section>
   )

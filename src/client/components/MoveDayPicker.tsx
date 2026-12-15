@@ -17,6 +17,7 @@ export function MoveDayPicker(props: { value: string; onChange: (day: string) =>
         day={props.value}
         today={today}
         view={view()}
+        minDay={today}
         onSelect={pick}
         onView={setView}
         onFlip={(dir) => pick(view() === 'week' ? addDays(props.value, dir * 7) : shiftMonth(props.value, dir, today))}

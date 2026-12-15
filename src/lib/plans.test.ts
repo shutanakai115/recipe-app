@@ -101,8 +101,17 @@ describe('予定の入力', () => {
   test('動かすときは日付だけ、人数だけ、時間だけでもよい(時間は空にもできる)', () => {
     expect(parsePlanPatch({ plannedOn: '2026-12-20' })).toEqual({ ok: true, value: { plannedOn: '2026-12-20' } })
     expect(parsePlanPatch({ servings: 3 })).toEqual({ ok: true, value: { servings: 3 } })
-    expect(parsePlanPatch({ mealTagId: null })).toEqual({ ok: true, value: { mealTagId: null } })
+    expect(parsePlanPatch({ mealTagId: 'lunch' })).toEqual({ ok: true, value: { mealTagId: 'lunch' } })
     expect(parsePlanPatch({ plannedOn: 'tomorrow' }).ok).toBe(false)
     expect(parsePlanPatch({ servings: 21 }).ok).toBe(false)
   })
+})
+
+test('形の読めない送信は「入力が読めませんでした」で断る', () => {
+  const unreadable = { ok: false, error: '入力が読めませんでした' }
+  for (const raw of [null, undefined, '2026-12-20', 1]) {
+    expect(parsePlanInput(raw)).toEqual(unreadable)
+    expect(parsePlanPatch(raw)).toEqual(unreadable)
+    expect(parseOutcomeInput(raw)).toEqual(unreadable)
+  }
 })

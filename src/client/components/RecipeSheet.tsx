@@ -1,16 +1,17 @@
-import { For, Show, createMemo } from 'solid-js'
+import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, todayInJapan } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
-import { scaleIngredients } from '~/lib/recipe'
+import { IMPRESSIONS_SHOWN, impressionLogs, scaleIngredients, visibleImpressions } from '~/lib/recipe'
 import { photoUrl } from '~/lib/photos'
 import { getDish, getTags } from '../api'
 import { Boundary } from './Boundary'
 import { Icon } from './Icon'
 import { ReferenceLink } from './LinkBadge'
+import { LogReactions } from './LogReactions'
 import { Sheet } from './Sheet'
 
-// 献立カードから開くレシピ。写真・予定の人数に合わせた材料・作り方・元のレシピ・前回のふたりの感想を1行。
+// 献立カードから開くレシピ。写真・前回までの感想(新しい2回分、残りは「もっと見る」)・予定の人数に合わせた材料・作り方・元のレシピ。
 // 編集とこれまでの記録は料理のページに置き、一番下から開く
 export function RecipeSheet(props: { dishId: string; dishName: string; servings: number; onClose: () => void }) {
   return (
@@ -28,21 +29,17 @@ function Recipe(props: { dishId: string; servings: number }) {
   const dish = () => data().dish
   const scaled = () => scaleIngredients(dish().ingredients, props.servings, dish().servings)
 
-  // 前回の記録の、一人ずつの反応とコメントを1行に
-  const lastImpression = () => {
-    const log = data().logs.find((l) => l.reactions.length > 0 || l.comments.length > 0 || l.comment)
-    if (!log) return null
-    const tagName = (id: string) => tags().tags.find((t) => t.id === id)?.name
-    const people = data()
-      .members.map((m) => {
-        const names = log.reactions.filter((r) => r.memberId === m.id).map((r) => tagName(r.tagId))
-        const comment = log.comments.find((c) => c.memberId === m.id)?.comment
-        const parts = [...names, comment ? `「${comment}」` : null].filter(Boolean)
-        return parts.length > 0 ? `${m.name} ${parts.join(' ')}` : null
-      })
-      .filter(Boolean)
-    const text = [...people, log.comment].filter(Boolean).join(' / ')
-    return { when: agoLabel(log.cookedOn, todayInJapan()), text }
+  const impressions = () => impressionLogs(data().logs)
+  const [expanded, setExpanded] = createSignal(false)
+  let toggleButton: HTMLButtonElement | undefined
+  // 開け閉めしても「もっと見る・表示を少なくする」のボタンが画面の同じ高さに残るよう、シートの中を動いた分だけずらす
+  const toggle = () => {
+    const before = toggleButton?.getBoundingClientRect().top ?? 0
+    setExpanded((open) => !open)
+    requestAnimationFrame(() => {
+      const scroller = toggleButton?.closest<HTMLElement>('[role="dialog"]')
+      if (toggleButton && scroller) scroller.scrollTop += toggleButton.getBoundingClientRect().top - before
+    })
   }
 
   return (
@@ -57,13 +54,31 @@ function Recipe(props: { dishId: string; servings: number }) {
         )}
       </Show>
 
-      <Show when={lastImpression()}>
-        {(last) => (
-          <p class="truncate rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-600" data-last-impression>
-            <span class="mr-1 text-xs font-semibold text-stone-500">前回({last().when})</span>
-            {last().text}
-          </p>
-        )}
+      <Show when={impressions().length > 0}>
+        <section data-impressions>
+          <h3 class="mb-1.5 text-sm font-semibold text-stone-600">前回までの感想</h3>
+          <ul class="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white">
+            <For keyed={(l) => l.id} each={visibleImpressions(impressions(), expanded())}>
+              {(log) => (
+                <li class="px-3 py-2" data-impression={log().cookedOn}>
+                  <p class="text-xs font-semibold text-stone-500">{agoLabel(log().cookedOn, todayInJapan())}</p>
+                  <LogReactions log={log()} members={data().members} tags={tags().tags} />
+                </li>
+              )}
+            </For>
+          </ul>
+          <Show when={impressions().length > IMPRESSIONS_SHOWN}>
+            <button
+              ref={(el) => (toggleButton = el)}
+              type="button"
+              class="mt-1 min-h-11 rounded-lg px-1 text-sm font-semibold text-brand-600"
+              onClick={toggle}
+              data-impressions-toggle
+            >
+              {expanded() ? '表示を少なくする' : `もっと見る(あと${impressions().length - IMPRESSIONS_SHOWN}回)`}
+            </button>
+          </Show>
+        </section>
       </Show>
 
       <section>

@@ -17,12 +17,14 @@ export function ReactionFields(props: {
   comment: string
   onComment: (text: string) => void
   who: string
+  // コメント欄の見出し。省くと「<who>のコメント」
+  commentLabel?: string
 }) {
   return (
     <>
       <TagPicker kind="reaction" multiple selected={props.tagIds} onChange={props.onTags} label={`${props.who}の反応`} />
       <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">{props.who}のコメント</span>
+        <span class="text-sm font-medium text-stone-600">{props.commentLabel ?? `${props.who}のコメント`}</span>
         <textarea
           rows={2}
           maxlength={COMMENT_MAX}

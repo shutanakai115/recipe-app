@@ -91,11 +91,6 @@ describe('振る舞い(B)', () => {
     expect(asked.map((m) => m.date)).toEqual([YESTERDAY, old])
   })
 
-  test('B-011: 時間の無い予定は、時間なしの食事として1つにまとめる', () => {
-    const asked = mealsToAsk([plan('p1', YESTERDAY, null), plan('p2', YESTERDAY, null)], [], TODAY)
-    expect(asked).toEqual([{ date: YESTERDAY, mealTagId: null, plans: [expect.objectContaining({ id: 'p1' }), expect.objectContaining({ id: 'p2' })] }])
-  })
-
   test('B-012: ごちそうさまを送っていない人には、次の日に自分の分だけ出す。相手が送ったかどうかは見ない', () => {
     const meals = [
       { date: YESTERDAY, mealTagId: DINNER, finishedBy: [PARTNER] },

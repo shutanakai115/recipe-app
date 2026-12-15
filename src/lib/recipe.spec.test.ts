@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import type { Ingredient } from './ingredients'
-import { scaleIngredients } from './recipe'
+import { IMPRESSIONS_SHOWN, impressionLogs, scaleIngredients, visibleImpressions } from './recipe'
 
 const item = (name: string, amount: number | null, unit: string | null): Ingredient => ({ name, amount, unit })
 
@@ -30,9 +30,53 @@ describe('振る舞い(B)', () => {
   })
 })
 
+const log = (cookedOn: string, said: { reactions?: number; comments?: number; legacy?: string } = {}) => ({
+  cookedOn,
+  reactions: Array.from({ length: said.reactions ?? 0 }, (_, i) => ({ memberId: `m${i}`, tagId: 'fav' })),
+  comments: Array.from({ length: said.comments ?? 0 }, (_, i) => ({ memberId: `m${i}`, comment: 'おいしい' })),
+  comment: said.legacy ?? null,
+})
+
+describe('前回までの感想(B)', () => {
+  test('B-005: 感想(反応かコメント)の付いた回だけを出し、感想の無い回は飛ばす', () => {
+    const logs = [log('2026-12-10'), log('2026-12-03', { reactions: 1 }), log('2026-11-20', { comments: 1 }), log('2026-11-01', { legacy: '前の版のコメント' })]
+    expect(impressionLogs(logs).map((l) => l.cookedOn)).toEqual(['2026-12-03', '2026-11-20', '2026-11-01'])
+  })
+
+  test('B-006: 新しい日から順に並べ、初めは2回分だけ出す', () => {
+    const logs = impressionLogs([log('2026-11-01', { reactions: 1 }), log('2026-12-03', { reactions: 1 }), log('2026-11-20', { reactions: 1 })])
+    expect(IMPRESSIONS_SHOWN).toBe(2)
+    expect(visibleImpressions(logs, false).map((l) => l.cookedOn)).toEqual(['2026-12-03', '2026-11-20'])
+  })
+
+  test('B-007: 「もっと見る」で残りも新しい順に全部出し、「表示を少なくする」で2回分に戻る', () => {
+    const logs = impressionLogs([log('2026-11-01', { reactions: 1 }), log('2026-12-03', { reactions: 1 }), log('2026-11-20', { reactions: 1 })])
+    expect(visibleImpressions(logs, true).map((l) => l.cookedOn)).toEqual(['2026-12-03', '2026-11-20', '2026-11-01'])
+    expect(visibleImpressions(logs, false)).toHaveLength(2)
+  })
+})
+
 const run = { seed: 20261216, numRuns: 300 }
 
 describe('プロパティ(P)', () => {
+  test('P-002: 閉じているときに出す回は、開いたときの並びの頭と同じ', () => {
+    const anyLog = fc.record({
+      cookedOn: fc.integer({ min: 1, max: 28 }).map((d) => `2026-12-${String(d).padStart(2, '0')}`),
+      reactions: fc.array(fc.constant({}), { maxLength: 2 }),
+      comments: fc.array(fc.constant({}), { maxLength: 2 }),
+      comment: fc.option(fc.constant('x'), { nil: null }),
+    })
+    fc.assert(
+      fc.property(fc.array(anyLog, { maxLength: 8 }), (logs) => {
+        const all = impressionLogs(logs)
+        const shown = visibleImpressions(all, false)
+        expect(shown).toEqual(visibleImpressions(all, true).slice(0, shown.length))
+        expect(shown.length).toBe(Math.min(2, all.length))
+      }),
+      run,
+    )
+  })
+
   test('P-001: 人数を変えても、材料の名前と並びと単位は変わらない', () => {
     const ingredient = fc.record({
       name: fc.string({ minLength: 1 }),

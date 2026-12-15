@@ -97,9 +97,11 @@ function ServingsEditor(props: { plan: PlanEntry; onDone: () => void }) {
 // 時間(朝食・夕食など)を選ぶと、すぐ送る
 function MealEditor(props: { plan: PlanEntry; onDone: () => void }) {
   const choose = async (ids: string[]) => {
+    const mealTagId = ids[0]
+    if (!mealTagId) return
     try {
       await send(() =>
-        client.api.plans[':id'].$patch({ param: { id: props.plan.id }, json: { mealTagId: ids[0] ?? null } }),
+        client.api.plans[':id'].$patch({ param: { id: props.plan.id }, json: { mealTagId } }),
       )
       props.onDone()
     } catch (e) {
@@ -111,6 +113,7 @@ function MealEditor(props: { plan: PlanEntry; onDone: () => void }) {
       <TagPicker
         kind="meal"
         multiple={false}
+        required
         selected={props.plan.mealTagId ? [props.plan.mealTagId] : []}
         onChange={(ids) => void choose(ids)}
         label="時間"

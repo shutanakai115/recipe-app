@@ -34,6 +34,8 @@ export function Calendar(props: {
   onSelect: (day: string, empty: boolean) => void
   onView: (view: CalendarView) => void
   onFlip: (dir: -1 | 1) => void
+  // この日より前は薄くして押せない(予定をずらす日を選ぶとき)
+  minDay?: string
 }) {
   // 3枚(前・今・次)の頭。週は日曜の日付、月は 'YYYY-MM'
   const center = () => (props.view === 'week' ? weekStart(props.day) : monthOf(props.day))
@@ -204,9 +206,9 @@ export function Calendar(props: {
                 <Boundary>
                   <Show
                     when={props.view === 'week'}
-                    fallback={<MonthGrid month={page} today={props.today} day={props.day} onSelect={props.onSelect} />}
+                    fallback={<MonthGrid month={page} today={props.today} day={props.day} minDay={props.minDay} onSelect={props.onSelect} />}
                   >
-                    <WeekGrid start={page} today={props.today} day={props.day} onSelect={props.onSelect} />
+                    <WeekGrid start={page} today={props.today} day={props.day} minDay={props.minDay} onSelect={props.onSelect} />
                   </Show>
                 </Boundary>
               </div>
@@ -241,7 +243,7 @@ function Weekdays() {
   )
 }
 
-type GridProps = { today: string; day: string; onSelect: (day: string, empty: boolean) => void }
+type GridProps = { today: string; day: string; minDay?: string; onSelect: (day: string, empty: boolean) => void }
 
 function WeekGrid(props: GridProps & { start: string }) {
   const dates = () => weekDates(props.start)
@@ -257,6 +259,7 @@ function WeekGrid(props: GridProps & { start: string }) {
             plans={plansByDay().get(d) ?? []}
             today={props.today}
             selected={props.day === d}
+            disabled={props.minDay !== undefined && d < props.minDay}
             onSelect={props.onSelect}
           />
         )}
@@ -280,6 +283,7 @@ function MonthGrid(props: GridProps & { month: string }) {
                 plans={plansByDay().get(d()) ?? []}
                 today={props.today}
                 selected={props.day === d()}
+                disabled={props.minDay !== undefined && d() < props.minDay}
                 onSelect={props.onSelect}
               />
             )}
@@ -298,6 +302,7 @@ function DayCell(props: {
   plans: PlanEntry[]
   today: string
   selected: boolean
+  disabled: boolean
   onSelect: (day: string, empty: boolean) => void
 }) {
   const photoKey = () => props.logs.find((l) => l.photoKey)?.photoKey ?? null
@@ -324,10 +329,12 @@ function DayCell(props: {
       aria-current={isToday() ? 'date' : undefined}
       aria-selected={props.selected ? 'true' : 'false'}
       data-day={props.date}
+      disabled={props.disabled}
       data-has-photo={photoKey() ? '' : undefined}
       data-plan={planOnly() ? (missed() ? 'missed' : 'planned') : undefined}
       class={[
         'relative flex aspect-square min-h-11 flex-col overflow-hidden rounded-lg border',
+        props.disabled ? 'opacity-40' : '',
         props.selected
           ? 'border-brand-600 ring-2 ring-brand-500'
           : planOnly()

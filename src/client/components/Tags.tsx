@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
-import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind } from '~/lib/tags'
+import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind, canAddTags } from '~/lib/tags'
 import { client, errorMessage, getTags, send } from '../api'
 import { Icon, type IconName } from './Icon'
 
@@ -39,13 +39,13 @@ export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number
   )
 }
 
-// また食べたい・お気に入りの数(並び替えの「また食べたい」とおすすめに効く数)
+// 好評(リピあり・最高)の数(並び替えの「好評」とおすすめに効く数)
 export function LikedCount(props: { liked: number; class?: string }) {
   return (
     <Show when={props.liked > 0} fallback={<span class="text-stone-300">–</span>}>
       <span
         class={['inline-flex items-center gap-0.5 whitespace-nowrap tabular-nums text-amber-700', props.class]}
-        aria-label={`また食べたい・お気に入り ${props.liked}`}
+        aria-label={`好評 ${props.liked}`}
         data-liked={props.liked}
       >
         <Icon name="heart" class="size-4" />
@@ -88,6 +88,8 @@ export function TagPicker(props: {
   multiple: boolean
   onChange: (ids: string[]) => void
   label: string
+  // 1つ選ぶとき、選んだものを外せない(予定の時間)
+  required?: boolean
 }) {
   const tags = createMemo(() => getTags())
   const ofKind = () => tags().tags.filter((t) => t.kind === props.kind)
@@ -99,7 +101,7 @@ export function TagPicker(props: {
   const toggle = (id: string) => {
     const on = props.selected.includes(id)
     if (props.multiple) props.onChange(on ? props.selected.filter((x) => x !== id) : [...props.selected, id])
-    else props.onChange(on ? [] : [id])
+    else if (!(on && props.required)) props.onChange(on ? [] : [id])
   }
 
   const add = async (event: SubmitEvent) => {
@@ -126,7 +128,7 @@ export function TagPicker(props: {
         <For keyed={(t) => t.id} each={ofKind()}>
           {(tag) => <TagButton tag={tag()} selected={props.selected.includes(tag().id)} onClick={() => toggle(tag().id)} />}
         </For>
-        <Show when={!adding()}>
+        <Show when={!adding() && canAddTags(props.kind)}>
           <button
             type="button"
             class="flex min-h-11 items-center gap-1 rounded-full border border-dashed border-stone-300 px-3 text-sm text-stone-500 active:bg-stone-100"

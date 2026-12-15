@@ -86,7 +86,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     setError(null)
     try {
       await send(() =>
-        client.api.plans.$post({ json: { plannedOn: props.date, mealTagId: meal()[0] ?? null, ...dish } }),
+        client.api.plans.$post({ json: { plannedOn: props.date, mealTagId: meal()[0], ...dish } }),
       )
       props.onDone()
     } catch (e) {
@@ -100,7 +100,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
 
   return (
     <div class="flex flex-col gap-4">
-      <TagPicker kind="meal" multiple={false} selected={meal()} onChange={setMeal} label="時間" />
+      <TagPicker kind="meal" multiple={false} required selected={meal()} onChange={setMeal} label="時間" />
 
       <Show when={!searching() && data().suggestions.length > 0}>
         <section aria-label="おすすめ">
@@ -117,7 +117,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
             </Show>
           </div>
           <p class="mb-2 text-xs text-stone-500">
-            また食べたいかお気に入りが付いていて苦手の無い、2週間以上作っていない・前後1週間に予定の無い料理
+            リピありか最高が付いていて苦手の無い、2週間以上作っていない・前後1週間に予定の無い料理
           </p>
           <ul ref={(el) => (suggestList = el)} class="flex flex-col gap-2 [perspective:700px]">
             <For keyed={(item) => item.id} each={shown()}>

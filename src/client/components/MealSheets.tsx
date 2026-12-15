@@ -23,6 +23,8 @@ const choice = (on: boolean) => [
 ]
 
 type DishRef = { dishId: string } | { name: string }
+
+const toggleId = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])
 type Picked = { key: string; ref: DishRef; label: string }
 type Photo = { resized: ResizedPhoto; preview: string }
 const pickedDishIds = (added: Picked[]) => added.flatMap((a) => ('dishId' in a.ref ? [a.ref.dishId] : []))
@@ -185,6 +187,35 @@ function AddedList(props: {
   )
 }
 
+// 作った人。食事に1回選び、その食事で作った料理の全部に付く
+function CooksPicker(props: { cooks: string[]; onToggle: (id: string) => void }) {
+  const me = createMemo(() => getMe())
+  const activeMembers = createMemo(() => me().members.filter((m) => !m.archived))
+  const toggle = (id: string) => props.onToggle(id)
+  return (
+    <fieldset class="flex flex-col gap-1">
+      <legend class="mb-1 text-sm font-medium text-stone-600">作った人</legend>
+      <div class="flex flex-wrap gap-2">
+        <For keyed={(m) => m.id} each={activeMembers()}>
+          {(member) => (
+            <button
+              type="button"
+              aria-pressed={props.cooks.includes(member().id) ? 'true' : 'false'}
+              class={choice(props.cooks.includes(member().id))}
+              onClick={() => toggle(member().id)}
+            >
+              <Show when={props.cooks.includes(member().id)}>
+                <Icon name="check" class="size-4" />
+              </Show>
+              {member().name}
+            </button>
+          )}
+        </For>
+      </div>
+    </fieldset>
+  )
+}
+
 type Unchecked = { fate: 'move'; to: string } | { fate: 'stop' }
 const moveTo = (fate: Unchecked) => (fate.fate === 'move' ? fate.to : null)
 
@@ -193,7 +224,7 @@ const moveTo = (fate: Unchecked) => (fate.fate === 'move' ? fate.to : null)
 // 1つも作らなかったときは「決める」になり、予定をずらす・やめるだけ(いただきますにはしない)
 export function StartMealSheet(props: {
   date: string
-  mealTagId: string | null
+  mealTagId: string
   label: string
   plans: PlanEntry[]
   onClose: () => void
@@ -209,7 +240,7 @@ export function StartMealSheet(props: {
 
 function StartMealForm(props: {
   date: string
-  mealTagId: string | null
+  mealTagId: string
   plans: PlanEntry[]
   onClose: () => void
 }) {
@@ -240,7 +271,6 @@ function StartMealForm(props: {
   const setFate = (planId: string, fate: Unchecked) => setUnchecked((prev) => ({ ...prev, [planId]: fate }))
   const cookedPlans = () => props.plans.filter((p) => !fateOf(p.id))
   const makesMeal = () => cookedPlans().length + added().length > 0
-  const toggleCook = (id: string) => setCooks((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]))
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
@@ -382,39 +412,28 @@ function StartMealForm(props: {
       </section>
 
       <Show when={makesMeal()}>
-        <fieldset class="flex flex-col gap-1">
-          <legend class="mb-1 text-sm font-medium text-stone-600">作った人</legend>
-          <div class="flex flex-wrap gap-2">
-            <For keyed={(m) => m.id} each={activeMembers()}>
-              {(member) => (
-                <button
-                  type="button"
-                  aria-pressed={cooks().includes(member().id) ? 'true' : 'false'}
-                  class={choice(cooks().includes(member().id))}
-                  onClick={() => toggleCook(member().id)}
-                >
-                  <Show when={cooks().includes(member().id)}>
-                    <Icon name="check" class="size-4" />
-                  </Show>
-                  {member().name}
-                </button>
-              )}
-            </For>
-          </div>
-        </fieldset>
+        <CooksPicker cooks={cooks()} onToggle={(id) => setCooks((prev) => toggleId(prev, id))} />
       </Show>
 
       <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
       <button type="submit" disabled={saving() || photos.busy() !== null} class={primary}>
-        {saving() ? '送っています…' : makesMeal() ? 'いただきます' : '決める'}
+        {saving() ? '送っています…' : makesMeal() ? 'いただきます' : '作らなかった'}
       </button>
     </form>
   )
 }
 
-// いただきますのあとに料理を足す(作った人はその食事のほかの料理と同じ)
-export function AddDishesSheet(props: { mealId: string; date: string; label: string; exclude: string[]; onClose: () => void }) {
+// いただきますのあとに料理を足す。作った人は、初めはその食事のほかの料理の作った人で、選び直せる
+export function AddDishesSheet(props: {
+  mealId: string
+  date: string
+  label: string
+  exclude: string[]
+  cooks: string[]
+  onClose: () => void
+}) {
   const [added, setAdded] = createSignal<Picked[]>([])
+  const [cooks, setCooks] = createSignal<string[]>(() => props.cooks)
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
   const photos = usePhotos()
@@ -424,7 +443,7 @@ export function AddDishesSheet(props: { mealId: string; date: string; label: str
     setError(null)
     try {
       const result = await send(
-        () => client.api.meals[':id'].dishes.$post({ param: { id: props.mealId }, json: { added: added().map((a) => a.ref) } }),
+        () => client.api.meals[':id'].dishes.$post({ param: { id: props.mealId }, json: { added: added().map((a) => a.ref), cooks: cooks() } }),
         { revalidate: false },
       )
       await photos.upload(result.logIds.map((logId, i) => ({ key: added()[i]!.key, logId })))
@@ -455,6 +474,9 @@ export function AddDishesSheet(props: { mealId: string; date: string; label: str
             exclude={[...props.exclude, ...pickedDishIds(added())]}
             onPick={(picked) => setAdded((prev) => (prev.some((a) => a.key === picked.key) ? prev : [...prev, picked]))}
           />
+          <Show when={added().length > 0}>
+            <CooksPicker cooks={cooks()} onToggle={(id) => setCooks((prev) => toggleId(prev, id))} />
+          </Show>
           <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
           <button type="button" disabled={saving() || added().length === 0 || photos.busy() !== null} class={primary} onClick={() => void save()}>
             {saving() ? '送っています…' : '足す'}
@@ -532,6 +554,7 @@ function FinishMealForm(props: { mealId: string; onDone: () => void }) {
               onTags={(tagIds) => edit(log(), { tagIds })}
               comment={draftOf(log()).comment}
               onComment={(comment) => edit(log(), { comment })}
+              commentLabel="ひとこと"
             />
           </section>
         )}

@@ -111,13 +111,14 @@ describe('買い物リストの移し替え(0010・0011)', () => {
 })
 
 describe('予定の状態・タグ(0012・0013)', () => {
-  test('家ごとに初めのタグが13個(反応4・品目5・時間4)、決まった順で入る', () => {
+  test('家ごとに初めのタグが17個(反応7・品目5・時間5)、決まった順で入る(間食は 0015、反応の名前と残りの3つは 0016)', () => {
     for (const household of after.households!) {
       const own = after.tags!.filter((t) => t.household_id === household.id).sort((a, b) => Number(a.created_at) - Number(b.created_at))
       expect(own.map((t) => `${t.kind}:${t.name}`)).toEqual([
-        'reaction:お気に入り', 'reaction:また食べたい', 'reaction:苦手', 'reaction:失敗',
+        'reaction:最高', 'reaction:リピあり', 'reaction:苦手', 'reaction:失敗',
+        'reaction:リベンジ', 'reaction:レンジでラクチン', 'reaction:soso',
         'course:主食', 'course:主菜', 'course:副菜', 'course:汁物', 'course:デザート',
-        'meal:朝食', 'meal:昼食', 'meal:夕食', 'meal:夜食',
+        'meal:朝食', 'meal:昼食', 'meal:間食', 'meal:夕食', 'meal:夜食',
       ])
     }
   })
@@ -174,5 +175,12 @@ describe('食事(0014)', () => {
     expect(after.cook_logs!.every((l) => l.meal_id === null)).toBe(true)
     expect(after.meals).toEqual([])
     expect(after.meal_finishes).toEqual([])
+  })
+})
+
+describe('時間のタグの固定(0015)', () => {
+  test('どの予定にも時間が付いている', () => {
+    expect(after.meal_plans!.length).toBeGreaterThan(0)
+    expect(after.meal_plans!.every((p) => p.meal_tag_id !== null)).toBe(true)
   })
 })

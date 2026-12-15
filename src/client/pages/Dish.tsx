@@ -90,7 +90,7 @@ export function DishPage() {
 
         <section class="mb-4 grid grid-cols-3 gap-2 rounded-xl border border-stone-200 bg-white p-3 text-center">
           <div>
-            <p class="text-xs text-stone-500">また食べたい</p>
+            <p class="text-xs text-stone-500">好評</p>
             <LikedCount liked={dish().liked} class="text-lg font-semibold" />
           </div>
           <div>

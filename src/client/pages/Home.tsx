@@ -96,14 +96,16 @@ const mealLabel = (tags: Tag[], mealTagId: string | null) => tags.find((t) => t.
 function AskCards(props: { today: string }) {
   const data = createMemo(() => getMealsToAsk(props.today))
   const tags = createMemo(() => getTags())
-  const [answering, setAnswering] = createSignal<Awaited<ReturnType<typeof getMealsToAsk>>['ask'][number] | null>(null)
+  const [answering, setAnswering] = createSignal<ReturnType<typeof asks>[number] | null>(null)
   const [finishing, setFinishing] = createSignal<{ id: string; title: string } | null>(null)
+  // 前の版の、時間の無い予定は 0015 で夕食にしたので、ここには時間のある食事だけが来る
+  const asks = () => data().ask.flatMap((m) => (m.mealTagId ? [{ ...m, mealTagId: m.mealTagId }] : []))
   const label = (m: { date: string; mealTagId: string | null }) =>
     `${agoLabel(m.date, props.today)}の${mealLabel(tags().tags, m.mealTagId)}`
   return (
-    <Show when={data().ask.length + data().finish.length > 0}>
+    <Show when={asks().length + data().finish.length > 0}>
       <section class="mb-4 flex flex-col gap-3" aria-label="前の日の食事" data-ask>
-        <For keyed={(m) => `${m.date}|${m.mealTagId}`} each={data().ask}>
+        <For keyed={(m) => `${m.date}|${m.mealTagId}`} each={asks()}>
           {(meal) => (
             <article class="rounded-2xl border border-amber-300 bg-amber-50 p-3" data-ask-meal={meal().date}>
               <p class="font-semibold text-stone-800">{label(meal())}はどうだった？</p>
@@ -169,7 +171,7 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
       .logs.filter((l) => l.cookedOn === props.day)
       .map((log) => ({ kind: 'log' as const, log, mealTagId: log.mealTagId })),
   ]
-  // 時間のタグの順(足した順)、時間の無いものは最後
+  // 時間のタグの順。前の版の、時間の無い記録は最後の「時間なし」に出す(いただきますは出さない)
   const groups = createMemo(() => {
     const known = new Set(meals().map((m) => m.id))
     const all: { key: string; mealTagId: string | null; label: string; items: DayItem[] }[] = [
@@ -206,16 +208,21 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
                 </Show>
               )}
             </For>
-            <MealFooter
-              day={props.day}
-              today={props.today}
-              label={group().label}
-              mealTagId={group().mealTagId}
-              meal={data().meals.find((m) => sameMeal(m, { date: props.day, mealTagId: group().mealTagId })) ?? null}
-              plans={group().items.flatMap((i) => (i.kind === 'plan' && i.plan.outcome === null ? [i.plan] : []))}
-              dishIds={group().items.map((i) => (i.kind === 'plan' ? i.plan.dishId : i.log.dishId))}
-              members={data().members}
-            />
+            <Show when={group().mealTagId}>
+              {(mealTagId) => (
+                <MealFooter
+                  day={props.day}
+                  today={props.today}
+                  label={group().label}
+                  mealTagId={mealTagId()}
+                  meal={data().meals.find((m) => sameMeal(m, { date: props.day, mealTagId: mealTagId() })) ?? null}
+                  plans={group().items.flatMap((i) => (i.kind === 'plan' && i.plan.outcome === null ? [i.plan] : []))}
+                  logs={group().items.flatMap((i) => (i.kind === 'log' ? [i.log] : []))}
+                  dishIds={group().items.map((i) => (i.kind === 'plan' ? i.plan.dishId : i.log.dishId))}
+                  members={data().members}
+                />
+              )}
+            </Show>
           </section>
         )}
       </For>
@@ -242,9 +249,10 @@ function MealFooter(props: {
   day: string
   today: string
   label: string
-  mealTagId: string | null
+  mealTagId: string
   meal: MealEntry | null
   plans: PlanEntry[]
+  logs: LogEntry[]
   dishIds: string[]
   members: Member[]
 }) {
@@ -323,6 +331,7 @@ function MealFooter(props: {
         {(meal) => (
           <AddDishesSheet
             mealId={meal().id}
+            cooks={[...new Set(props.logs.filter((l) => l.mealId === meal().id).flatMap((l) => l.cooks))]}
             date={props.day}
             label={props.label}
             exclude={props.dishIds}

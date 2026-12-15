@@ -95,7 +95,7 @@ export const meals = sqliteTable(
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
     eatenOn: text('eaten_on').notNull(),
-    // 時間のタグ。時間の無い予定の食事は空(空どうしは重なりを見ない)
+    // 時間のタグ。時間のタグは消せないので空にならない(列は外部キーのため空を許す)
     mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
     startedBy: text('started_by').references(() => members.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
@@ -163,7 +163,7 @@ export const dishTags = sqliteTable(
   (t) => [primaryKey({ columns: [t.dishId, t.tagId] }), index('dish_tags_tag_idx').on(t.tagId)],
 )
 
-// 記録への反応のタグ。一人ずつ付ける(お気に入り・また食べたいなど。いくつでも)
+// 記録への反応のタグ。一人ずつ付ける(最高・リピありなど。いくつでも)
 export const logReactions = sqliteTable(
   'log_reactions',
   {
@@ -214,7 +214,7 @@ export const mealPlans = sqliteTable(
     // 何人分作るか。材料の量は 予定の人数 / 料理の人数 倍にする
     servings: integer('servings').notNull().default(2),
     outcome: text('outcome').$type<'cooked' | 'other' | 'skipped'>(),
-    // 時間のタグ(朝食・夕食など。1つ)
+    // 時間のタグ(朝食・夕食など。必ず1つ。0015 より前の予定の空は夕食にした)
     mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
     // 1つの記録に結ぶ予定は1つまで
     cookLogId: text('cook_log_id')

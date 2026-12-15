@@ -5,9 +5,9 @@ export const SUGGEST_MIN_DAYS = 14
 // その日の前後この日数に同じ料理の予定があれば、おすすめに出さない
 export const SUGGEST_PLAN_GAP = 7
 
-// 献立に追加するシートの「おすすめ」。また食べたいかお気に入りが付いていて、苦手が付いていない、
+// 献立に追加するシートの「おすすめ」。リピありか最高が付いていて、苦手が付いていない、
 // その日までに14日以上作っておらず、その日の前後7日に予定(作らなかった・別の料理を作った予定は除く)の無い料理。
-// また食べたい・お気に入りの多い順、同じなら長く作っていない順
+// 好評(リピあり・最高)の多い順、同じなら長く作っていない順
 export function suggestDishes<
   T extends { id: string; name: string; liked: number; disliked: boolean; lastCookedOn: string | null },
 >(dishes: T[], plans: { dishId: string; plannedOn: string }[], date: string): T[] {
@@ -21,6 +21,7 @@ export function suggestDishes<
       (d) =>
         d.liked > 0 &&
         !d.disliked &&
+        // Stryker disable next-line ConditionalExpression: null のままでも daysBetween が NaN になり、出ないのは変わらない
         d.lastCookedOn !== null &&
         daysBetween(d.lastCookedOn, date) >= SUGGEST_MIN_DAYS &&
         !nearby.has(d.id),
@@ -65,20 +66,20 @@ export function parseServings(raw: unknown): Validation<number> {
 }
 
 // 料理は id(今ある料理)か名前(新しい名前なら料理も作る)で指す。servings を省くと、家の外していないメンバーの数になる
-// mealTagId は時間のタグ。省くと家の「夕食」(無ければ空)
-export type SavePlanInput = { plannedOn: string; dishId?: string; name?: string; servings?: number; mealTagId?: string | null }
+// mealTagId は時間のタグ。省くと家の「夕食」。時間の無い予定は作れない
+export type SavePlanInput = { plannedOn: string; dishId?: string; name?: string; servings?: number; mealTagId?: string }
 
 export type ValidPlan = {
   plannedOn: string
   dish: { id: string } | { name: string }
   servings: number | null
-  mealTagId: string | null | undefined
+  mealTagId: string | undefined
 }
 
-const parseMealTagId = (raw: unknown): Validation<string | null | undefined> =>
-  raw === undefined || raw === null || (typeof raw === 'string' && raw !== '')
-    ? { ok: true, value: raw as string | null | undefined }
-    : { ok: false, error: '時間が読めませんでした' }
+const parseMealTagId = (raw: unknown): Validation<string | undefined> =>
+  raw === undefined || (typeof raw === 'string' && raw !== '')
+    ? { ok: true, value: raw }
+    : { ok: false, error: '時間を選んでください' }
 
 export function parsePlanInput(raw: unknown): Validation<ValidPlan> {
   if (!isRecord(raw)) return { ok: false, error: '入力が読めませんでした' }
@@ -100,7 +101,7 @@ export function parsePlanInput(raw: unknown): Validation<ValidPlan> {
   return { ok: true, value: { plannedOn: raw.plannedOn, dish, servings: servings.value, mealTagId: mealTagId.value } }
 }
 
-export type PlanPatch = { plannedOn?: string; servings?: number; mealTagId?: string | null }
+export type PlanPatch = { plannedOn?: string; servings?: number; mealTagId?: string }
 
 export function parsePlanPatch(raw: unknown): Validation<PlanPatch> {
   if (!isRecord(raw)) return { ok: false, error: '入力が読めませんでした' }
@@ -115,9 +116,9 @@ export function parsePlanPatch(raw: unknown): Validation<PlanPatch> {
     patch.servings = servings.value
   }
   if ('mealTagId' in raw) {
-    const mealTagId = parseMealTagId(raw.mealTagId)
+    const mealTagId = parseMealTagId(raw.mealTagId ?? null)
     if (!mealTagId.ok) return mealTagId
-    patch.mealTagId = mealTagId.value ?? null
+    patch.mealTagId = mealTagId.value
   }
   return { ok: true, value: patch }
 }
