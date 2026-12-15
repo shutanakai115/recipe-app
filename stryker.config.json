@@ -6,7 +6,9 @@
   },
   "mutate": [
     "src/lib/members.ts",
-    "src/lib/meals.ts"
+    "src/lib/meals.ts",
+    "src/lib/recipe.ts",
+    "src/lib/back.ts"
   ],
   "reporters": [
     "clear-text"

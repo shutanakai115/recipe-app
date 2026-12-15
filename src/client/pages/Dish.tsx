@@ -5,7 +5,7 @@ import { dishLabel } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
 import { photoUrl } from '~/lib/photos'
 import { client, getDish, getTags, send } from '../api'
-import { canGoBack } from '../back'
+import { canGoBackInApp } from '../back'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { Icon } from '../components/Icon'
@@ -41,7 +41,7 @@ export function DishPage() {
             href="/dishes"
             class="flex min-h-11 items-center gap-0.5 pr-3 text-sm text-stone-500"
             onClick={(e) => {
-              if (!canGoBack()) return
+              if (!canGoBackInApp()) return
               e.preventDefault()
               history.back()
             }}

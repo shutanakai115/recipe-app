@@ -1,7 +1,8 @@
 import { For, Show, createMemo } from 'solid-js'
 import { agoLabel, todayInJapan } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
-import { amountLabel, roundAmount, scaleAmount } from '~/lib/ingredients'
+import { amountLabel } from '~/lib/ingredients'
+import { scaleIngredients } from '~/lib/recipe'
 import { photoUrl } from '~/lib/photos'
 import { getDish, getTags } from '../api'
 import { Boundary } from './Boundary'
@@ -25,14 +26,7 @@ function Recipe(props: { dishId: string; servings: number }) {
   const data = createMemo(() => getDish(props.dishId))
   const tags = createMemo(() => getTags())
   const dish = () => data().dish
-  const scaled = () =>
-    dish().ingredients.map((item) => {
-      const amount = scaleAmount(item.amount, props.servings, dish().servings)
-      return {
-        ...item,
-        amount: amount === null || props.servings === dish().servings ? amount : roundAmount(amount, item.unit),
-      }
-    })
+  const scaled = () => scaleIngredients(dish().ingredients, props.servings, dish().servings)
 
   // 前回の記録の、一人ずつの反応とコメントを1行に
   const lastImpression = () => {
