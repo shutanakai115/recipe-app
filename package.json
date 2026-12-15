@@ -24,7 +24,8 @@
     "spec:mutants": "stryker run",
     "spec:arch": "depcruise src --config .dependency-cruiser.cjs",
     "spec:all": "pnpm spec && pnpm spec:mutants && pnpm spec:arch && pnpm spec:doc --check",
-    "spec:doc": "node scripts/gen-spec.ts"
+    "spec:doc": "node scripts/gen-spec.ts",
+    "test:e2e": "pnpm db:migrate:local && pnpm db:seed:local && e2e run"
   },
   "dependencies": {
     "@solidjs/router": "2.0.1",
@@ -35,7 +36,10 @@
     "solid-js": "2.0.5"
   },
   "devDependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.117.1",
     "@cloudflare/vite-plugin": "1.72.2",
+    "@e2e-dev/acp": "0.1.5",
+    "@e2e-dev/web": "0.17.2",
     "@solidjs/vite-plugin": "3.0.1",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
@@ -44,6 +48,7 @@
     "@types/node": "^26.6.12",
     "dependency-cruiser": "18.9.1",
     "drizzle-kit": "0.31.11",
+    "e2e": "0.26.1",
     "fast-check": "4.11.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",

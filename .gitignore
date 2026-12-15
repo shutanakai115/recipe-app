@@ -9,3 +9,5 @@ worker-configuration.d.ts
 .claude/*
 !.claude/settings.json
 .stryker-tmp/
+.e2e/*
+!.e2e/cache/
