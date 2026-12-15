@@ -11,7 +11,7 @@ import { Icon } from '../components/Icon'
 import { DishName, LinkBadge, dishInitial } from '../components/LinkBadge'
 import { PickDaySheet } from '../components/PickDaySheet'
 import { SortTabs } from '../components/SortTabs'
-import { LikedCount, TagChip } from '../components/Tags'
+import { TagChip } from '../components/Tags'
 import { reducedMotion, vtName, waitFor, withViewTransition } from '../motion'
 
 const dustLevel = (days: number) => Math.max(0, Math.min(1, (days - 7) / 113))
@@ -226,7 +226,6 @@ export function DishesPage() {
                           </div>
                         </Show>
                       </div>
-                      <LikedCount liked={dish().liked} class="text-lg font-semibold" />
                     </div>
                     <div class="flex min-h-11 items-center pl-[4.25rem] pr-32 text-xs">
                       <Show when={dish().nextPlannedOn}>

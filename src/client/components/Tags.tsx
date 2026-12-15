@@ -37,21 +37,6 @@ export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number
   )
 }
 
-export function LikedCount(props: { liked: number; class?: string }) {
-  return (
-    <Show when={props.liked > 0} fallback={<span class="text-stone-300">–</span>}>
-      <span
-        class={['inline-flex items-center gap-0.5 whitespace-nowrap tabular-nums text-amber-700', props.class]}
-        aria-label={`好評 ${props.liked}`}
-        data-liked={props.liked}
-      >
-        <Icon name="heart" class="size-4" />
-        {props.liked}
-      </span>
-    </Show>
-  )
-}
-
 export function TagButton(props: {
   tag: Pick<Tag, 'kind' | 'name'>
   selected: boolean
