@@ -11,7 +11,8 @@
     "src/lib/back.ts",
     "src/lib/tags.ts",
     "src/lib/plans.ts",
-    "src/lib/ingredient-reading.ts"
+    "src/lib/ingredient-reading.ts",
+    "src/lib/read-quota.ts"
   ],
   "reporters": [
     "clear-text"

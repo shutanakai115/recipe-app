@@ -1,6 +1,10 @@
 import { env } from 'cloudflare:workers'
+import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { getDb } from '~/db/client'
+import { ingredientReads } from '~/db/schema'
 import { INGREDIENT_TEXT_MAX } from '~/lib/ingredient-reading'
+import { takeRead } from '~/lib/read-quota'
 import { type ImportedRecipe, publicHttpUrl, readRecipePage } from '~/lib/recipe-import'
 import { INGREDIENT_MODEL, INGREDIENT_READING_PROMPT, INGREDIENT_READING_SCHEMA } from '../ingredient-model'
 import { type AppEnv, jsonBody, requireSession } from '../session'
@@ -123,6 +127,15 @@ export const importRoutes = new Hono<AppEnv>()
     return c.body(image.bytes, 200, { 'Content-Type': image.type })
   })
   .post('/ingredients', jsonBody<TextInput, TextInput>(parseTextInput), async (c) => {
+    const db = getDb()
+    const { householdId } = c.var.auth
+    const [usage] = await db.select().from(ingredientReads).where(eq(ingredientReads.householdId, householdId))
+    const quota = takeRead(usage, Date.now())
+    if (!quota.ok) return c.json({ ok: false as const, error: '材料を読む回数の上限です', limit: quota.limit }, 429)
+    await db
+      .insert(ingredientReads)
+      .values({ householdId, ...quota.next })
+      .onConflictDoUpdate({ target: ingredientReads.householdId, set: quota.next })
     const content = await askModel(c.req.valid('json').text).catch((error: unknown) => {
       console.warn('ingredient reading failed', error)
       return null

@@ -4,6 +4,7 @@ import type { ClientResponse } from 'hono/client'
 import type { SuccessStatusCode } from 'hono/utils/http-status'
 import { createSignal } from 'solid-js'
 import type { DishesSearch } from '~/lib/dishes'
+import { ReadLimitError } from '~/lib/read-quota'
 import type { AppType } from '~/worker'
 import { forgetMarks } from './sync'
 
@@ -122,7 +123,12 @@ export async function importRecipe(url: string) {
 
 export async function askIngredientModel(text: string): Promise<string> {
   if (!navigator.onLine) throw new ApiError(0, OFFLINE_MESSAGE)
-  return (await call(client.api.import.ingredients.$post({ json: { text } }))).content
+  const res = await client.api.import.ingredients.$post({ json: { text } })
+  if (res.status === 429) {
+    const body = (await res.json().catch(() => null)) as { limit?: unknown } | null
+    throw new ReadLimitError(body?.limit === 'day' ? 'day' : 'minute')
+  }
+  return (await call(Promise.resolve(res))).content
 }
 
 export async function importImage(url: string): Promise<Blob | null> {

@@ -1,4 +1,5 @@
 import { type Ingredient, normalizeUnit, parseIngredientList, parseIngredientText } from './ingredients.ts'
+import { ReadLimitError } from './read-quota.ts'
 
 export const INGREDIENT_TEXT_MAX = 4000
 
@@ -80,7 +81,7 @@ export function isGroundedIn(segment: string, i: Ingredient): boolean {
   )
 }
 
-export type ReadFailure = 'failed' | 'unreadable' | 'ungrounded' | 'tooLong'
+export type ReadFailure = 'failed' | 'unreadable' | 'ungrounded' | 'tooLong' | 'minuteLimit' | 'dayLimit'
 export type ReadResult =
   | { ok: true; ingredients: Ingredient[]; fromText: string[]; discarded: string[] }
   | { ok: false; reason: ReadFailure }
@@ -91,7 +92,8 @@ export async function readIngredientText(text: string, ask: Ask): Promise<ReadRe
   let raw: unknown
   try {
     raw = await ask(text)
-  } catch {
+  } catch (error) {
+    if (error instanceof ReadLimitError) return { ok: false, reason: error.limit === 'day' ? 'dayLimit' : 'minuteLimit' }
     return { ok: false, reason: 'failed' }
   }
   const read = readExtracted(raw)

@@ -1,9 +1,19 @@
 import { Show, createSignal, onSettled, untrack } from 'solid-js'
-import { INGREDIENT_TEXT_MAX, needsReading, splitIngredientText } from '~/lib/ingredient-reading'
+import { INGREDIENT_TEXT_MAX, type ReadFailure, needsReading, splitIngredientText } from '~/lib/ingredient-reading'
+import { READS_PER_DAY } from '~/lib/read-quota'
 import type { Ingredient } from '~/lib/ingredients'
 import { askIngredientModel } from '../api'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
+
+const FAILURE_NOTES: Record<ReadFailure, string> = {
+  tooLong: `一度に読めるのは${INGREDIENT_TEXT_MAX}文字までです。材料のところだけにしてください`,
+  minuteLimit: '続けて読みすぎました。1分ほど待ってから、もう一度押してください',
+  dayLimit: `今日 AI で読める回数(${READS_PER_DAY}回)を使い切りました。明日また使えます。それまでは材料の欄に1行ずつ入れてください`,
+  failed: 'いまは AI で読めませんでした。少したってからもう一度押すか、材料の欄に1行ずつ入れてください',
+  unreadable: 'いまは AI で読めませんでした。少したってからもう一度押すか、材料の欄に1行ずつ入れてください',
+  ungrounded: 'いまは AI で読めませんでした。少したってからもう一度押すか、材料の欄に1行ずつ入れてください',
+}
 
 export type ReadRows = { ingredients: Ingredient[]; fromText: string[]; discarded: string[]; byAi: boolean }
 
@@ -25,11 +35,7 @@ export function IngredientReadSheet(props: {
     const result = await splitIngredientText(text(), askIngredientModel)
     setReading(false)
     if (!result.ok) {
-      return setNote(
-        result.reason === 'tooLong'
-          ? `一度に読めるのは${INGREDIENT_TEXT_MAX}文字までです。材料のところだけにしてください`
-          : 'いまは AI で読めませんでした。少したってからもう一度押すか、材料の欄に1行ずつ入れてください',
-      )
+      return setNote(FAILURE_NOTES[result.reason])
     }
     if (result.ingredients.length === 0) return setNote('材料が見つかりませんでした。材料のところが入っているか確かめてください')
     props.onAdd({ ...result, byAi: needsReading(text()) })

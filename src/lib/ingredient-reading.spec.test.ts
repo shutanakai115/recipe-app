@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test, vi } from 'vitest'
 import { INGREDIENT_TEXT_MAX, isGroundedIn, needsReading, readExtracted, readIngredientText, splitIngredientText } from './ingredient-reading'
+import { ReadLimitError } from './read-quota'
 import { type Ingredient, parseIngredientList, parseIngredientText } from './ingredients'
 
 const answer = (ingredients: unknown) => async () => JSON.stringify({ ingredients })
@@ -304,6 +305,14 @@ describe('振る舞い(B)', () => {
     expect(ask).not.toHaveBeenCalled()
     await splitIngredientText(atMax, ask)
     expect(ask).toHaveBeenCalledOnce()
+  })
+
+  test('B-031: AI を呼ぶ回数の上限に当たったら、行は足さず、1分と1日のどちらの上限かを返す', async () => {
+    const limited = (limit: 'minute' | 'day') => async () => {
+      throw new ReadLimitError(limit)
+    }
+    expect(await readIngredientText('卵 2個\n牛乳 100ml', limited('minute'))).toEqual({ ok: false, reason: 'minuteLimit' })
+    expect(await readIngredientText('卵 2個\n牛乳 100ml', limited('day'))).toEqual({ ok: false, reason: 'dayLimit' })
   })
 })
 
