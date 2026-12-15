@@ -4,6 +4,7 @@ import { daysAgoText, daysBetween, formatDay, todayInJapan } from '~/lib/dates'
 import { type DishesSearch, type SortKey, parseDishesSearch, rankDishes, tagIdsOf } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, searchWords } from '~/lib/search'
+import type { DishSummary } from '~/worker/queries'
 import { getDish, getDishes, getTags } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { DishFinder } from '../components/DishFinder'
@@ -66,7 +67,9 @@ export function DishesPage() {
   }
 
   const onTags = (ids: string[]) => update({ tags: ids.join(',') })
-  const tagOf = (id: string) => tags().tags.find((t) => t.id === id)
+  const tagsOn = (dish: DishSummary) =>
+    tags().tags.filter((t) => dish.courseTagIds.includes(t.id) || dish.reactions.some((r) => r.tagId === t.id))
+  const countOn = (dish: DishSummary, tagId: string) => dish.reactions.find((r) => r.tagId === tagId)?.count
 
   const changeSort = async (key: SortKey) => {
     if (key === sort()) return
@@ -202,11 +205,8 @@ export function DishesPage() {
                         </Show>
                         <Show when={dish().courseTagIds.length + dish().reactions.length > 0}>
                           <div class="mt-1 flex flex-wrap gap-1" data-dish-tags>
-                            <For each={dish().courseTagIds}>
-                              {(id) => <Show when={tagOf(id)}>{(tag) => <TagChip tag={tag()} />}</Show>}
-                            </For>
-                            <For keyed={(r) => r.tagId} each={dish().reactions}>
-                              {(r) => <Show when={tagOf(r().tagId)}>{(tag) => <TagChip tag={tag()} count={r().count} />}</Show>}
+                            <For keyed={(t) => t.id} each={tagsOn(dish())}>
+                              {(tag) => <TagChip tag={tag()} count={countOn(dish(), tag().id)} />}
                             </For>
                           </div>
                         </Show>

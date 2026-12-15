@@ -7,6 +7,7 @@ import {
   newPhotoKey,
   photoObjectKey,
 } from '../src/lib/photos.ts'
+import type { MealSlot } from '../src/lib/meal-slots.ts'
 import { DEFAULT_TAGS, TAG_KINDS, type TagKind } from '../src/lib/tags.ts'
 import { inviteSql, q } from './create-household.ts'
 import { solidJpeg } from './solid-jpeg.ts'
@@ -200,7 +201,7 @@ TAG_KINDS.flatMap((kind) => DEFAULT_TAGS[kind].map((name) => ({ kind, name }))).
   const id = `t_demo_${kind}_${i + 1}`
   tagIds.set(`${kind}:${name}`, id)
   lines.push(
-    `INSERT INTO tags (id, household_id, kind, name, created_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(kind)}, ${q(name)}, ${i + 1});`,
+    `INSERT INTO tags (id, household_id, kind, name) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(kind)}, ${q(name)});`,
   )
 })
 const tagId = (kind: TagKind, name: string) => {
@@ -277,21 +278,21 @@ if (seedDishes.length !== 10 || logCount !== 30) {
   throw new Error(`料理10件・記録30件のはずが ${seedDishes.length} 件・${logCount} 件`)
 }
 
-const seedPlans: [string, number, number, number, string, 'cooked' | 'other' | 'skipped' | null, string | null][] = [
-  ['p_demo_01', 0, 2, 2, '夕食', null, null],
-  ['p_demo_02', -1, 10, 2, '夕食', null, null],
-  ['p_demo_03', -3, 5, 2, '夕食', null, null],
-  ['p_demo_04', -5, 4, 3, '夕食', null, null],
-  ['p_demo_05', 2, 7, 2, '夕食', 'skipped', null],
-  ['p_demo_06', 6, 3, 2, '夕食', 'cooked', 'l_demo_12'],
-  ['p_demo_07', 0, 7, 1, '朝食', null, null],
-  ['p_demo_08', 1, 6, 2, '夕食', null, null],
-  ['p_demo_09', 3, 8, 2, '昼食', 'other', null],
+const seedPlans: [string, number, number, number, MealSlot, 'cooked' | 'other' | 'skipped' | null, string | null][] = [
+  ['p_demo_01', 0, 2, 2, 'dinner', null, null],
+  ['p_demo_02', -1, 10, 2, 'dinner', null, null],
+  ['p_demo_03', -3, 5, 2, 'dinner', null, null],
+  ['p_demo_04', -5, 4, 3, 'dinner', null, null],
+  ['p_demo_05', 2, 7, 2, 'dinner', 'skipped', null],
+  ['p_demo_06', 6, 3, 2, 'dinner', 'cooked', 'l_demo_12'],
+  ['p_demo_07', 0, 7, 1, 'breakfast', null, null],
+  ['p_demo_08', 1, 6, 2, 'dinner', null, null],
+  ['p_demo_09', 3, 8, 2, 'lunch', 'other', null],
 ]
 seedPlans.forEach(([id, ago, dish, servings, meal, outcome, logId], i) => {
   const dishId = `d_demo_${String(dish).padStart(2, '0')}`
   lines.push(
-    `INSERT INTO meal_plans (id, household_id, dish_id, planned_on, servings, meal_tag_id, outcome, cook_log_id, created_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(dishId)}, ${q(daysAgo(ago))}, ${servings}, ${q(tagId('meal', meal))}, ${q(outcome)}, ${q(logId)}, ${i});`,
+    `INSERT INTO meal_plans (id, household_id, dish_id, planned_on, servings, meal, outcome, cook_log_id, created_at) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(dishId)}, ${q(daysAgo(ago))}, ${servings}, ${q(meal)}, ${q(outcome)}, ${q(logId)}, ${i});`,
   )
 })
 
