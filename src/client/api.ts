@@ -4,7 +4,7 @@ import type { ClientResponse } from 'hono/client'
 import type { SuccessStatusCode } from 'hono/utils/http-status'
 import { createSignal } from 'solid-js'
 import type { DishesSearch } from '~/lib/dishes'
-import { type Ingredient, parseIngredientText } from '~/lib/ingredients'
+import type { Ingredient } from '~/lib/ingredients'
 import type { AppType } from '~/worker'
 import { forgetMarks } from './sync'
 
@@ -123,11 +123,11 @@ export async function importRecipe(url: string) {
   return result?.recipe ?? null
 }
 
-// 材料の入力欄の文を名前・量・単位に分ける。オフライン・失敗のときはこの端末のルールのパーサーで分ける
-export async function readIngredientsFromText(text: string): Promise<Ingredient[]> {
-  if (!navigator.onLine) return parseIngredientText(text)
+// 材料の入力欄の文を、サーバーの LLM で名前・量・単位に分ける。オフライン・失敗・読めなかったときは null
+export async function readIngredientsFromText(text: string): Promise<Ingredient[] | null> {
+  if (!navigator.onLine) return null
   const result = await call(client.api.import.ingredients.$post({ json: { text } })).catch(() => null)
-  return result?.ingredients ?? parseIngredientText(text)
+  return result?.ingredients ?? null
 }
 
 // レシピの画像の中身。取れなければ null

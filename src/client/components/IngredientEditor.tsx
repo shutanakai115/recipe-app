@@ -15,6 +15,8 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
   const [line, setLine] = createSignal('')
   const [reading, setReading] = createSignal(false)
   const [readNote, setReadNote] = createSignal<string | null>(null)
+  // LLM が読めなかった文。何行も貼った文は1行の入力欄に戻せないので、ここに持って「もう一度読む」で使う
+  const [unread, setUnread] = createSignal<string | null>(null)
   let root: HTMLDivElement | undefined
 
   const pick = (known: KnownIngredient) => {
@@ -27,12 +29,18 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
   const addText = async (text: string) => {
     if (reading() || !text.trim()) return
     setReadNote(null)
+    setUnread(null)
     let parsed = parseIngredientText(text)
     if (needsReading(text)) {
       setReading(true)
-      parsed = await readIngredientsFromText(text)
+      const read = await readIngredientsFromText(text)
       setReading(false)
-      if (parsed.length === 0) return setReadNote('材料が見つかりませんでした。1行ずつ入れてみてください')
+      if (!read) {
+        setUnread(text)
+        return setReadNote('いまは自動で分けられませんでした。少したってからもう一度読むか、1行に1つずつ入れてください')
+      }
+      if (read.length === 0) return setReadNote('材料が見つかりませんでした。1行ずつ入れてみてください')
+      parsed = read
     }
     if (parsed.length === 0) return
     props.onChange([...props.rows, ...parsed.map(ingredientToRow)])
@@ -125,7 +133,27 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
           材料を読んでいます…
         </p>
       </Show>
-      <Show when={readNote()}>{(note) => <p class="text-xs text-amber-800">{note()}</p>}</Show>
+      <Show when={readNote()}>
+        {(note) => (
+          <div class="flex items-center gap-2">
+            <p class="min-w-0 flex-1 text-xs text-amber-800" role="status">
+              {note()}
+            </p>
+            <Show when={unread()}>
+              {(text) => (
+                <button
+                  type="button"
+                  disabled={reading()}
+                  class="min-h-11 shrink-0 rounded-xl border border-stone-300 px-3 text-sm text-stone-700 active:bg-stone-100 disabled:text-stone-400"
+                  onClick={() => void addText(text())}
+                >
+                  もう一度読む
+                </button>
+              )}
+            </Show>
+          </div>
+        )}
+      </Show>
       <Errored fallback={null}>
         <Loading fallback={null}>
           <Suggestions typed={line()} listed={props.rows.map((r) => r.name)} onPick={pick} />

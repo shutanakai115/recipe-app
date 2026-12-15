@@ -132,9 +132,11 @@ export const importRoutes = new Hono<AppEnv>()
   .post('/ingredients', jsonBody<TextInput, TextInput>(parseTextInput), async (c) => {
     const result = await readIngredientText(c.req.valid('json').text, (text) =>
       askModel(text).catch((error: unknown) => {
-        console.warn('ingredient reading fell back to rules', error)
+        console.warn('ingredient reading failed', error)
         throw error
       }),
     )
-    return c.json({ ok: true as const, ...result }, 200)
+    if (!result.ok) console.warn('ingredient reading gave up:', result.reason)
+    // 読めなければ ingredients は null。画面は行を足さず、文を残して知らせる
+    return c.json({ ok: true as const, ingredients: result.ok ? result.ingredients : null }, 200)
   })
