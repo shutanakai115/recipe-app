@@ -45,7 +45,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: ブラウザ
-        run: pnpm exec e2e-web install chromium --with-deps
+        run: pnpm exec e2e-web install chromium
       - name: デモの家
         run: pnpm db:migrate:local && pnpm db:seed:local
       - name: e2e(記録の再生だけ。モデルは呼ばない)
