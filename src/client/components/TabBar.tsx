@@ -12,7 +12,6 @@ import { Sheet } from './Sheet'
 const matches = (pathname: string, path: string) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`)
 
-// 買い物のタブに、まだ買っていない物の数を出す(端末に貯めた印も重ね、買い物リストと同じ期間で数える)
 function ShoppingCount(props: { data: () => Awaited<ReturnType<typeof getShopping>> }) {
   const left = () => shoppingRows(props.data(), pendingMarks(), shoppingRange()).filter((r) => r.state === 'need').length
   return (
@@ -50,10 +49,8 @@ function Tab(props: { href: string; label: string; icon: IconName; paths: string
   )
 }
 
-// 下のタブは「予定 / 料理 / ＋ / 買い物 / 設定」。真ん中の丸い「＋」で料理の登録が下から出る
 export function TabBar() {
   const navigate = useNavigate()
-  // 読み込みはタブの外で始め、数字を出す所だけが待つ
   const shopping = createMemo(() => getShopping())
   const [registering, setRegistering] = createSignal(false)
   return (

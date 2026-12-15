@@ -1,7 +1,3 @@
-// 最初の1台を入れるための招待 URL とコードを出す。家が無ければ作る(メンバーは --members で一緒に作れる)。
-//   pnpm invite:create --local --household わが家
-//   pnpm invite:create --remote --household わが家 --members わたし,パートナー --origin https://jisui-log.example.workers.dev
-// メンバーを作らなくても、招待を開いた画面の「新しい人」で足せる
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'

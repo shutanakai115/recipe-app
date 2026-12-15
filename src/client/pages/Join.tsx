@@ -6,8 +6,6 @@ import { InstallGuide } from '../components/InstallGuide'
 import { JoinFlow } from '../components/JoinFlow'
 import { currentInstallGuide } from '../pwa'
 
-// /join?t=…。ホーム画面のアプリの中ならそのまま招待を使う。
-// ブラウザなら招待はまだ使わず、ホーム画面への追加とコードの入力を案内する
 export function JoinPage() {
   const [params] = useSearchParams()
   const token = createMemo(() => (typeof params.t === 'string' ? params.t : ''))

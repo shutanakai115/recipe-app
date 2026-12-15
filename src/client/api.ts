@@ -20,7 +20,6 @@ export class ApiError extends Error {
 
 export const OFFLINE_MESSAGE = 'オフラインなので送れませんでした。つながるところでもう一度送ってください'
 
-// 401 を受けたら「招待リンクから開いてください」の画面に切り替える
 export const [signedOut, setSignedOut] = createSignal(false)
 
 type OkBody<R> = R extends ClientResponse<infer T, infer S, 'json'>
@@ -34,7 +33,6 @@ async function readError(res: Response): Promise<string> {
   return typeof body?.error === 'string' ? body.error : 'うまくいきませんでした。もう一度試してください'
 }
 
-// API を呼んで、成功のときの本体を返す。失敗はどれも ApiError(画面にはその message を出す)
 export async function call<R extends ClientResponse<unknown, number, 'json'>>(
   request: Promise<R>,
 ): Promise<OkBody<R>> {
@@ -52,8 +50,6 @@ export async function call<R extends ClientResponse<unknown, number, 'json'>>(
   return (await res.json()) as OkBody<R>
 }
 
-// 書き込み。オフラインなら送る前に断る(後で送る仕組みは無い)。通ったら画面の読み込みを全部やり直す。
-// 書いたあとに別の画面へ移るときは、今の画面を読み直さないよう revalidate: false にする
 export async function send<R extends ClientResponse<unknown, number, 'json'>>(
   request: () => Promise<R>,
   options: { revalidate?: boolean } = {},
@@ -67,7 +63,6 @@ export async function send<R extends ClientResponse<unknown, number, 'json'>>(
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'うまくいきませんでした。もう一度試してください'
 
-// 画面の下に数秒だけ出すお知らせ。その場に書く欄の無い操作(削除など)の失敗に使う
 export const [notice, setNotice] = createSignal<string | null>(null)
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 export function showNotice(message: string) {
@@ -119,14 +114,12 @@ export const getShopping = query(() => call(client.api.shopping.$get()), 'shoppi
 
 export const getIngredientCatalog = query(() => call(client.api.dishes.ingredients.$get()), 'ingredient-catalog')
 
-// リンクのレシピを読む。取れないサイト・オフラインは null(登録の邪魔をしない)
 export async function importRecipe(url: string) {
   if (!navigator.onLine) return null
   const result = await call(client.api.import.$post({ json: { url } })).catch(() => null)
   return result?.recipe ?? null
 }
 
-// レシピの画像の中身。取れなければ null
 export async function importImage(url: string): Promise<Blob | null> {
   try {
     const res = await client.api.import.image.$post({ json: { url } })
@@ -138,13 +131,11 @@ export async function importImage(url: string): Promise<Blob | null> {
 
 export const getSessions = query(() => call(client.api.sessions.$get()), 'sessions')
 
-// 招待はキャッシュしない(1回きりで、開くたびに使えるかが変わる)
 export const getInvite = (token: string) => call(client.api.join.$get({ query: { t: token } }))
 export const lookupInviteCode = (code: string) =>
   call(client.api.join.lookup.$post({ json: { code } }))
 export type InvitePreview = Awaited<ReturnType<typeof lookupInviteCode>>
 
-// ログアウトしたら、この端末に残した前回の内容と写真、まだ送っていない買い物の印を消す
 export async function clearOfflineCaches() {
   query.clear()
   forgetMarks()

@@ -9,7 +9,6 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : '読み込めませんでした'
 }
 
-// 画面ごとの読み込み中と失敗の表示。データの読み出しはこの中の JSX で行う
 export function Boundary(props: { children: JSX.Element }) {
   return (
     <Errored
@@ -33,7 +32,6 @@ export function Boundary(props: { children: JSX.Element }) {
   )
 }
 
-// タブの題名。Boundary の中に置けば、読み込みが終わってから書き換わる
 export function Title(props: { text: string }) {
   createEffect(
     () => props.text,

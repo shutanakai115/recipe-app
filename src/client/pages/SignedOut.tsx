@@ -3,7 +3,6 @@ import { normalizeInviteCode } from '~/lib/auth'
 import { type InvitePreview, errorMessage, lookupInviteCode } from '../api'
 import { JoinFlow } from '../components/JoinFlow'
 
-// 未ログインの画面。招待リンクを開くか、ホーム画面のアプリなら招待のコードを入れる
 export function SignedOutPage() {
   const [draft, setDraft] = createSignal('')
   const [busy, setBusy] = createSignal(false)

@@ -7,9 +7,6 @@ import { Icon } from './Icon'
 const cell =
   'min-h-11 min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-base outline-none focus:border-brand-500'
 
-// 材料の入力。下の欄に1行ずつ打つ(「豚バラ肉 200g」)と、名前・量・単位に分けて上の表に足す。
-// 複数行を貼ると行ごとに分ける。分けた結果は表で直せる。
-// 名前を打っている間は、その家で前に使った材料を候補に出す。押すと名前と単位を表に足し、量の欄へ移る
 export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows: IngredientRow[]) => void }) {
   const [line, setLine] = createSignal('')
   let root: HTMLDivElement | undefined

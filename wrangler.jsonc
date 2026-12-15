@@ -4,7 +4,6 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/worker/index.ts",
-  // 画面は SPA。知らないパスは index.html を返し、/api/* と /photos/* だけ Worker に渡す
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/photos/*"]
@@ -13,12 +12,10 @@
     {
       "binding": "DB",
       "database_name": "jisui-log",
-      // 本番の D1 の id
       "database_id": "7c750005-c621-4dcc-8ea4-82528063ecd8",
       "migrations_dir": "drizzle"
     }
   ],
-  // 記録の写真。ローカルでは vite plugin が .wrangler/state の local R2 を使う
   "r2_buckets": [
     {
       "binding": "PHOTOS",

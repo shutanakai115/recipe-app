@@ -16,7 +16,6 @@ const inputClass =
 
 const NEW = '__new__'
 
-// 「あなたは誰ですか」でメンバーを選び(新しい人も足せる)、この端末のセッションを作って一覧へ
 export function JoinFlow(props: {
   invite: { token: string } | { code: string }
   preview: InvitePreview
@@ -44,7 +43,6 @@ export function JoinFlow(props: {
           client.api.join.$post({ json: { ...props.invite, ...as, deviceName: deviceName() } }),
         { revalidate: false },
       )
-      // 前にこの端末で別の家を見ていたら、その内容を残さない
       await clearOfflineCaches()
       setSignedOut(false)
       navigate('/', { replace: true })

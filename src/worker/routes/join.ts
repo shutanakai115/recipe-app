@@ -25,10 +25,8 @@ import { insertMemberSql } from './members'
 type JoinRequest = ({ token: string } | { code: string }) &
   ({ memberId: string } | { newMemberName: string }) & { deviceName?: string }
 
-// 形の違う token やコードも、期限切れ・使用済み・存在しない招待と同じ 404 にする
 const inviteStatus = (error: string) => (error === INVITE_UNUSABLE ? 404 : 400)
 
-// 「あなたは誰ですか」に出す家の名前と、外していないメンバー
 async function preview(db: Db, c: Context, invite: UsableInvite) {
   const [[household], memberList] = await Promise.all([
     db.select({ name: households.name }).from(households).where(eq(households.id, invite.householdId)),
@@ -50,9 +48,7 @@ async function check(c: Context, ref: InviteRef) {
   return { invite: result.invite }
 }
 
-// 招待はログイン前に使うので、ここだけ requireSession を通さない
 export const joinRoutes = new Hono()
-  // リンクで開いたとき。リンクを持っている人には、ホーム画面のアプリで打つコードも見せる
   .get(
     '/',
     validator('query', (query) => ({ t: isToken(query.t) ? query.t : '' })),
@@ -64,13 +60,11 @@ export const joinRoutes = new Hono()
       return c.json({ ...(await preview(getDb(), c, invite)), code }, 200)
     },
   )
-  // ホーム画面のアプリでコードを打ったとき
   .post('/lookup', jsonBody<{ code: string }, InviteRef>(parseInviteRef, inviteStatus), async (c) => {
     const { invite, error } = await check(c, c.req.valid('json'))
     if (error) return error
     return c.json(await preview(getDb(), c, invite), 200)
   })
-  // 招待を使って、この端末のセッションを作る。新しい人の追加・セッション作成・招待の消費は1つのバッチ
   .post('/', jsonBody<JoinRequest, JoinInput>(parseJoinInput, inviteStatus), async (c) => {
     const input = c.req.valid('json')
     const { invite, error } = await check(c, input.invite)
@@ -92,7 +86,6 @@ export const joinRoutes = new Hono()
         select ${sessionId}, ${householdId}, ${memberId}, ${input.deviceName}, ${await hashToken(token)}, ${now}, ${now}
         where ${usable} and exists (
           select 1 from members where id = ${memberId} and household_id = ${householdId} and archived_at is null)`,
-      // 持ち主のまだ決まっていない家(invite:create で作ったばかりの家)は、最初に入った人を持ち主にする
       sql`
         update households set owner_member_id = ${memberId}
         where id = ${householdId} and owner_member_id is null and exists (select 1 from sessions where id = ${sessionId})`,
@@ -101,7 +94,6 @@ export const joinRoutes = new Hono()
         where id = ${invite.id} and used_at is null and exists (select 1 from sessions where id = ${sessionId})`,
     ])
     const consumed = results.at(-1)!.meta.changes === 1
-    // 招待がまだ使えるなら、通らなかったのはメンバーの側(8人いる・選んだ人がいない)
     if (!consumed) {
       if (!(await findUsableInvite(db, input.invite, now))) return fail(c, 404, INVITE_UNUSABLE)
       if (input.as.kind === 'new') return fail(c, 409, `メンバーは${MAX_MEMBERS}人までです`)

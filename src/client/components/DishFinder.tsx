@@ -4,9 +4,6 @@ import type { TagEntry } from '~/worker/queries'
 import { Icon } from './Icon'
 import { TagButton } from './Tags'
 
-// 料理をさがす欄。言葉(料理名・材料・メモ・コメント)とタグの絞り込み。
-// 打つと合うタグの候補が出て、押すと絞り込みの印(チップ)になる。欄の下には、よく使うタグを横に並べる。
-// 反応と品目のタグだけを使う(時間のタグは予定に付くので料理は絞れない)
 export function DishFinder(props: {
   tags: TagEntry[]
   text: string
