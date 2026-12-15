@@ -7,7 +7,7 @@ import { listTags } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 // 家ごとのタグ(反応・品目・時間)。反応と品目は、足すのは反応のシート・料理の登録から、消すのは設定から。
-// 最初からあるタグは消せず、時間のタグは足せない。名前は直せない。消すと付けた記録・料理から外れる(CASCADE)
+// 最初からあるタグと時間のタグは消せず、時間のタグは足せない。名前は直せない。消すと付けた記録・料理から外れる(CASCADE)
 export const tagRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .get('/', async (c) => c.json({ tags: await listTags(getDb(), c.var.auth.householdId) }, 200))

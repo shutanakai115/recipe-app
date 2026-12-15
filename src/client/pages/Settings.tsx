@@ -239,7 +239,7 @@ function MembersSection(props: { members: Member[]; ownerId: string | null; canM
 }
 
 // 家のタグ(反応・品目・時間)。反応と品目は、足すのは反応のシート・料理の登録から。ここでは消すだけ。
-// 消せるのは自分で足したタグだけ(最初からあるタグと時間のタグは消せない)。消すと、付けた記録・料理から外れる
+// 消せるのは自分で足した反応・品目のタグだけ(最初からあるタグと時間のタグは消せない)。消すと、付けた記録・料理から外れる
 function TagsSection() {
   const tags = createMemo(() => getTags())
   const remove = (id: string) => send(() => client.api.tags[':id'].$delete({ param: { id } }))

@@ -10,6 +10,8 @@ describe('振る舞い(B)', () => {
     expect(canAddTags('meal')).toBe(false)
     expect(parseTagInput({ kind: 'meal', name: 'お弁当' })).toMatchObject({ ok: false })
     expect(DEFAULT_TAGS.meal.every((name) => !canDeleteTag({ kind: 'meal', name }))).toBe(true)
+    // 前の版で足した時間のタグも消せない
+    expect(canDeleteTag({ kind: 'meal', name: 'お弁当' })).toBe(false)
   })
 
   test('B-003: 反応と品目のタグは自分で足せて、自分で足したタグは消せる', () => {

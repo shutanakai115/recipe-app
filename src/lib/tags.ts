@@ -8,7 +8,7 @@ export type Tag = { id: string; kind: TagKind; name: string }
 
 export const TAG_KIND_LABELS: Record<TagKind, string> = { reaction: '反応', course: '品目', meal: '時間' }
 
-// 家を作ったときに入れるタグ。scripts/create-household.ts も同じ順で入れる(前からある家には drizzle/0012・0015 で入れた)
+// 家を作ったときに入れるタグ。scripts/create-household.ts も同じ順で入れる(前からある家には drizzle/0012・0015・0016 で入れた)
 export const DEFAULT_TAGS: Record<TagKind, string[]> = {
   reaction: ['最高', 'リピあり', '苦手', '失敗', 'リベンジ', 'レンジでラクチン', 'soso'],
   course: ['主食', '主菜', '副菜', '汁物', 'デザート'],
@@ -17,7 +17,7 @@ export const DEFAULT_TAGS: Record<TagKind, string[]> = {
 
 // 最初からあるタグは消せない。反応と品目は自分で足せて、足したものは消せる。時間のタグは足せない(予定と食事には必ずどれかを付ける)
 export const canAddTags = (kind: TagKind) => kind !== 'meal'
-export const canDeleteTag = (tag: Pick<Tag, 'kind' | 'name'>) => !DEFAULT_TAGS[tag.kind].includes(tag.name)
+export const canDeleteTag = (tag: Pick<Tag, 'kind' | 'name'>) => tag.kind !== 'meal' && !DEFAULT_TAGS[tag.kind].includes(tag.name)
 
 // 並び替えの「好評」とおすすめは、反応のタグを名前で見る(最初からあるタグなので消せない)
 export const LIKED_TAG_NAMES = ['リピあり', '最高']

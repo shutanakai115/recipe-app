@@ -2,7 +2,7 @@ import { daysBetween } from './dates'
 import type { Permission } from './members'
 import { ASK_DAYS } from './plans'
 
-// いただきます・ごちそうさまの決まり。単位は食事(その日の、時間のタグ1つ。前の版の予定には時間の無いもの(null)が残りうる)
+// いただきます・ごちそうさまの決まり。単位は食事(その日の、時間のタグ1つ。0015 で夕食にできなかった前の版の食事だけ null がありうる)
 export type MealKey = { date: string; mealTagId: string | null }
 
 export const sameMeal = (a: MealKey, b: MealKey) => a.date === b.date && a.mealTagId === b.mealTagId

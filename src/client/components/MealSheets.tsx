@@ -187,11 +187,10 @@ function AddedList(props: {
   )
 }
 
-// 作った人。食事に1回選び、その食事で作った料理の全部に付く
+// 作った人。選んだ人は、そのとき送る料理の全部に付く
 function CooksPicker(props: { cooks: string[]; onToggle: (id: string) => void }) {
   const me = createMemo(() => getMe())
   const activeMembers = createMemo(() => me().members.filter((m) => !m.archived))
-  const toggle = (id: string) => props.onToggle(id)
   return (
     <fieldset class="flex flex-col gap-1">
       <legend class="mb-1 text-sm font-medium text-stone-600">作った人</legend>
@@ -202,7 +201,7 @@ function CooksPicker(props: { cooks: string[]; onToggle: (id: string) => void })
               type="button"
               aria-pressed={props.cooks.includes(member().id) ? 'true' : 'false'}
               class={choice(props.cooks.includes(member().id))}
-              onClick={() => toggle(member().id)}
+              onClick={() => props.onToggle(member().id)}
             >
               <Show when={props.cooks.includes(member().id)}>
                 <Icon name="check" class="size-4" />

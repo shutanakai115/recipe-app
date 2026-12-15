@@ -98,7 +98,7 @@ function AskCards(props: { today: string }) {
   const tags = createMemo(() => getTags())
   const [answering, setAnswering] = createSignal<ReturnType<typeof asks>[number] | null>(null)
   const [finishing, setFinishing] = createSignal<{ id: string; title: string } | null>(null)
-  // 前の版の、時間の無い予定は 0015 で夕食にしたので、ここには時間のある食事だけが来る
+  // 0015 で時間の無い予定は夕食にしたので、ここに来るのは時間のある食事だけ(型を絞るために外す)
   const asks = () => data().ask.flatMap((m) => (m.mealTagId ? [{ ...m, mealTagId: m.mealTagId }] : []))
   const label = (m: { date: string; mealTagId: string | null }) =>
     `${agoLabel(m.date, props.today)}の${mealLabel(tags().tags, m.mealTagId)}`
