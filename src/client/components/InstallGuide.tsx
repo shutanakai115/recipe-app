@@ -33,8 +33,7 @@ function Step(props: { n: number; children: JSX.Element }) {
   )
 }
 
-// 招待をブラウザで開いたときの手引き。招待はまだ使わず、ホーム画面に追加したアプリの中でコードを入れてもらう。
-// iPhone はホーム画面のアプリと Safari で Cookie が別なので、ここでログインしてもアプリの中では未ログインになる
+// iOS home-screen apps do not share cookies with Safari
 export function InstallGuide(props: { kind: GuideKind; code: string; onUseInBrowser: () => void }) {
   const promptInstall = async () => {
     const event = installPrompt()

@@ -1,8 +1,3 @@
-// 0009 のあとのマイグレーションを、本番の形をまねた手元のデータで試す。
-//   pnpm db:check-migration
-// .wrangler/migcheck に別の local D1 を作り、0009 までを流して scripts/migration-check/*-0009.sql を入れ、
-// 中身を before.json に書き出す。残りのマイグレーションを流して after.json に書き出し、
-// scripts/migration-check/compare.test.ts で移す前と後を比べる。いつもの .wrangler/state には触らない
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'

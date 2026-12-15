@@ -1,5 +1,3 @@
-// public/ のアプリアイコン(PNG)を作る。オレンジの地に白いお皿と茶碗の簡単な絵。
-// 使い方: node scripts/make-icons.ts
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 
@@ -9,7 +7,6 @@ const WHITE: Rgb = [255, 250, 244]
 const BROWN: Rgb = [120, 64, 36]
 
 function pixel(x: number, y: number): Rgb {
-  // 0..1 の座標で描く
   const plate = Math.hypot(x - 0.5, y - 0.56)
   if (plate < 0.3) {
     const rice = Math.hypot(x - 0.5, y - 0.5)

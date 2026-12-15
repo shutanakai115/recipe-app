@@ -1,4 +1,3 @@
-// pnpm db:check-migration が書き出した before.json(0009 まで)と after.json(全部流したあと)を比べる
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { todayInJapan } from '../../src/lib/dates'
@@ -16,7 +15,6 @@ const today = todayInJapan()
 const byId = (rows: Row[], key = 'id') => new Map(rows.map((r) => [String(r[key]), r]))
 const omit = (row: Row, keys: string[]) => Object.fromEntries(Object.entries(row).filter(([k]) => !keys.includes(k)))
 
-// 予定の材料の内訳を、画面と同じ関数で after の DB から計算する
 function portionsAfter() {
   const dishes = byId(after.dishes!)
   const marks = new Map<string, MarkRow>(

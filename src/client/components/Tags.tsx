@@ -3,7 +3,6 @@ import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind, canAddTags } fro
 import { client, errorMessage, getTags, send } from '../api'
 import { Icon, type IconName } from './Icon'
 
-// タグの見た目は種類で分ける。反応は琥珀色にハート、品目は緑に箸とフォーク、時間は灰色に時計
 const kindIcon: Record<TagKind, IconName> = { reaction: 'heart', course: 'utensils', meal: 'clock' }
 const tone: Record<TagKind, { on: string; off: string; still: string }> = {
   reaction: {
@@ -23,7 +22,6 @@ const tone: Record<TagKind, { on: string; off: string; still: string }> = {
   },
 }
 
-// 表示だけのタグ(押せない)。count があれば数を添える
 export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number }) {
   return (
     <span
@@ -54,7 +52,6 @@ export function LikedCount(props: { liked: number; class?: string }) {
   )
 }
 
-// 押して選ぶタグ。押せる所は 44px
 export function TagButton(props: {
   tag: Pick<Tag, 'kind' | 'name'>
   selected: boolean
@@ -79,8 +76,6 @@ export function TagButton(props: {
   )
 }
 
-// その種類のタグを選ぶ。multiple でなければ1つだけ(もう一度押すと外す)。
-// 最後の「足す」で、名前を打ってその場で家のタグを足す(足したタグは選んだ状態になる)
 export function TagPicker(props: {
   kind: TagKind
   selected: string[]

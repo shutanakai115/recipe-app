@@ -1,13 +1,10 @@
-// 単色の JPEG(ベースライン、4:4:4)を作る。seed の写真用。
-// 単色なら 8x8 ブロックの DCT は直流成分だけになるので、各ブロックは「直流の差分 + EOB」で書ける。
-// 量子化表はすべて 1 にしてあるので、色はほぼそのまま戻る
+// A constant 8x8 block has only a DC coefficient, so each block is a DC diff plus EOB
 
 type Rgb = [number, number, number]
 
-// 標準の輝度 DC ハフマン表(JPEG 規格 K.3)
+// Standard luminance DC Huffman table (JPEG spec K.3)
 const DC_BITS = [0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]
 const DC_VALUES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-// AC は EOB(0x00)しか使わないので、長さ1の符号1つだけの表にする
 const AC_BITS = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 const AC_VALUES = [0]
 
@@ -61,7 +58,7 @@ function toYCbCr([r, g, b]: Rgb): Rgb {
 export function solidJpeg(width: number, height: number, color: Rgb): Uint8Array {
   const dcCodes = huffmanCodes(DC_BITS, DC_VALUES)
   const eob = huffmanCodes(AC_BITS, AC_VALUES).get(0)!
-  // 定数 v のブロックの直流成分は 8 * (v - 128)
+  // DC of a constant block v after level shift and FDCT is 8 * (v - 128)
   const dc = toYCbCr(color).map((v) => Math.round(8 * (Math.min(255, Math.max(0, v)) - 128)))
 
   const bits = new BitWriter()

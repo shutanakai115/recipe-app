@@ -14,13 +14,11 @@ import { type AppEnv, readSession } from './session'
 
 const JPEG = { contentType: 'image/jpeg' }
 
-// 写真のキーは家ごとに乱数が付くので、URL が変わらない限り中身も変わらない
 const PHOTO_CACHE = 'private, max-age=31536000, immutable'
 
 const notFound = () =>
   new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
 
-// DB の行を消したあとに呼ぶ。R2 の削除に失敗しても行はもう無いので、残った物は記録だけ残す
 export async function deletePhotoObjects(photoKeys: (string | null)[]) {
   const keys = photoKeys.flatMap((key) => (key ? photoObjectKeys(key) : []))
   if (keys.length === 0) return
@@ -51,7 +49,6 @@ async function readJpeg(value: unknown, maxBytes: number) {
   return checkJpeg(new Uint8Array(await file.arrayBuffer()), maxBytes)
 }
 
-// multipart の photo(本体)と thumb(サムネイル)。どちらも JPEG で、大きさの上限を超えないこと
 export const photoForm = validator('form', async (form, c) => {
   const full = await readJpeg(form.photo, MAX_PHOTO_BYTES)
   if (!full.ok) return c.json({ ok: false as const, error: full.error }, 400)
@@ -64,7 +61,6 @@ export const photoForm = validator('form', async (form, c) => {
   { in: { form: { photo: File; thumb: File } }; out: { form: { full: Uint8Array; thumb: Uint8Array } } }
 >
 
-// GET /photos/<photo_key>/(full|thumb).jpg。Cookie の家の写真だけ返し、それ以外は無いのと同じ 404
 export const photoFileRoutes = new Hono<AppEnv>().get('/*', async (c) => {
   const parsed = parsePhotoPath(c.req.path.replace(/^\/photos\//, ''))
   if (!parsed) return notFound()
@@ -72,7 +68,7 @@ export const photoFileRoutes = new Hono<AppEnv>().get('/*', async (c) => {
   if (!auth || parsed.householdId !== auth.householdId) return notFound()
   const object = await env.PHOTOS.get(parsed.objectKey)
   if (!object) return notFound()
-  // c.body で返し、readSession が延ばした Cookie も一緒に送る
+  // Hono only merges headers set by c.header() (the refreshed session cookie) into c.body() responses
   const headers = {
     'Content-Type': object.httpMetadata?.contentType ?? 'image/jpeg',
     'Cache-Control': PHOTO_CACHE,

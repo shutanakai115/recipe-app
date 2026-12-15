@@ -23,7 +23,6 @@ import { dishSearchText } from '~/lib/search'
 import { boughtShares, planPortions, portionMarkId } from '~/lib/shopping'
 import { DEFAULT_MEAL_NAME, type Tag, type TagKind } from '~/lib/tags'
 
-// archived は外したメンバー。名前は過去の反応・コメント・作った人の表示に使うので、外しても読む
 export type Member = { id: string; name: string; archived: boolean }
 
 export type LogEntry = {
@@ -32,20 +31,16 @@ export type LogEntry = {
   dishName: string
   referenceUrl: string | null
   cookedOn: string
-  // 前の版の記録のコメント(誰が書いたかは持たない)
   comment: string | null
   photoKey: string | null
   mealTagId: string | null
   mealId: string | null
   planned: boolean
-  // 一人ずつの反応のタグとコメント。メンバーの足した順
   reactions: { memberId: string; tagId: string }[]
   comments: { memberId: string; comment: string }[]
-  // 作った人の member id。メンバーの足した順
   cooks: string[]
 }
 
-// 外していないメンバーを足した順で先に、外したメンバーをそのあとに返す
 export function listMembers(db: Db, householdId: string): Promise<Member[]> {
   return db
     .select({
@@ -73,7 +68,6 @@ function groupBy<T, V>(rows: T[], keyOf: (row: T) => string, pick: (row: T) => V
 
 const planOfLog = alias(mealPlans, 'plan_of_log')
 
-// その家の記録を新しい順に読む。where で日付や料理を足して絞る
 export async function listLogs(db: Db, householdId: string, where?: SQL): Promise<LogEntry[]> {
   const inHousehold = and(eq(dishes.householdId, householdId), where)
   const logs = await db
@@ -136,7 +130,6 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
   }))
 }
 
-// その家の記録 id だけに当たる条件。他の家の記録 id を渡されたら何にも当たらない
 export function logInHousehold(db: Db, householdId: string, logId: string) {
   return and(
     eq(cookLogs.id, logId),
@@ -147,20 +140,17 @@ export function logInHousehold(db: Db, householdId: string, logId: string) {
   )
 }
 
-// 料理の集計。どれも cook_logs だけから数え、予定は入れない。
-// 相関サブクエリなので、drizzle が表名なしで出す外側の dishes.id は文字で書く
+// drizzle renders the outer dishes.id without its table name in a correlated subquery
 export const dishStats = {
   count: sql<number>`(select count(*) from cook_logs l where l.dish_id = dishes.id)`,
   lastCookedOn: sql<
     string | null
   >`(select max(l.cooked_on) from cook_logs l where l.dish_id = dishes.id)`,
-  // その料理に出す写真。作った記録の一番新しい写真、無ければ料理の写真
   photoKey: sql<
     string | null
   >`coalesce((select l.photo_key from cook_logs l where l.dish_id = dishes.id and l.photo_key is not null order by l.cooked_on desc, l.created_at desc limit 1), dishes.photo_key)`,
 }
 
-// その料理のいちばん近い、まだ状態の決まっていない予定の日(from 以降)
 export const nextPlannedOn = (from: string) =>
   sql<
     string | null
@@ -174,18 +164,14 @@ export type DishSummary = {
   lastCookedOn: string | null
   photoKey: string | null
   nextPlannedOn: string | null
-  // 品目のタグ
   courseTagIds: string[]
   reactions: ReactionCount[]
   liked: number
   disliked: boolean
-  // 絞り込みに使うタグ(品目のタグと、記録に付いた反応のタグ)
   tagIds: string[]
-  // 言葉の検索に使う文字(料理名・材料・メモ・コメント。src/lib/search.ts でそろえたもの)
   searchText: string
 }
 
-// 料理の一覧と献立に追加するシートの料理。where で作った人などを足して絞る
 export async function listDishSummaries(db: Db, householdId: string, today: string, where?: SQL): Promise<DishSummary[]> {
   const inHousehold = eq(dishes.householdId, householdId)
   const [rows, courses, reactions, comments] = await Promise.all([
@@ -244,28 +230,22 @@ export async function listDishSummaries(db: Db, householdId: string, today: stri
   })
 }
 
-// 料理を名前で作る(記録0件・材料なし・2人分)。同じ名前の料理があれば何もしない。
-// 名前の重複の索引は名前のある料理だけに効く部分索引で、衝突の対象を書くには同じ条件が要る。
-// drizzle はその条件を正しい位置に書けないので、対象を書かずに衝突をすべて無視する(id は乱数なので重ならない)
+// drizzle cannot emit the partial index's WHERE on the conflict target, so ignore all conflicts
 export function ensureDish(db: Db, householdId: string, name: string) {
   return db.insert(dishes).values({ id: crypto.randomUUID(), householdId, name }).onConflictDoNothing()
 }
 
-// 同じバッチで ensureDish した料理の id
 export const dishIdByName = (householdId: string, name: string) =>
   sql`(select id from dishes where household_id = ${householdId} and name = ${name})`
 
-// 家の外していないメンバーの数(0人なら1)。予定の人数の初期値
 export const householdServings = (householdId: string) =>
   sql`(select max(1, count(*)) from members where household_id = ${householdId} and archived_at is null)`
 
-// 予定の時間の初期値(家の「夕食」のタグ。消してあれば空)
 export const defaultMealTagId = (householdId: string) =>
   sql`(select id from tags where household_id = ${householdId} and kind = 'meal' and name = ${DEFAULT_MEAL_NAME})`
 
 export type TagEntry = Tag & { uses: number }
 
-// その家のタグ。種類ごとに足した順。uses は付けた数(よく使うタグを出すのに使う)
 export function listTags(db: Db, householdId: string): Promise<TagEntry[]> {
   return db
     .select({
@@ -279,7 +259,6 @@ export function listTags(db: Db, householdId: string): Promise<TagEntry[]> {
     .orderBy(asc(tags.createdAt), asc(tags.name))
 }
 
-// 送られてきたタグの id が、どれもこの家のその種類のタグか
 export async function ownsTags(db: Db, householdId: string, kind: TagKind, ids: string[]) {
   if (ids.length === 0) return true
   const rows = await db
@@ -289,7 +268,6 @@ export async function ownsTags(db: Db, householdId: string, kind: TagKind, ids: 
   return rows.length === ids.length
 }
 
-// 今日以降の、まだ状態の決まっていない予定(買い物リストに材料を出す予定)
 export const openPlansFrom = (today: string) => and(gte(mealPlans.plannedOn, today), isNull(mealPlans.outcome))
 
 export type PlanEntry = {
@@ -309,7 +287,6 @@ export type PlanEntry = {
   photoKey: string | null
 }
 
-// その家の予定を日付の順に読む。where で日付や料理を足して絞る
 export async function listPlans(db: Db, householdId: string, where?: SQL): Promise<PlanEntry[]> {
   const rows = await db
     .select({
@@ -335,8 +312,6 @@ export async function listPlans(db: Db, householdId: string, where?: SQL): Promi
   return rows.map((row) => ({ ...row, outcome: row.outcome ?? null, ingredients: readIngredients(row.ingredients) }))
 }
 
-// 予定をやめる・別の料理を作ったときに、その予定の分で買ってあった物を、手で足した「買った物」にする文。
-// 予定を消す・閉じる文と同じバッチで流す
 export async function keepBoughtShares(db: Db, householdId: string, planId: string) {
   const [plans, marks] = await Promise.all([
     listPlans(db, householdId, eq(mealPlans.id, planId)),
@@ -345,7 +320,6 @@ export async function keepBoughtShares(db: Db, householdId: string, planId: stri
       .from(shoppingMarks)
       .where(eq(shoppingMarks.mealPlanId, planId)),
   ])
-  // 状態の付いた予定(作った予定など)はもう買い物リストに出ていないので、何も残さない
   const open = plans.filter((p) => p.outcome === null)
   const rows = boughtShares(
     planPortions(open, new Map(marks.map((m) => [portionMarkId(planId, m.key), { state: m.state, updatedAt: m.updatedAt }]))),
@@ -362,7 +336,7 @@ export async function keepBoughtShares(db: Db, householdId: string, planId: stri
   return chunkRows(items).map((chunk) => db.insert(shoppingItems).values(chunk))
 }
 
-// D1 は1つの文に渡せる値が100個まで。複数行の insert は、1行の列の数から割った行数ずつに分ける
+// D1 allows at most 100 bound parameters per statement
 export const D1_MAX_PARAMS = 100
 
 export function chunkRows<T extends Record<string, unknown>>(rows: T[]): T[][] {

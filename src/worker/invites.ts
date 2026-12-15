@@ -16,7 +16,6 @@ import {
 
 export type UsableInvite = { id: string; householdId: string }
 
-// 招待を1つ作る。リンクの token とコードを返し、DB にはどちらもハッシュだけを書く
 export async function createInvite(
   db: Db,
   householdId: string,
@@ -38,7 +37,6 @@ export async function createInvite(
   return { token, code, expiresAt }
 }
 
-// 使える招待だけを返す。期限切れ・使用済み・存在しないは区別しない
 export async function findUsableInvite(db: Db, ref: InviteRef, now: number) {
   const where =
     'token' in ref
@@ -63,7 +61,6 @@ export type CodeCheck =
 
 const clientIp = (c: Context) => c.req.header('CF-Connecting-IP') ?? 'local'
 
-// コードでの照合は、接続元の IP ごとに失敗を数え、続けば待たせる。リンクの token は総当たりできないので数えない
 export async function checkInvite(db: Db, c: Context, ref: InviteRef): Promise<CodeCheck> {
   const now = Date.now()
   if ('token' in ref) {

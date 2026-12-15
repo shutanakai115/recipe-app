@@ -151,7 +151,6 @@ type DayItem = { kind: 'plan'; plan: PlanEntry } | { kind: 'log'; log: LogEntry 
 const planOf = (item: DayItem) => (item.kind === 'plan' ? item.plan : null)
 const logOf = (item: DayItem) => (item.kind === 'log' ? item.log : null)
 
-// その日の献立。時間(朝食・昼食・夕食・夜食…)ごとにまとめ、料理ごとに1枚のカードを縦に並べ、最後に「献立に追加」
 function DayCards(props: { day: string; today: string; onPlace: () => void }) {
   const data = createMemo(() => getDays(monthOf(props.day)))
   const tags = createMemo(() => getTags())
@@ -352,7 +351,6 @@ function DishThumb(props: { photoKey: string | null; name: string; url: string |
   )
 }
 
-// 状態の決まっていない予定のカード
 function PlanCard(props: { plan: PlanEntry; past: boolean }) {
   const [reading, setReading] = createSignal(false)
   return (
@@ -395,7 +393,6 @@ function PlanCard(props: { plan: PlanEntry; past: boolean }) {
   )
 }
 
-// 「作らなかった」「別の料理を作った(記録しなかった)」予定。取り消すと、状態の決まっていない予定に戻る
 function ClosedPlanCard(props: { plan: PlanEntry }) {
   const [busy, setBusy] = createSignal(false)
   const undo = async () => {
@@ -436,7 +433,6 @@ function ClosedPlanCard(props: { plan: PlanEntry }) {
   )
 }
 
-// 作った記録のカード。反応とコメントは一人ずつ出し、この端末の人の分はここから付け直す
 function LogCard(props: { log: LogEntry; members: Member[]; tags: Tag[] }) {
   const me = createMemo(() => getMe())
   const [reacting, setReacting] = createSignal(false)

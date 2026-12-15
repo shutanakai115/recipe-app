@@ -1,7 +1,6 @@
 import qrcode from 'qrcode-generator'
 import { Show, createMemo, createSignal } from 'solid-js'
 
-// QR は端末の中で作る。招待の URL を外に送らない
 export function QrCode(props: { text: string; label: string }) {
   const qr = createMemo(() => {
     const code = qrcode(0, 'M')
@@ -29,7 +28,6 @@ export function QrCode(props: { text: string; label: string }) {
   )
 }
 
-// 文字をクリップボードに写すボタン。写せたら少しのあいだ「コピーしました」にする
 export function CopyButton(props: { text: string; label: string; class?: string }) {
   const [copied, setCopied] = createSignal(false)
   const [failed, setFailed] = createSignal(false)
@@ -62,7 +60,6 @@ export function CopyButton(props: { text: string; label: string; class?: string 
   )
 }
 
-// 招待コード。大きく出し、選んでコピーしやすいよう1行にまとめる
 export function InviteCode(props: { code: string }) {
   return (
     <div class="flex flex-col items-center gap-2">

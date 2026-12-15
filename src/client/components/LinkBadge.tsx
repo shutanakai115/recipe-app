@@ -42,7 +42,6 @@ export function ReferenceLink(props: { url: string }) {
   )
 }
 
-// 料理名。名前なし(リンクだけで登録した料理)は「名前なし」とリンクの種類のバッジで出す
 export function DishName(props: { name: string; url: string | null }) {
   return (
     <Show when={props.name} fallback={<NoName url={props.url} />}>
@@ -60,7 +59,6 @@ function NoName(props: { url: string | null }) {
   )
 }
 
-// カードやカレンダーのマスに出す1文字。名前なしはリンクの種類の頭文字
 export function dishInitial(name: string, url: string | null): string {
   if (name) return Array.from(name)[0]!
   return url ? Array.from(classifyLink(url).label)[0]! : '?'

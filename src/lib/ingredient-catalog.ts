@@ -1,9 +1,7 @@
 import type { Ingredient } from './ingredients'
 
-// その家で前に使った材料の名前と単位。材料を打つときの候補に出す
 export type KnownIngredient = { name: string; unit: string | null; dishes: number }
 
-// 名前と単位の組ごとに、使っている料理の数を数える。多い順、同じなら名前の順
 export function ingredientCatalog(lists: Ingredient[][]): KnownIngredient[] {
   const byKey = new Map<string, KnownIngredient>()
   for (const list of lists) {
@@ -20,7 +18,6 @@ export function ingredientCatalog(lists: Ingredient[][]): KnownIngredient[] {
   return [...byKey.values()].sort((a, b) => b.dishes - a.dishes || a.name.localeCompare(b.name, 'ja'))
 }
 
-// 比べるときは全角・半角、カタカナ・ひらがな、大文字・小文字の違いを見ない(「ネギ」で「ねぎ」も出る)
 const searchKey = (text: string) =>
   text
     .normalize('NFKC')
@@ -30,8 +27,6 @@ const searchKey = (text: string) =>
 
 export const SUGGEST_LIMIT = 5
 
-// 打っている途中の名前に合う材料。名前の頭が合うものを先に、あとは名前のどこかに含むもの。
-// 量を打ち始めた(数字や空白がある)とき・もう表にある名前は出さない
 export function suggestIngredients(
   catalog: KnownIngredient[],
   typed: string,

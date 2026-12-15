@@ -125,6 +125,17 @@ pnpm invite:create --remote --household わが家 --members わたし,パート�
 
 `@cloudflare/vite-plugin` は 1.x のままにする(2.x は wrangler でデプロイできない)。
 
+### 2回目からは main にマージすると出る
+
+main に入って ci が通ると、`.github/workflows/deploy.yml` が本番の D1 にマイグレーションを流し、続けてデプロイする。手で流し直すときは、GitHub の Actions の画面から deploy を選んで「Run workflow」を押す。
+
+使うには、リポジトリの Settings → Secrets and variables → Actions に次の2つを入れる。無いあいだは、deploy は何もせずに終わる。
+
+- `CLOUDFLARE_API_TOKEN`: Cloudflare の「Edit Cloudflare Workers」のテンプレートで作り、D1 の編集の権限を足したトークン
+- `CLOUDFLARE_ACCOUNT_ID`: Cloudflare のアカウント ID
+
+本番のデータの書き出しは GitHub に上げない(公開のリポジトリでは誰でも取り出せる)。マイグレーションのあとに戻すときは、D1 の時点復元を使う(`pnpm exec wrangler d1 time-travel restore jisui-log --timestamp <流す前の時刻>`)。
+
 ## 決まり(仕様テスト)
 
 決まりの表は [`SPEC.md`](SPEC.md) にある(`pnpm spec:doc` が `src/lib/*.spec.test.ts` から作る)。
