@@ -2,8 +2,7 @@ import { type JSX, Portal } from '@solidjs/web'
 import { onSettled } from 'solid-js'
 import { Icon } from './Icon'
 
-// 下から出るシート。背景か「閉じる」か Escape で閉じる。panel はシートの本体(共有要素の動きに使う)。
-// カードの中から開いても上に重なるよう、body の直下に出す(view-transition-name の付いたカードは重なりの層を作るため)
+// Portaled to body: cards with view-transition-name form their own stacking context
 export function Sheet(props: {
   title: string
   onClose: () => void
@@ -56,7 +55,6 @@ export function Sheet(props: {
   )
 }
 
-// 人数を減らす・増やすボタン。押せる所は 44px
 export function ServingsStepper(props: {
   value: number
   onChange: (value: number) => void

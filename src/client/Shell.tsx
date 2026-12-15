@@ -7,8 +7,6 @@ import { SignedOutPage } from './pages/SignedOut'
 import { rememberAppEntry } from './back'
 import { applyUpdate, needRefresh, online } from './pwa'
 
-// /join 以外は、未ログインなら「招待リンクから開いてください」に差し替える。
-// 未ログインかどうかは、最初に呼んだ API が 401 を返したかで決まる
 export function Shell(props: { children: JSX.Element }) {
   const location = useLocation()
   rememberAppEntry()

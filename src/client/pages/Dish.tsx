@@ -56,7 +56,6 @@ export function DishPage() {
             編集
           </a>
         </div>
-        {/* 一覧のカードから開いたとき、写真と料理名がここへ移る(view-transition-name を一覧の側と合わせる) */}
         <Show when={dish().photoKey}>
           {(key) => (
             <img

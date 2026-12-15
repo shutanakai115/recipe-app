@@ -10,7 +10,6 @@ import { TagPicker } from './Tags'
 const inputClass =
   'w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500'
 
-// 自分の反応(反応のタグといくつでも、コメント)。入れるのはこの端末の人の分だけ
 export function ReactionFields(props: {
   tagIds: string[]
   onTags: (ids: string[]) => void
@@ -36,7 +35,6 @@ export function ReactionFields(props: {
   )
 }
 
-// もう記録してある料理に、この端末の人の反応を付ける・直す。相手の反応は見るだけ
 export function MyReactionSheet(props: { log: LogEntry; title: string; onClose: () => void }) {
   return (
     <Sheet title={props.title} onClose={props.onClose}>

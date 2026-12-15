@@ -1,7 +1,6 @@
 import { For } from 'solid-js'
 
-// 線のアイコン(24×24 の枠に 2px の線)。形は Lucide(ISC ライセンス)の線を写した。
-// 飾りなので読み上げない。アイコンだけのボタンには、ボタンの方に aria-label を付ける
+// Paths traced from Lucide (ISC license)
 const shapes = {
   calendar: ['M8 2v4', 'M16 2v4', 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M3 10h18'],
   utensils: ['M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2', 'M7 2v20', 'M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7'],

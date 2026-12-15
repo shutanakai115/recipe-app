@@ -25,7 +25,6 @@ const japanDay = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'A
 
 type Message = { ok: boolean; text: string } | null
 
-// 操作はどれもその場でサーバーに送り、通ったら読み直す。結果はその節の下に1行で出す
 function useRunner() {
   const [message, setMessage] = createSignal<Message>(null)
   const [busy, setBusy] = createSignal(false)
@@ -58,8 +57,6 @@ function StatusLine(props: { message: Message }) {
   )
 }
 
-// 設定(タブの「設定」)。上から「あなた」(自分の名前だけ直せる)、メンバー、タグ、招待、ログアウト、たたんだログイン中の端末。
-// メンバーを外す・戻す、ほかの端末をログアウトさせるのは家の持ち主だけ(ほかの人にはボタンを出さない。API でも断る)
 export function SettingsPage() {
   const me = createMemo(() => getMe())
   const viewer = () => ({ memberId: me().session.memberId, ownerId: me().household.ownerMemberId })
@@ -275,7 +272,6 @@ function TagsSection() {
 
 type Invite = { url: string; code: string; expiresAt: number }
 
-// 招待は誰でも作れる。入る人は招待を開いた画面で、今いるメンバーか「新しい人」を選ぶ
 function InviteSection() {
   const { message, busy, run } = useRunner()
   const [invite, setInvite] = createSignal<Invite | null>(null)
@@ -352,7 +348,6 @@ function LogoutSection(props: { sessionId: string }) {
   )
 }
 
-// ログイン中の端末。開いたときだけ読む
 function SessionsSection(props: { canRevoke: boolean }) {
   const [open, setOpen] = createSignal(false)
   return (

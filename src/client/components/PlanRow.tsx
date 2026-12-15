@@ -57,7 +57,6 @@ export function PlanActions(props: { plan: PlanEntry }) {
   )
 }
 
-// 人数を − ＋ で選んで「決める」で送る(押すたびに送らない)
 function ServingsEditor(props: { plan: PlanEntry; onDone: () => void }) {
   const [value, setValue] = createSignal(() => props.plan.servings)
   const [busy, setBusy] = createSignal(false)
@@ -93,7 +92,6 @@ function ServingsEditor(props: { plan: PlanEntry; onDone: () => void }) {
   )
 }
 
-// 時間(朝食・夕食など)を選ぶと、すぐ送る
 function MealEditor(props: { plan: PlanEntry; onDone: () => void }) {
   const choose = async (ids: string[]) => {
     const mealTagId = ids[0]
@@ -124,7 +122,6 @@ function MealEditor(props: { plan: PlanEntry; onDone: () => void }) {
   )
 }
 
-// 料理の詳細の「この料理の予定」の1行。日付と操作
 export function PlanRow(props: { plan: PlanEntry; showDate: string; past?: boolean }) {
   return (
     <li
@@ -144,14 +141,12 @@ export function PlanRow(props: { plan: PlanEntry; showDate: string; past?: boole
   )
 }
 
-// 作らなかった。別の日にずらすか、やめる。先の予定は消し、今日までの予定は「作らなかった」として残す
 function NotMadeSheet(props: { plan: PlanEntry; onClose: () => void }) {
   const today = localToday()
   const [date, setDate] = createSignal(() => firstMoveDay(props.plan.plannedOn, today))
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
 
-  // 別の日へ動かす。カードは元の日から外れる(滑って消える)
   const move = async () => {
     const to = date()
     if (busy() || !to || to === props.plan.plannedOn) return
