@@ -49,7 +49,7 @@ export const memberRoutes = new Hono<AppEnv>()
     const db = getDb()
     const memberList = await listMembers(db, householdId)
     if (!memberList.some((m) => m.id === id && !m.archived)) return fail(c, 404, MEMBER_NOT_FOUND)
-    const permission = canArchiveMember(c.var.auth, id, activeOnly(memberList).length)
+    const permission = canArchiveMember(c.var.auth, id)
     if (!permission.ok) return deny(c, permission)
     // 同時に外されても最後の1人は残るよう、人数の条件は文の中でも見る
     const [archived] = await db.batch([

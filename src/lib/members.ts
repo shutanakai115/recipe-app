@@ -19,13 +19,12 @@ export type Permission = { ok: true } | { ok: false; status: 403 | 409; error: s
 const OK: Permission = { ok: true }
 const ONLY_OWNER: Permission = { ok: false, status: 403, error: '家の持ち主だけができます' }
 
-export const isOwner = (viewer: Viewer) => viewer.ownerId !== null && viewer.ownerId === viewer.memberId
+export const isOwner = (viewer: Viewer) => viewer.ownerId === viewer.memberId
 
-// メンバーを外す。持ち主だけができ、持ち主自身と最後の1人は外せない
-export function canArchiveMember(viewer: Viewer, targetId: string, activeCount: number): Permission {
+// メンバーを外す。持ち主だけができ、持ち主自身は外せない。持ち主が残るので最後の1人も外れない
+export function canArchiveMember(viewer: Viewer, targetId: string): Permission {
   if (!isOwner(viewer)) return ONLY_OWNER
   if (targetId === viewer.ownerId) return { ok: false, status: 409, error: '持ち主は外せません' }
-  if (activeCount <= MIN_MEMBERS) return { ok: false, status: 409, error: '最後の1人は外せません' }
   return OK
 }
 

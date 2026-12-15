@@ -22,19 +22,15 @@ describe('家の持ち主', () => {
 
 describe('メンバーを外す', () => {
   test('持ち主はほかの人を外せる', () => {
-    expect(canArchiveMember(owner, 'b', 2)).toEqual({ ok: true })
+    expect(canArchiveMember(owner, 'b')).toEqual({ ok: true })
   })
 
   test('持ち主でない人は外せない(403)', () => {
-    expect(canArchiveMember(other, 'c', 3)).toMatchObject({ ok: false, status: 403 })
+    expect(canArchiveMember(other, 'c')).toMatchObject({ ok: false, status: 403 })
   })
 
   test('持ち主自身は外せない', () => {
-    expect(canArchiveMember(owner, 'a', 3)).toEqual({ ok: false, status: 409, error: '持ち主は外せません' })
-  })
-
-  test('最後の1人は外せない', () => {
-    expect(canArchiveMember(owner, 'b', 1)).toEqual({ ok: false, status: 409, error: '最後の1人は外せません' })
+    expect(canArchiveMember(owner, 'a')).toEqual({ ok: false, status: 409, error: '持ち主は外せません' })
   })
 })
 
@@ -66,6 +62,7 @@ describe('parseMemberName', () => {
   test('前後の空白を除いて1〜20文字', () => {
     expect(parseMemberName(' わたし ')).toEqual({ ok: true, value: 'わたし' })
     expect(parseMemberName('  ').ok).toBe(false)
+    expect(parseMemberName('あ'.repeat(20))).toEqual({ ok: true, value: 'あ'.repeat(20) })
     expect(parseMemberName('あ'.repeat(21)).ok).toBe(false)
     expect(parseMemberName(3).ok).toBe(false)
   })
