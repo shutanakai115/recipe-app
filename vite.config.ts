@@ -14,7 +14,8 @@ export default defineConfig({
   },
   plugins: [
     tailwindcss(),
-    cloudflare(),
+    // CI has no Cloudflare login; there the AI binding stays local and every call fails
+    cloudflare({ remoteBindings: !process.env.CI }),
     viteSolid(),
     ...VitePWA({
       registerType: 'prompt',
