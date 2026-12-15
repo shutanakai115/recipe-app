@@ -83,7 +83,8 @@ describe('振る舞い(B)', () => {
     expect(mealsToAsk(plans, [{ date: YESTERDAY, mealTagId: DINNER }], TODAY)).toEqual([])
   })
 
-  test(`B-010: 聞くのは${ASK_DAYS}日前まで。新しい日から順に聞く`, () => {
+  test('B-010: 聞くのは7日前まで。新しい日から順に聞く', () => {
+    expect(ASK_DAYS).toBe(7)
     const old = addDays(TODAY, -ASK_DAYS)
     const tooOld = addDays(TODAY, -ASK_DAYS - 1)
     const asked = mealsToAsk([plan('a', old, DINNER), plan('b', YESTERDAY, DINNER), plan('c', tooOld, DINNER)], [], TODAY)
