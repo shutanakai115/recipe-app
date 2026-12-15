@@ -13,7 +13,7 @@ import { Icon } from './Icon'
 import { DishName, dishInitial } from './LinkBadge'
 import { Sheet } from './Sheet'
 import { SortTabs } from './SortTabs'
-import { LikedCount, MealPicker } from './Tags'
+import { MealPicker } from './Tags'
 
 const SUGGEST_SHOWN = 3
 
@@ -128,7 +128,6 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                       </span>
                       <span class="text-xs text-stone-500">{detail(dish())}</span>
                     </span>
-                    <LikedCount liked={dish().liked} class="font-semibold" />
                   </button>
                 </li>
               )}
@@ -184,7 +183,6 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                       </span>
                       <span class="text-xs text-stone-500">{detail(dish())}</span>
                     </span>
-                    <LikedCount liked={dish().liked} />
                   </button>
                 </li>
               )}
