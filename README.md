@@ -48,7 +48,7 @@ seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、
 | `pnpm spec` | `src/lib` のテスト(仕様テストを含む) |
 | `pnpm spec:mutants` | Stryker で `stryker.config.json` の `mutate` のファイルをわざと壊し、テストが全部落ちるかを見る(100% でないと落ちる) |
 | `pnpm spec:arch` | `src/lib` が `src/db`・`src/worker`・`src/client` を import していないかを見る |
-| `pnpm spec:doc` | 下の「決まり」の表を仕様テストから作り直す(`--check` で古いかだけを見る) |
+| `pnpm spec:doc` | `SPEC.md` の決まりの表を仕様テストから作り直す(`--check` で古いかだけを見る) |
 | `pnpm typecheck` | `wrangler types` で `worker-configuration.d.ts` を作ってから `tsc --noEmit` |
 | `pnpm db:generate` | `src/db/schema.ts` を変えたあと、`drizzle/` にマイグレーションを足す |
 | `pnpm db:migrate:local` | local D1 にマイグレーションを流す |
@@ -127,23 +127,7 @@ pnpm invite:create --remote --household わが家 --members わたし,パート�
 
 ## 決まり(仕様テスト)
 
-画面や DB に触れない決まりは `src/lib` の純粋な関数に置き、`src/lib/*.spec.test.ts` に ID つきのテストで書く。B は1つの振る舞い、P は fast-check で乱数の入力を試す性質。下の表は `pnpm spec:doc` がテストの名前から作る。手で直さない(CI の `pnpm spec:doc --check` が落ちる)。
-
-<!-- spec:start -->
-### `src/lib/members.spec.test.ts`
-
-| ID | 決まり |
-|---|---|
-| B-001 | 持ち主は、ほかのメンバーを外せる |
-| B-002 | 持ち主でない人は、誰も外せない |
-| B-003 | 持ち主自身は外せない(家から持ち主がいなくならない) |
-| B-004 | 自分の名前は直せる |
-| B-005 | ほかの人の名前は、持ち主でも直せない |
-| B-006 | 外した人を戻せるのは持ち主だけで、8人を超えては戻せない |
-| P-001 | どんな操作の並びのあとでも、持ち主は家に残り、人数は1〜8人 |
-| P-002 | 持ち主でない人の操作で、家の顔ぶれは変わらない |
-| P-003 | 名前が変わるのは、操作した本人の名前だけ |
-<!-- spec:end -->
+決まりの表は [`SPEC.md`](SPEC.md) にある(`pnpm spec:doc` が `src/lib/*.spec.test.ts` から作る)。
 
 ## 作りのメモ
 

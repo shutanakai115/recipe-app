@@ -1,7 +1,7 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
-const START = '<!-- spec:start -->'
-const END = '<!-- spec:end -->'
+const OUT = 'SPEC.md'
+const CALL = /^\s*(?:test|it)\b[\w.]*\(/
 const ID = /^\s*test\(\s*(?<q>['"`])(?<id>[BP]-\d{3}): (?<text>.+?)\k<q>/
 
 function table(file: string): string {
@@ -9,32 +9,38 @@ function table(file: string): string {
   const seen = new Set<string>()
   readFileSync(`src/lib/${file}`, 'utf8')
     .split('\n')
-    .forEach((line) => {
+    .forEach((line, i) => {
+      if (!CALL.test(line)) return
+      const at = `src/lib/${file}:${i + 1}`
       const { id, text } = ID.exec(line)?.groups ?? {}
-      if (!id || !text) return
-      if (seen.has(id)) throw new Error(`${file}: ${id} が2回ある`)
+      if (!id || !text) throw new Error(`${at}: test の名前が「B-001: 」か「P-001: 」で始まっていない(表から抜ける)`)
+      if (text.includes('${')) throw new Error(`${at}: ${id} の名前に \${ がある(そのまま表に出る)`)
+      if (seen.has(id)) throw new Error(`${at}: ${id} が2回ある`)
       seen.add(id)
       rows.push(`| ${id} | ${text.replaceAll('|', '\\|')} |`)
     })
-  return [`### \`src/lib/${file}\``, '', '| ID | 決まり |', '|---|---|', ...rows].join('\n')
+  return [`## \`src/lib/${file}\``, '', '| ID | 決まり |', '|---|---|', ...rows].join('\n')
 }
 
 const files = readdirSync('src/lib')
   .filter((name) => name.endsWith('.spec.test.ts'))
   .sort()
-const body = files.map(table).join('\n\n')
-
-const readme = readFileSync('README.md', 'utf8')
-const start = readme.indexOf(START)
-const end = readme.indexOf(END)
-if (start < 0 || end < start) throw new Error(`README.md に ${START} と ${END} が無い`)
-const next = `${readme.slice(0, start + START.length)}\n${body}\n${readme.slice(end)}`
+const next = [
+  '# 決まり',
+  '',
+  '`pnpm spec:doc` が作る。手で直さない。',
+  '',
+  '画面や DB に触れない決まりは `src/lib` の純粋な関数に置き、`src/lib/*.spec.test.ts` に ID つきのテストで書く。B は1つの振る舞い、P は fast-check で乱数の入力を試す性質。表の文はテストの名前そのまま。',
+  '',
+  files.map(table).join('\n\n'),
+  '',
+].join('\n')
 
 if (process.argv.includes('--check')) {
-  if (next !== readme) {
-    console.error('README.md の決まりの表が古い。pnpm spec:doc で作り直す')
+  if (!existsSync(OUT) || readFileSync(OUT, 'utf8') !== next) {
+    console.error(`${OUT} が古い。pnpm spec:doc で作り直す`)
     process.exit(1)
   }
 } else {
-  writeFileSync('README.md', next)
+  writeFileSync(OUT, next)
 }
