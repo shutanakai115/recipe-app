@@ -34,13 +34,13 @@ importers:
         specifier: 3.0.1
         version: 3.0.1(@babel/core@8.0.10)(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
       '@stryker-mutator/core':
-        specifier: ^10.1.1
+        specifier: 10.1.1
         version: 10.1.1(@types/node@26.6.12)
       '@stryker-mutator/vitest-runner':
-        specifier: ^10.1.1
+        specifier: 10.1.1
         version: 10.1.1(@stryker-mutator/core@10.1.1(@types/node@26.6.12))(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)))
       '@swc/core':
-        specifier: ^1.16.30
+        specifier: 1.16.30
         version: 1.16.30
       '@tailwindcss/vite':
         specifier: 4.3.5
@@ -49,13 +49,13 @@ importers:
         specifier: ^26.6.12
         version: 26.6.12
       dependency-cruiser:
-        specifier: ^18.9.1
+        specifier: 18.9.1
         version: 18.9.1
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
       fast-check:
-        specifier: ^4.11.0
+        specifier: 4.11.0
         version: 4.11.0
       tailwindcss:
         specifier: 4.3.5

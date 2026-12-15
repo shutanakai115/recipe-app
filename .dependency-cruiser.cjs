@@ -1,4 +1,3 @@
-// 層の境界: 決まりを書く src/lib は、DB・サーバー・画面のどれにも依存しない
 module.exports = {
   forbidden: [
     {

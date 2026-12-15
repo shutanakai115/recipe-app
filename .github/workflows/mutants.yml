@@ -1,6 +1,5 @@
 name: mutants
 
-# 決まりのファイルを触ったときだけ流す。テストが本当に落ちるかを確かめる
 on:
   pull_request:
     paths: ['src/lib/members.ts', 'src/lib/members*.test.ts', 'stryker.config.json', 'vitest.spec.config.ts']

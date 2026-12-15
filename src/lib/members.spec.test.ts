@@ -9,11 +9,6 @@ import {
   canRestoreMember,
 } from './members'
 
-// 実行可能仕様: メンバーの決まり
-// 出どころ(2026-12-14 の会話):
-//   「一番最初に招待とかをする人が外す権限だけ持ってる、追加はみんな持ってる」
-//   「メンバーの名前を編集する機能もいらない」→「自分の名前だけは編集できるようにしててもいいかな」
-
 const OWNER = 'm0'
 const as = (memberId: string): Viewer => ({ memberId, ownerId: OWNER })
 
@@ -48,8 +43,6 @@ describe('振る舞い(B)', () => {
   })
 })
 
-// プロパティ(P): 誰がどんな順で操作しても成り立つ性質
-// 家の状態を小さなモデルで持ち、can* が許した操作だけを当てていく
 type House = { active: Set<string>; archived: Set<string>; names: Map<string, string> }
 type Op =
   | { kind: 'archive'; by: string; target: string }
@@ -68,26 +61,24 @@ const house = fc.integer({ min: MIN_MEMBERS, max: MAX_MEMBERS }).map((n): House 
   return { active, archived: new Set(ids.slice(n)), names: new Map(ids.map((id) => [id, id])) }
 })
 
-// 戻り値: 状態が変わったか
-function apply(h: House, o: Op): boolean {
-  if (!h.active.has(o.by)) return false // 外された人は操作できない(端末はログアウト済み)
+function apply(h: House, o: Op) {
+  if (!h.active.has(o.by)) return
   const viewer = as(o.by)
   if (o.kind === 'archive') {
-    if (!h.active.has(o.target) || !canArchiveMember(viewer, o.target).ok) return false
+    if (!h.active.has(o.target) || !canArchiveMember(viewer, o.target).ok) return
     h.active.delete(o.target)
     h.archived.add(o.target)
   } else if (o.kind === 'restore') {
-    if (!h.archived.has(o.target) || !canRestoreMember(viewer, h.active.size).ok) return false
+    if (!h.archived.has(o.target) || !canRestoreMember(viewer, h.active.size).ok) return
     h.archived.delete(o.target)
     h.active.add(o.target)
   } else {
-    if (!canRenameMember(viewer, o.target).ok) return false
+    if (!canRenameMember(viewer, o.target).ok) return
     h.names.set(o.target, o.name)
   }
-  return true
 }
 
-const run = { seed: 20261215, numRuns: 500 } // 固定シード: 同じコミットでは毎回同じ合否になる
+const run = { seed: 20261215, numRuns: 500 }
 
 describe('プロパティ(P)', () => {
   test('P-001: どんな操作の並びのあとでも、持ち主は家に残り、人数は1〜8人', () => {

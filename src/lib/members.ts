@@ -21,7 +21,6 @@ const ONLY_OWNER: Permission = { ok: false, status: 403, error: '家の持ち主
 
 export const isOwner = (viewer: Viewer) => viewer.ownerId === viewer.memberId
 
-// メンバーを外す。持ち主だけができ、持ち主自身は外せない。持ち主が残るので最後の1人も外れない
 export function canArchiveMember(viewer: Viewer, targetId: string): Permission {
   if (!isOwner(viewer)) return ONLY_OWNER
   if (targetId === viewer.ownerId) return { ok: false, status: 409, error: '持ち主は外せません' }

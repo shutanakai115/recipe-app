@@ -8,4 +8,3 @@ worker-configuration.d.ts
 .DS_Store
 .claude/
 .stryker-tmp/
-reports/
