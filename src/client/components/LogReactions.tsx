@@ -10,7 +10,8 @@ export function LogReactions(props: { log: LogEntry; members: Member[]; tags: Ta
     const ids = [...props.log.reactions.map((r) => r.memberId), ...props.log.comments.map((c) => c.memberId)]
     return props.members.filter((m) => ids.includes(m.id))
   }
-  const tagOf = (id: string) => props.tags.find((t) => t.id === id)
+  const tagsOf = (memberId: string) =>
+    props.tags.filter((t) => props.log.reactions.some((r) => r.memberId === memberId && r.tagId === t.id))
   return (
     <Show when={people().length > 0 || props.log.comment}>
       <ul class="mt-1 flex flex-col gap-1" data-reactions>
@@ -18,8 +19,8 @@ export function LogReactions(props: { log: LogEntry; members: Member[]; tags: Ta
           {(member) => (
             <li class="flex flex-wrap items-center gap-1 text-sm" data-reaction-member={member().id}>
               <span class="mr-0.5 text-xs font-semibold text-stone-600">{member().name}</span>
-              <For keyed={(r) => r.tagId} each={props.log.reactions.filter((r) => r.memberId === member().id)}>
-                {(r) => <Show when={tagOf(r().tagId)}>{(tag) => <TagChip tag={tag()} />}</Show>}
+              <For keyed={(t) => t.id} each={tagsOf(member().id)}>
+                {(tag) => <TagChip tag={tag()} />}
               </For>
               <Show when={props.log.comments.find((c) => c.memberId === member().id)}>
                 {(c) => <span class="min-w-0 break-words text-stone-600">「{c().comment}」</span>}

@@ -14,15 +14,16 @@ const dish = (id: string, liked: number, lastCookedOn: string | null) => ({
 
 describe('振る舞い(B)', () => {
   test('B-001: 予定には時間が必ず付く。時間を外した予定は作れず、あとから時間を空にもできない', () => {
-    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1', mealTagId: null })).toMatchObject({ ok: false })
-    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1', mealTagId: '' })).toMatchObject({ ok: false })
-    expect(parsePlanPatch({ mealTagId: null })).toMatchObject({ ok: false })
-    expect(parsePlanPatch({ mealTagId: undefined })).toMatchObject({ ok: false })
+    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1', meal: null })).toMatchObject({ ok: false })
+    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1', meal: '' })).toMatchObject({ ok: false })
+    expect(parsePlanPatch({ meal: null })).toMatchObject({ ok: false })
+    expect(parsePlanPatch({ meal: undefined })).toMatchObject({ ok: false })
   })
 
-  test('B-002: 時間を選ばずに献立に追加すると、時間は家の夕食になる(選ばなかったことをそのまま渡す)', () => {
-    const input = parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1' })
-    expect(input.ok && input.value.mealTagId).toBeUndefined()
+  test('B-002: 時間を選ばずに献立に追加すると、時間は夕食になる。選べばその時間になる', () => {
+    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1' })).toMatchObject({ ok: true, value: { meal: 'dinner' } })
+    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1', meal: 'lunch' })).toMatchObject({ ok: true, value: { meal: 'lunch' } })
+    expect(parsePlanPatch({ meal: 'breakfast' })).toEqual({ ok: true, value: { meal: 'breakfast' } })
   })
 
   test('B-003: 作ったことの無い料理は、リピありが付いていてもおすすめに出ない', () => {

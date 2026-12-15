@@ -52,7 +52,7 @@ describe('買い物リストの移し替え(0010・0011)', () => {
   const afterItems = byId(after.shopping_items!)
 
   test('予定は1件も消えず、listed_at のほかは変わらない', () => {
-    expect(after.meal_plans!.map((p) => omit(p, ['outcome', 'meal_tag_id']))).toEqual(
+    expect(after.meal_plans!.map((p) => omit(p, ['outcome', 'meal']))).toEqual(
       before.meal_plans!.map((p) => omit(p, ['listed_at'])),
     )
   })
@@ -109,23 +109,24 @@ describe('買い物リストの移し替え(0010・0011)', () => {
 })
 
 describe('予定の状態・タグ(0012・0013)', () => {
-  test('家ごとに初めのタグが17個(反応7・品目5・時間5)、決まった順で入る(間食は 0015、反応の名前と残りの3つは 0016)', () => {
+  test('家ごとに初めのタグが12個(反応7・品目5)入り、時間のタグは残らない(反応の名前と残りの3つは 0016、時間は 0018 で列へ)', () => {
     for (const household of after.households!) {
-      const own = after.tags!.filter((t) => t.household_id === household.id).sort((a, b) => Number(a.created_at) - Number(b.created_at))
-      expect(own.map((t) => `${t.kind}:${t.name}`)).toEqual([
-        'reaction:最高', 'reaction:リピあり', 'reaction:苦手', 'reaction:失敗',
-        'reaction:リベンジ', 'reaction:レンジでラクチン', 'reaction:soso',
-        'course:主食', 'course:主菜', 'course:副菜', 'course:汁物', 'course:デザート',
-        'meal:朝食', 'meal:昼食', 'meal:間食', 'meal:夕食', 'meal:夜食',
-      ])
+      const own = after.tags!.filter((t) => t.household_id === household.id)
+      expect(own.map((t) => `${t.kind}:${t.name}`).sort()).toEqual(
+        [
+          'reaction:最高', 'reaction:リピあり', 'reaction:苦手', 'reaction:失敗',
+          'reaction:リベンジ', 'reaction:レンジでラクチン', 'reaction:soso',
+          'course:主食', 'course:主菜', 'course:副菜', 'course:汁物', 'course:デザート',
+        ].sort(),
+      )
+      expect(own.every((t) => Number(t.created_at) > 1_000_000_000_000)).toBe(true)
     }
   })
 
   test('記録と結んだ予定は「予定どおり作った」、ほかは状態なし。どの予定も時間は夕食', () => {
-    const dinner = new Map(after.tags!.filter((t) => t.name === '夕食').map((t) => [t.household_id, t.id]))
     for (const plan of after.meal_plans!) {
       expect(plan.outcome).toBe(plan.cook_log_id === null ? null : 'cooked')
-      expect(plan.meal_tag_id).toBe(dinner.get(plan.household_id))
+      expect(plan.meal).toBe('dinner')
     }
   })
 
@@ -176,9 +177,9 @@ describe('食事(0014)', () => {
   })
 })
 
-describe('時間のタグの固定(0015)', () => {
-  test('どの予定にも時間が付いている', () => {
+describe('時間をタグから外す(0018)', () => {
+  test('どの予定にも時間が付いていて、予定はタグを指さない', () => {
     expect(after.meal_plans!.length).toBeGreaterThan(0)
-    expect(after.meal_plans!.every((p) => p.meal_tag_id !== null)).toBe(true)
+    expect(after.meal_plans!.every((p) => p.meal !== null && !('meal_tag_id' in p))).toBe(true)
   })
 })
