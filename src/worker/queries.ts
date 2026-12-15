@@ -8,7 +8,9 @@ import {
   dishes,
   logComments,
   logReactions,
+  mealFinishes,
   mealPlans,
+  meals,
   members,
   shoppingItems,
   shoppingMarks,
@@ -33,8 +35,9 @@ export type LogEntry = {
   // 前の版の記録のコメント(誰が書いたかは持たない)
   comment: string | null
   photoKey: string | null
-  // この記録と結んだ予定の時間のタグ(献立カードを時間ごとにまとめる)
   mealTagId: string | null
+  mealId: string | null
+  planned: boolean
   // 一人ずつの反応のタグとコメント。メンバーの足した順
   reactions: { memberId: string; tagId: string }[]
   comments: { memberId: string; comment: string }[]
@@ -82,11 +85,14 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
       cookedOn: cookLogs.cookedOn,
       comment: cookLogs.comment,
       photoKey: cookLogs.photoKey,
-      mealTagId: planOfLog.mealTagId,
+      mealTagId: sql<string | null>`case when ${meals.id} is null then ${planOfLog.mealTagId} else ${meals.mealTagId} end`,
+      mealId: cookLogs.mealId,
+      planned: sql<boolean>`${planOfLog.id} is not null`.mapWith(Boolean),
     })
     .from(cookLogs)
     .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
     .leftJoin(planOfLog, eq(planOfLog.cookLogId, cookLogs.id))
+    .leftJoin(meals, eq(meals.id, cookLogs.mealId))
     .where(inHousehold)
     .orderBy(desc(cookLogs.cookedOn), desc(cookLogs.createdAt))
   if (logs.length === 0) return []
@@ -170,7 +176,6 @@ export type DishSummary = {
   nextPlannedOn: string | null
   // 品目のタグ
   courseTagIds: string[]
-  // 記録に付いた反応(タグごとの数)。liked は また食べたい・お気に入りの数、disliked は苦手が付いているか
   reactions: ReactionCount[]
   liked: number
   disliked: boolean
@@ -365,3 +370,35 @@ export function chunkRows<T extends Record<string, unknown>>(rows: T[]): T[][] {
   const size = Math.max(1, Math.floor(D1_MAX_PARAMS / columns))
   return Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => rows.slice(i * size, (i + 1) * size))
 }
+
+export type MealEntry = {
+  id: string
+  date: string
+  mealTagId: string | null
+  startedBy: string | null
+  finishedBy: string[]
+}
+
+export async function listMeals(db: Db, householdId: string, where?: SQL): Promise<MealEntry[]> {
+  const inHousehold = and(eq(meals.householdId, householdId), where)
+  const [rows, finishes] = await Promise.all([
+    db
+      .select({ id: meals.id, date: meals.eatenOn, mealTagId: meals.mealTagId, startedBy: meals.startedBy })
+      .from(meals)
+      .where(inHousehold)
+      .orderBy(asc(meals.eatenOn), asc(meals.createdAt)),
+    db
+      .select({ mealId: mealFinishes.mealId, memberId: mealFinishes.memberId })
+      .from(mealFinishes)
+      .innerJoin(meals, eq(meals.id, mealFinishes.mealId))
+      .where(inHousehold)
+      .orderBy(asc(mealFinishes.finishedAt)),
+  ])
+  const byMeal = groupBy(finishes, (f) => f.mealId, (f) => f.memberId)
+  return rows.map((row) => ({ ...row, finishedBy: byMeal.get(row.id) ?? [] }))
+}
+
+export const deleteEmptyMeals = (db: Db, householdId: string) =>
+  db
+    .delete(meals)
+    .where(and(eq(meals.householdId, householdId), sql`not exists (select 1 from cook_logs l where l.meal_id = ${meals.id})`))
