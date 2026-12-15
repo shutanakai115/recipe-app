@@ -1,17 +1,20 @@
 import { Errored, For, Loading, Show, createMemo, createSignal, flush } from 'solid-js'
 import { type KnownIngredient, suggestIngredients } from '~/lib/ingredient-catalog'
+import { needsReading } from '~/lib/ingredient-reading'
 import { type IngredientRow, ingredientToRow, parseIngredientText } from '~/lib/ingredients'
-import { getIngredientCatalog } from '../api'
+import { getIngredientCatalog, readIngredientsFromText } from '../api'
 import { Icon } from './Icon'
 
 const cell =
   'min-h-11 min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-base outline-none focus:border-brand-500'
 
 // 材料の入力。下の欄に1行ずつ打つ(「豚バラ肉 200g」)と、名前・量・単位に分けて上の表に足す。
-// 複数行を貼ると行ごとに分ける。分けた結果は表で直せる。
+// 何行も貼った・1行に並べた・文章のときは、サーバーの LLM に読ませる(レシピの材料欄や SNS の説明文から貼ったもの)。分けた結果は表で直せる。
 // 名前を打っている間は、その家で前に使った材料を候補に出す。押すと名前と単位を表に足し、量の欄へ移る
 export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows: IngredientRow[]) => void }) {
   const [line, setLine] = createSignal('')
+  const [reading, setReading] = createSignal(false)
+  const [readNote, setReadNote] = createSignal<string | null>(null)
   let root: HTMLDivElement | undefined
 
   const pick = (known: KnownIngredient) => {
@@ -21,10 +24,18 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
     root?.querySelector<HTMLInputElement>('[data-ingredient-row]:last-child input[inputmode="decimal"]')?.focus()
   }
 
-  const addText = (text: string) => {
-    const parsed = parseIngredientText(text).map(ingredientToRow)
+  const addText = async (text: string) => {
+    if (reading() || !text.trim()) return
+    setReadNote(null)
+    let parsed = parseIngredientText(text)
+    if (needsReading(text)) {
+      setReading(true)
+      parsed = await readIngredientsFromText(text)
+      setReading(false)
+      if (parsed.length === 0) return setReadNote('材料が見つかりませんでした。1行ずつ入れてみてください')
+    }
     if (parsed.length === 0) return
-    props.onChange([...props.rows, ...parsed])
+    props.onChange([...props.rows, ...parsed.map(ingredientToRow)])
     setLine('')
   }
 
@@ -91,30 +102,36 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || e.isComposing) return
             e.preventDefault()
-            addText(line())
+            void addText(line())
           }}
           onPaste={(e) => {
             const text = e.clipboardData?.getData('text') ?? ''
             if (!text.includes('\n')) return
             e.preventDefault()
-            addText(text)
+            void addText(text)
           }}
         />
         <button
           type="button"
-          disabled={!line().trim()}
+          disabled={!line().trim() || reading()}
           class="min-h-11 shrink-0 rounded-xl border border-brand-500 px-4 text-sm font-semibold text-brand-600 active:bg-brand-50 disabled:border-stone-300 disabled:text-stone-400"
-          onClick={() => addText(line())}
+          onClick={() => void addText(line())}
         >
           足す
         </button>
       </div>
+      <Show when={reading()}>
+        <p class="text-xs text-stone-500" role="status">
+          材料を読んでいます…
+        </p>
+      </Show>
+      <Show when={readNote()}>{(note) => <p class="text-xs text-amber-800">{note()}</p>}</Show>
       <Errored fallback={null}>
         <Loading fallback={null}>
           <Suggestions typed={line()} listed={props.rows.map((r) => r.name)} onPick={pick} />
         </Loading>
       </Errored>
-      <p class="text-xs text-stone-500">1行ずつ入れると名前・量・単位に分けます。何行かまとめて貼ってもかまいません</p>
+      <p class="text-xs text-stone-500">1行ずつ入れると名前・量・単位に分けます。レシピの材料欄や説明文をまとめて貼ってもかまいません</p>
     </div>
   )
 }

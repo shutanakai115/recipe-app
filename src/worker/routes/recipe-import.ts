@@ -1,4 +1,12 @@
+import { env } from 'cloudflare:workers'
 import { Hono } from 'hono'
+import {
+  INGREDIENT_MODEL,
+  INGREDIENT_READING_PROMPT,
+  INGREDIENT_READING_SCHEMA,
+  INGREDIENT_TEXT_MAX,
+  readIngredientText,
+} from '~/lib/ingredient-reading'
 import { type ImportedRecipe, publicHttpUrl, readRecipePage } from '~/lib/recipe-import'
 import { type AppEnv, jsonBody, requireSession } from '../session'
 
@@ -82,6 +90,34 @@ const parseUrlInput = (raw: unknown) => {
     : { ok: false as const, error: 'リンクが読めませんでした' }
 }
 
+type TextInput = { text: string }
+
+const parseTextInput = (raw: unknown) => {
+  const text = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>).text : undefined
+  if (typeof text !== 'string' || !text.trim()) return { ok: false as const, error: '材料の文がありません' }
+  if (text.length > INGREDIENT_TEXT_MAX) return { ok: false as const, error: `${INGREDIENT_TEXT_MAX}文字までです` }
+  return { ok: true as const, value: { text } }
+}
+
+// 返事の本文(JSON の文字)を返す。無料枠切れ・時間切れは投げて、呼んだ側がルールのパーサーに戻す
+async function askModel(text: string): Promise<unknown> {
+  const result = await env.AI.run(
+    INGREDIENT_MODEL,
+    {
+      messages: [
+        { role: 'system', content: INGREDIENT_READING_PROMPT },
+        { role: 'user', content: text },
+      ],
+      max_tokens: 1500,
+      temperature: 0,
+      reasoning_effort: 'low',
+      response_format: { type: 'json_schema', json_schema: { name: 'ingredients', schema: INGREDIENT_READING_SCHEMA } },
+    },
+    { signal: AbortSignal.timeout(TIMEOUT_MS * 2) },
+  )
+  return (result as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]?.message?.content
+}
+
 // 取れないサイト(Recipe の無いページ・ログインが要るページ・社内のアドレス・時間切れ)は、どれも「取れなかった」と同じ形で返す。
 // GET にすると Service Worker が API の内容として残すので、どちらも POST
 export const importRoutes = new Hono<AppEnv>()
@@ -96,4 +132,14 @@ export const importRoutes = new Hono<AppEnv>()
     const image = await fetchImage(c.req.valid('json').url).catch(() => null)
     if (!image) return c.json({ ok: false as const, error: '画像を取れませんでした' }, 404)
     return c.body(image.bytes, 200, { 'Content-Type': image.type })
+  })
+  // 材料の入力欄の文を名前・量・単位に分ける。LLM が使えないときはルールのパーサーで分けた結果を返す
+  .post('/ingredients', jsonBody<TextInput, TextInput>(parseTextInput), async (c) => {
+    const result = await readIngredientText(c.req.valid('json').text, (text) =>
+      askModel(text).catch((error: unknown) => {
+        console.warn('ingredient reading fell back to rules', error)
+        throw error
+      }),
+    )
+    return c.json({ ok: true as const, ...result }, 200)
   })

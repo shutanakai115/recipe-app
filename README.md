@@ -12,7 +12,7 @@
 
 - Node.js 22.18 以上(`scripts/*.ts` を Node でそのまま動かすため。型注釈を Node が読み飛ばせる版が要る)
 - pnpm 12(このリポジトリは 12.29 で作った)
-- wrangler は devDependency に入っているので、別に入れなくてよい。本番に出すときだけ Cloudflare のアカウントが要る
+- wrangler は devDependency に入っているので、別に入れなくてよい。Cloudflare のアカウントは、本番に出すときと、材料の入力欄で貼った文を分けるとき(`pnpm dev` でも本物の Workers AI を呼ぶ。`pnpm exec wrangler login` で入っておく)に要る
 
 ## ローカルで動かす
 
@@ -44,7 +44,7 @@ seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、
 | `pnpm dev:lan` | 同じ Wi-Fi の端末からも開ける開発サーバー |
 | `pnpm build` | `dist/client`(画面・`sw.js`・`manifest.webmanifest`)と `dist/jisui_log`(Worker)を作る |
 | `pnpm preview` | ビルドしたものを手元の Worker で動かす(PWA を確かめるとき) |
-| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、token・招待・コード・Cookie、家の持ち主とメンバーの操作の権限、写真のキー、カレンダーの日付計算(週・月)、ホーム画面への追加の案内、材料の1行の分割、人数の倍率と丸め、予定から計算する買い物リスト(合計・内訳ごとの印・期間)、予定の状態と前の日の予定を聞く判定、献立に追加するシートのおすすめ、反応の数、タグの検索の組み立てとかなのそろえ方、買い物の印の貯め方と衝突、レシピのページの読み取り(保存したクラシル・白ごはん.com のページ)と取りに行ってよい URL、前に使った材料の候補) |
+| `pnpm test` | vitest(リンク判定、並び替え、入力の検証、token・招待・コード・Cookie、家の持ち主とメンバーの操作の権限、写真のキー、カレンダーの日付計算(週・月)、ホーム画面への追加の案内、材料の1行の分割、人数の倍率と丸め、予定から計算する買い物リスト(合計・内訳ごとの印・期間)、予定の状態と前の日の予定を聞く判定、献立に追加するシートのおすすめ、反応の数、タグの検索の組み立てとかなのそろえ方、買い物の印の貯め方と衝突、レシピのページの読み取り(保存したクラシル・白ごはん.com のページ)と取りに行ってよい URL、前に使った材料の候補、材料の文を LLM に読ませるかの判定と失敗したときのルールのパーサーへの戻し) |
 | `pnpm spec` | `src/lib` のテスト(仕様テストを含む) |
 | `pnpm spec:mutants` | Stryker で `stryker.config.json` の `mutate` のファイルをわざと壊し、テストが全部落ちるかを見る(100% でないと落ちる) |
 | `pnpm spec:arch` | `src/lib` が `src/db`・`src/worker`・`src/client` を import していないかを見る |
@@ -56,6 +56,7 @@ seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、
 | `node scripts/check-icons.ts` | 画面の文字に、絵文字や記号をアイコン代わりに使っていないかを見る(アイコンは `src/client/components/Icon.tsx` の線の SVG) |
 | `pnpm db:ingredients:local` | 前の版の材料(「豚バラ肉 200g」のような1行の文字)を名前・量・単位に分けて書き直す。何度流してもよい(本番は `db:ingredients:remote`) |
 | `pnpm db:seed:local` | local D1 にデモデータを入れ直し、写真を local R2 に入れ、開発用の招待を出す |
+| `node scripts/ingredient-reading-bench/run.ts` | 材料の文を LLM で分ける精度比べ(`cases.ts` の正解の表で、Workers AI のモデルとルールのパーサーを採点する)。`CF_ACCOUNT_ID` と `CF_API_TOKEN`(`pnpm exec wrangler auth token`)が要り、Neuron を使う |
 | `pnpm invite:create` | 家を指定して招待(リンクとコード)を出す。家が無ければ作る(下の「最初の1台」) |
 
 ## ログイン(招待)

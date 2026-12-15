@@ -19,6 +19,8 @@
     }
   ],
   // 記録の写真。ローカルでは vite plugin が .wrangler/state の local R2 を使う
+  // 材料の入力欄の文を名前・量・単位に分ける(src/lib/ingredient-reading.ts)。ローカルの dev でも本物の Workers AI を呼び、Neuron を使う
+  "ai": { "binding": "AI", "remote": true },
   "r2_buckets": [
     {
       "binding": "PHOTOS",
