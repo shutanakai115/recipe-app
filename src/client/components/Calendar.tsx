@@ -1,6 +1,6 @@
 import { Calendar as MonthCalendar, CalendarDay, CalendarGrid, CalendarWeekday, CalendarWeekdays, CalendarWeeks } from '@ui-sdk/solid/calendar'
 import { For, Show, createEffect, createMemo } from 'solid-js'
-import { type CalendarView, addMonths, formatMonth, monthGrid, monthOf, weekDates, weekStart } from '~/lib/calendar'
+import { type CalendarView, addMonths, formatMonth, monthOf, weekDates, weekStart } from '~/lib/calendar'
 import { addDays, formatDay } from '~/lib/dates'
 import { photoUrl } from '~/lib/photos'
 import type { LogEntry, PlanEntry } from '~/worker/queries'
@@ -225,9 +225,21 @@ const weekdayClass = (i: number) =>
 
 type GridProps = { today: string; day: string; minDay?: string; onSelect: (day: string, empty: boolean) => void }
 
+function useDayOf(props: GridProps, months: () => string[]) {
+  const { logsByDay, plansByDay } = useDays(months)
+  return (date: string): Day => ({
+    date,
+    logs: logsByDay().get(date) ?? [],
+    plans: plansByDay().get(date) ?? [],
+    today: props.today,
+    selected: props.day === date,
+    disabled: props.minDay !== undefined && date < props.minDay,
+  })
+}
+
 function WeekGrid(props: GridProps & { start: string }) {
   const dates = () => weekDates(props.start)
-  const { logsByDay, plansByDay } = useDays(() => [monthOf(dates()[0]!), monthOf(dates()[6]!)])
+  const dayOf = useDayOf(props, () => [monthOf(dates()[0]!), monthOf(dates()[6]!)])
   return (
     <div class="grid grid-cols-7 gap-1 text-center text-xs" role="grid" aria-label="週">
       <For each={WEEKDAYS}>
@@ -239,14 +251,7 @@ function WeekGrid(props: GridProps & { start: string }) {
       </For>
       <For each={dates()}>
         {(d) => {
-          const day = () => ({
-            date: d,
-            logs: logsByDay().get(d) ?? [],
-            plans: plansByDay().get(d) ?? [],
-            today: props.today,
-            selected: props.day === d,
-            disabled: props.minDay !== undefined && d < props.minDay,
-          })
+          const day = () => dayOf(d)
           return (
             <button
               type="button"
@@ -270,20 +275,12 @@ function WeekGrid(props: GridProps & { start: string }) {
 }
 
 function MonthGrid(props: GridProps & { month: string }) {
-  const { logsByDay, plansByDay } = useDays(() => [props.month])
-  const dayOf = (date: string) => ({
-    date,
-    logs: logsByDay().get(date) ?? [],
-    plans: plansByDay().get(date) ?? [],
-    today: props.today,
-    selected: props.day === date,
-    disabled: props.minDay !== undefined && date < props.minDay,
-  })
+  const dayOf = useDayOf(props, () => [props.month])
   const select = (date: string) => props.onSelect(date, isEmpty(dayOf(date)))
   return (
     <MonthCalendar
       value={props.day}
-      month={props.month.slice(0, 7)}
+      month={props.month}
       today={props.today}
       min={props.minDay}
       weekStartsOn={0}
