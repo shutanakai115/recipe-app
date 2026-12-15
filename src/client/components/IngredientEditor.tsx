@@ -4,7 +4,7 @@ import { needsReading, splitIngredientText } from '~/lib/ingredient-reading'
 import { type Ingredient, type IngredientRow, ingredientToRow } from '~/lib/ingredients'
 import { getIngredientCatalog } from '../api'
 import { Icon } from './Icon'
-import { IngredientReadSheet } from './IngredientReadSheet'
+import { IngredientReadSheet, type ReadRows } from './IngredientReadSheet'
 
 const cell =
   'min-h-11 min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-base outline-none focus:border-brand-500'
@@ -12,6 +12,7 @@ const cell =
 export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows: IngredientRow[]) => void }) {
   const [line, setLine] = createSignal('')
   const [sheet, setSheet] = createSignal<{ text: string; readNow: boolean } | null>(null)
+  const [readNote, setReadNote] = createSignal<string | null>(null)
   let root: HTMLDivElement | undefined
 
   const pick = (known: KnownIngredient) => {
@@ -23,8 +24,19 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
 
   const addRows = (ingredients: Ingredient[]) => props.onChange([...props.rows, ...ingredients.map(ingredientToRow)])
 
+  const addRead = (read: ReadRows) => {
+    addRows(read.ingredients)
+    const notes = [
+      read.byAi && `AI で${read.ingredients.length}件足しました。量を確かめてください`,
+      read.fromText.length > 0 && `${read.fromText.join('、')}は AI の答えが文と合わなかったので、文のとおりに入れました`,
+      read.discarded.length > 0 && `${read.discarded.join('、')}は文に無かったので入れていません`,
+    ].filter((n) => typeof n === 'string')
+    setReadNote(notes.length > 0 ? `${notes.join('。')}。` : null)
+  }
+
   const addText = async (text: string) => {
     if (!text.trim()) return
+    setReadNote(null)
     if (needsReading(text)) {
       setLine('')
       return setSheet({ text, readNow: true })
@@ -125,15 +137,20 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
           足す
         </button>
       </div>
+      <Show when={readNote()}>
+        {(note) => (
+          <p class="flex items-start gap-1.5 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-800" role="status">
+            <Icon name="sparkles" class="mt-0.5 size-4" />
+            <span class="min-w-0 flex-1">{note()}</span>
+          </p>
+        )}
+      </Show>
       <Show when={sheet()}>
         {(open) => (
           <IngredientReadSheet
             text={open().text}
             readNow={open().readNow}
-            onAdd={(ingredients, leftover) => {
-              addRows(ingredients)
-              setLine(leftover)
-            }}
+            onAdd={addRead}
             onClose={() => setSheet(null)}
           />
         )}

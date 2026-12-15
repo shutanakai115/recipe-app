@@ -37,7 +37,7 @@ function segmentsOf(text: string): string[] {
     if (previous !== undefined && !/\d/.test(previous) && AMOUNT_ONLY.test(line)) joined[joined.length - 1] = `${previous} ${line}`
     else joined.push(line)
   }
-  return joined.flatMap((line) => line.split(SEGMENT).map((s) => s.trim()))
+  return joined.flatMap((line) => line.split(SEGMENT))
 }
 
 const cents = (n: number) => Math.round(n * 100)
@@ -82,7 +82,7 @@ export function isGroundedIn(segment: string, i: Ingredient): boolean {
 
 export type ReadFailure = 'failed' | 'unreadable' | 'ungrounded' | 'tooLong'
 export type ReadResult =
-  | { ok: true; ingredients: Ingredient[]; dropped: string[]; leftover: string }
+  | { ok: true; ingredients: Ingredient[]; fromText: string[]; discarded: string[] }
   | { ok: false; reason: ReadFailure }
 
 export type Ask = (text: string) => Promise<unknown>
@@ -97,16 +97,27 @@ export async function readIngredientText(text: string, ask: Ask): Promise<ReadRe
   const read = readExtracted(raw)
   if (!read) return { ok: false, reason: 'unreadable' }
   const segments = segmentsOf(text)
-  const grounded = (i: Ingredient) => segments.some((segment) => isGroundedIn(segment, i))
-  const ingredients = read.filter(grounded)
-  const dropped = read.filter((i) => !grounded(i))
+  const groundOf = (i: Ingredient) => segments.find((segment) => isGroundedIn(segment, i))
+  const used = new Set(read.map(groundOf))
+  const fromText: string[] = []
+  const discarded: string[] = []
+  const ingredients = read.flatMap((i) => {
+    if (groundOf(i) !== undefined) return [i]
+    const fresh = segments.filter((s) => !used.has(s) && compact(s).includes(compact(i.name)))
+    if (fresh.length === 0) {
+      discarded.push(i.name)
+      return []
+    }
+    fromText.push(i.name)
+    for (const s of fresh) used.add(s)
+    return fresh.flatMap(parseIngredientText)
+  })
   if (read.length > 0 && ingredients.length === 0) return { ok: false, reason: 'ungrounded' }
-  const leftover = [...new Set(dropped.flatMap((i) => segments.filter((s) => compact(s).includes(compact(i.name)))))]
-  return { ok: true, ingredients, dropped: dropped.map((i) => i.name), leftover: leftover.join('／') }
+  return { ok: true, ingredients, fromText, discarded }
 }
 
 export async function splitIngredientText(text: string, ask: Ask | null): Promise<ReadResult> {
-  if (!ask || !needsReading(text)) return { ok: true, ingredients: parseIngredientText(text), dropped: [], leftover: '' }
+  if (!ask || !needsReading(text)) return { ok: true, ingredients: parseIngredientText(text), fromText: [], discarded: [] }
   if (text.length > INGREDIENT_TEXT_MAX) return { ok: false, reason: 'tooLong' }
   return readIngredientText(text, ask)
 }
