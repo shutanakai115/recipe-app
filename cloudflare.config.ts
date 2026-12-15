@@ -18,7 +18,6 @@ export default defineConfig({
       PHOTOS: bindings.r2({
         name: 'jisui-log-photos',
       }),
-      // remote: local dev also calls the real Workers AI and spends Neurons
       AI: bindings.ai({
         dev: { remote: true },
       }),
