@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { test } from '@e2e-dev/web'
 import { expect } from 'e2e'
 
-// pnpm db:seed:local writes a fresh invite for the demo household on every run
 function seedInviteToken() {
   const text = readFileSync('.wrangler/seed-invite.txt', 'utf8')
   const token = /\/join\?t=([\w-]+)/.exec(text)?.[1]
