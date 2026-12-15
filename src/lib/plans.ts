@@ -2,10 +2,8 @@ import { daysBetween, isIsoDate } from './dates'
 import { type Validation, parseDishName } from './log-input'
 
 export const SUGGEST_MIN_DAYS = 14
-// その日の前後この日数に同じ料理の予定があれば、おすすめに出さない
 export const SUGGEST_PLAN_GAP = 7
 
-// その日までに14日以上作っておらず、その日の前後7日に予定(作らなかった・別の料理を作った予定は除く)の無い料理。
 export function suggestDishes<
   T extends { id: string; name: string; liked: number; disliked: boolean; lastCookedOn: string | null },
 >(dishes: T[], plans: { dishId: string; plannedOn: string }[], date: string): T[] {
@@ -19,7 +17,7 @@ export function suggestDishes<
       (d) =>
         d.liked > 0 &&
         !d.disliked &&
-        // Stryker disable next-line ConditionalExpression: null のままでも daysBetween が NaN になり、出ないのは変わらない
+        // Stryker disable next-line ConditionalExpression: daysBetween(null, date) is NaN, so the dish is excluded anyway
         d.lastCookedOn !== null &&
         daysBetween(d.lastCookedOn, date) >= SUGGEST_MIN_DAYS &&
         !nearby.has(d.id),
@@ -32,21 +30,17 @@ export function suggestDishes<
     )
 }
 
-// 予定の状態。outcome が空ならまだ決まっていない
 export const OUTCOMES = ['cooked', 'other', 'skipped'] as const
 export type Outcome = (typeof OUTCOMES)[number]
 export type PlanStatus = Outcome | 'pending'
 
 export const planStatus = (plan: { outcome: Outcome | null }): PlanStatus => plan.outcome ?? 'pending'
 
-// 「作らなかった」「別の料理を作った(記録しなかった)」は取り消して、まだ決まっていない予定に戻せる。
-// 記録のある予定は、記録を消すと戻る
 export const canUndoOutcome = (plan: { outcome: Outcome | null; cookLogId: string | null }) =>
   plan.outcome !== null && plan.cookLogId === null
 
 export const ASK_DAYS = 7
 
-// 「作らなかった」の「やめる」。今日より先の予定は消し、今日までの予定は「作らなかった」として残す(カレンダーに残る)
 export const skipKind = (plannedOn: string, today: string): 'delete' | 'skipped' =>
   plannedOn > today ? 'delete' : 'skipped'
 
@@ -54,7 +48,6 @@ export const SERVINGS_MAX = 20
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
-// 人数(予定の人数・料理が何人分か)。1〜20 の整数
 export function parseServings(raw: unknown): Validation<number> {
   if (!Number.isInteger(raw) || (raw as number) < 1 || (raw as number) > SERVINGS_MAX) {
     return { ok: false, error: `人数は1〜${SERVINGS_MAX}人で入れてください` }
@@ -62,7 +55,6 @@ export function parseServings(raw: unknown): Validation<number> {
   return { ok: true, value: raw as number }
 }
 
-// 料理は id(今ある料理)か名前(新しい名前なら料理も作る)で指す。servings を省くと、家の外していないメンバーの数になる
 export type SavePlanInput = { plannedOn: string; dishId?: string; name?: string; servings?: number; mealTagId?: string }
 
 export type ValidPlan = {

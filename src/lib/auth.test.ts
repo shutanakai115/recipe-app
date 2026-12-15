@@ -107,7 +107,6 @@ describe('招待コード', () => {
   })
 
   test('偏りが出るバイトは飛ばし、足りなければ null', () => {
-    // 248 以上は飛ばす。0 は A、30 は 9、31 は A に戻る
     expect(pickInviteCode(new Uint8Array([255, 248, 0, 30, 31, 0, 0, 0, 0, 0]))).toBe('A9AAAAAA')
     expect(pickInviteCode(new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255, 255]))).toBeNull()
   })

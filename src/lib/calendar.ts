@@ -1,7 +1,5 @@
 import { addDays, isIsoDate } from './dates'
 
-// 月は 'YYYY-MM'。日付の計算はすべて UTC の暦で行い、端末のタイムゾーンに左右されないようにする
-
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
 export function isMonth(value: unknown): value is string {
@@ -29,7 +27,6 @@ export function daysInMonth(month: string): number {
   return m === 2 && isLeapYear(year) ? 29 : DAYS[m - 1]!
 }
 
-// 0 = 日曜
 export function firstWeekday(month: string): number {
   const { year, month: m } = parts(month)
   return new Date(Date.UTC(year, m - 1, 1)).getUTCDay()
@@ -41,12 +38,10 @@ export function addMonths(month: string, delta: number): string {
   return `${String(Math.floor(index / 12)).padStart(4, '0')}-${pad((index % 12) + 1)}`
 }
 
-// 月の日付の範囲。to は翌月1日(含まない)。cooked_on の文字列比較に使う
 export function monthRange(month: string) {
   return { from: `${month}-01`, to: `${addMonths(month, 1)}-01` }
 }
 
-// 日曜始まりの週の並び。月の外のマスは null
 export function monthGrid(month: string): (string | null)[][] {
   const cells: (string | null)[] = Array.from({ length: firstWeekday(month) }, () => null)
   for (let day = 1; day <= daysInMonth(month); day++) cells.push(`${month}-${pad(day)}`)
@@ -61,7 +56,6 @@ export function formatMonth(month: string): string {
   return `${year}年${m}月`
 }
 
-// 日曜始まりの週の最初の日
 export function weekStart(day: string): string {
   return addDays(day, -new Date(`${day}T00:00:00Z`).getUTCDay())
 }
@@ -70,7 +64,6 @@ export function weekDates(start: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i))
 }
 
-// 月をめくったときの日。同じ日にち(無ければその月の最後の日)、今月に戻ったら今日
 export function shiftMonth(day: string, delta: number, today: string): string {
   const month = addMonths(monthOf(day), delta)
   if (month === monthOf(today)) return today
@@ -81,7 +74,6 @@ export function shiftMonth(day: string, delta: number, today: string): string {
 export const CALENDAR_VIEWS = ['week', 'month'] as const
 export type CalendarView = (typeof CALENDAR_VIEWS)[number]
 
-// トップの URL。?day= が無ければ今日、?view= が無ければ週
 export function parseHomeSearch(search: Record<string, unknown>, today: string) {
   const day = isIsoDate(search.day) ? search.day : today
   const view: CalendarView = search.view === 'month' ? 'month' : 'week'
