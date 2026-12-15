@@ -9,7 +9,6 @@ const QUICK_DAYS = 7
 const dayLabel = (d: string, today: string) =>
   d === today ? `今日 ${formatDay(d)}` : d === addDays(today, 1) ? `明日 ${formatDay(d)}` : formatDay(d)
 
-// 料理が決まっていて、日を選んで献立に追加する(料理の一覧・詳細)。人数は家の人数で入り、あとで変えられる
 export function PickDaySheet(props: {
   dishId: string
   dishName: string
@@ -22,7 +21,6 @@ export function PickDaySheet(props: {
   )
 }
 
-// 日を選んで献立に追加する中身。料理の登録のあとはシートを重ねずにこれをその場に出す
 export function PickDay(props: { dishId: string; onDone: (date: string) => void }) {
   const today = localToday()
   const quickDays = Array.from({ length: QUICK_DAYS }, (_, i) => addDays(today, i))

@@ -17,9 +17,6 @@ import { LikedCount, TagPicker } from './Tags'
 
 const SUGGEST_SHOWN = 3
 
-// その日の献立に料理を追加するシート。どの日の「献立に追加」からも、空の日を押しても同じこれを開く。
-// 上から時間(初めは夕食)、「おすすめ」、検索(言葉とタグ)、全部の料理(並びを選べる)。
-// 検索した名前が無ければ、新しい料理として追加できる。1回押せば追加する
 export function PlaceDishSheet(props: { date: string; onClose: () => void }) {
   return (
     <Sheet title={`${formatDay(props.date)}の献立に追加`} onClose={props.onClose}>
@@ -55,7 +52,6 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     return Array.from({ length: SUGGEST_SHOWN }, (_, i) => list[(offset() + i) % list.length]!)
   })
 
-  // ほかの候補: カードを裏返すように1枚ずつめくって、次の数品に替える
   const nextSuggestions = async () => {
     const cards = [...(suggestList?.querySelectorAll<HTMLElement>('[data-suggest]') ?? [])]
     const out = cards.map((card, i) =>
@@ -79,14 +75,13 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     )
   }
 
-  // 今ある料理は id で、新しい名前は名前で追加する
   const place = async (dish: { dishId: string } | { name: string }) => {
     if (busy()) return
     setBusy(true)
     setError(null)
     try {
       await send(() =>
-        client.api.plans.$post({ json: { plannedOn: props.date, mealTagId: meal()[0] ?? null, ...dish } }),
+        client.api.plans.$post({ json: { plannedOn: props.date, mealTagId: meal()[0], ...dish } }),
       )
       props.onDone()
     } catch (e) {
@@ -100,7 +95,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
 
   return (
     <div class="flex flex-col gap-4">
-      <TagPicker kind="meal" multiple={false} selected={meal()} onChange={setMeal} label="時間" />
+      <TagPicker kind="meal" multiple={false} required selected={meal()} onChange={setMeal} label="時間" />
 
       <Show when={!searching() && data().suggestions.length > 0}>
         <section aria-label="おすすめ">
@@ -117,7 +112,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
             </Show>
           </div>
           <p class="mb-2 text-xs text-stone-500">
-            また食べたいかお気に入りが付いていて苦手の無い、2週間以上作っていない・前後1週間に予定の無い料理
+            リピありか最高が付いていて苦手の無い、2週間以上作っていない・前後1週間に予定の無い料理
           </p>
           <ul ref={(el) => (suggestList = el)} class="flex flex-col gap-2 [perspective:700px]">
             <For keyed={(item) => item.id} each={shown()}>
@@ -152,7 +147,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
           onText={setQuery}
           tagIds={tagIds()}
           onTags={setTagIds}
-          placeholder="料理名・材料・メモ・コメント・新しい名前"
+          placeholder="料理名・材料・作り方・コメント・新しい名前"
         />
         <Show when={q() && !exact()}>
           <button
@@ -204,7 +199,6 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
   )
 }
 
-// 料理の写真(記録の写真、無ければ料理の写真)。無ければ頭文字。行ごと押すと追加するので、写真は押せない飾り
 function ChoiceThumb(props: { dish: DishSummary; class: string }) {
   return (
     <Show

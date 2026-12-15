@@ -1,21 +1,17 @@
 import { Errored, For, Loading, Show, createMemo, createSignal, flush } from 'solid-js'
 import { type KnownIngredient, suggestIngredients } from '~/lib/ingredient-catalog'
-import { INGREDIENT_TEXT_MAX, needsReading } from '~/lib/ingredient-reading'
-import { type IngredientRow, ingredientToRow, parseIngredientText } from '~/lib/ingredients'
-import { getIngredientCatalog, readIngredientsFromText } from '../api'
+import { INGREDIENT_TEXT_MAX, needsReading, splitIngredientText } from '~/lib/ingredient-reading'
+import { type IngredientRow, ingredientToRow } from '~/lib/ingredients'
+import { askIngredientModel, getIngredientCatalog } from '../api'
 import { Icon } from './Icon'
 
 const cell =
   'min-h-11 min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-base outline-none focus:border-brand-500'
 
-// 材料の入力。下の欄に1行ずつ打つ(「豚バラ肉 200g」)と、名前・量・単位に分けて上の表に足す。
-// 何行も貼った・1行に並べた・文章のときは、サーバーの LLM に読ませる(レシピの材料欄や SNS の説明文から貼ったもの)。分けた結果は表で直せる。
-// 名前を打っている間は、その家で前に使った材料を候補に出す。押すと名前と単位を表に足し、量の欄へ移る
 export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows: IngredientRow[]) => void }) {
   const [line, setLine] = createSignal('')
   const [reading, setReading] = createSignal(false)
   const [readNote, setReadNote] = createSignal<string | null>(null)
-  // LLM が読めなかった文。何行も貼った文は1行の入力欄に戻せないので、ここに持って「もう一度読む」で使う
   const [unread, setUnread] = createSignal<string | null>(null)
   let root: HTMLDivElement | undefined
 
@@ -30,27 +26,20 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
     if (reading() || !text.trim()) return
     setReadNote(null)
     setUnread(null)
-    const parsed = parseIngredientText(text)
-    if (needsReading(text)) {
-      if (text.length > INGREDIENT_TEXT_MAX) return setReadNote(`一度に読めるのは${INGREDIENT_TEXT_MAX}文字までです。材料のところだけにしてください`)
-      setReading(true)
-      const read = await readIngredientsFromText(text)
-      setReading(false)
-      if (!read) {
-        setUnread(text)
-        return setReadNote('いまは自動で分けられませんでした。少したってからもう一度読むか、1行に1つずつ入れてください')
-      }
-      if (read.ingredients.length === 0) return setReadNote('材料が見つかりませんでした。1行ずつ入れてみてください')
-      props.onChange([...props.rows, ...read.ingredients.map(ingredientToRow)])
-      setLine(read.leftover)
-      if (read.dropped.length > 0) {
-        setReadNote(`${read.dropped.join('、')}は文と合わなかったので足していません。入力欄を直して足してください`)
-      }
-      return
+    setReading(needsReading(text))
+    const read = await splitIngredientText(text, askIngredientModel)
+    setReading(false)
+    if (!read.ok) {
+      if (read.reason === 'tooLong') return setReadNote(`一度に読めるのは${INGREDIENT_TEXT_MAX}文字までです。材料のところだけにしてください`)
+      setUnread(text)
+      return setReadNote('いまは自動で分けられませんでした。少したってからもう一度読むか、1行に1つずつ入れてください')
     }
-    if (parsed.length === 0) return
-    props.onChange([...props.rows, ...parsed.map(ingredientToRow)])
-    setLine('')
+    if (read.ingredients.length === 0) return setReadNote('材料が見つかりませんでした。1行ずつ入れてみてください')
+    props.onChange([...props.rows, ...read.ingredients.map(ingredientToRow)])
+    setLine(read.leftover)
+    if (read.dropped.length > 0) {
+      setReadNote(`${read.dropped.join('、')}は文と合わなかったので足していません。入力欄を直して足してください`)
+    }
   }
 
   const update = (index: number, patch: Partial<IngredientRow>) =>

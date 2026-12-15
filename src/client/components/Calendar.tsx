@@ -11,11 +11,9 @@ import { dishInitial } from './LinkBadge'
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土']
 
-// 指を動かしたとみなす距離と、離したときに隣へ進む距離(幅に対する割合)・速さ(px/ms)
 const DRAG_START_PX = 8
 const FLIP_RATIO = 0.22
 const FLIP_SPEED = 0.4
-// 隣より先へ引っぱったぶんは、0.3 倍しか動かさない(端は重く)
 const OVERDRAG = 0.3
 const REST = 'translateX(-100%)'
 
@@ -25,8 +23,6 @@ function groupByDay<T>(items: T[], dayOf: (item: T) => string) {
   return byDay
 }
 
-// トップのカレンダー。週と月を切り替えられ、指でめくるか矢印で前後へ進む。
-// めくると選んでいる日も一緒に進み(週は7日、月は同じ日にち)、見出しと上の献立カードが同時に替わる
 export function Calendar(props: {
   day: string
   today: string
@@ -34,8 +30,8 @@ export function Calendar(props: {
   onSelect: (day: string, empty: boolean) => void
   onView: (view: CalendarView) => void
   onFlip: (dir: -1 | 1) => void
+  minDay?: string
 }) {
-  // 3枚(前・今・次)の頭。週は日曜の日付、月は 'YYYY-MM'
   const center = () => (props.view === 'week' ? weekStart(props.day) : monthOf(props.day))
   const pages = createMemo(() => {
     const c = center()
@@ -55,7 +51,6 @@ export function Calendar(props: {
   let drag: { x: number; y: number; t: number; dx: number; moving: boolean } | null = null
   let swallowClick = false
 
-  // 頭が変わると3枚の並びが1つずれるので、同じ描画で真ん中に戻す
   createEffect(
     () => `${props.view}:${center()}`,
     () => {
@@ -92,7 +87,6 @@ export function Calendar(props: {
     const mx = e.clientX - drag.x
     if (!drag.moving) {
       if (Math.abs(mx) < DRAG_START_PX) return
-      // 縦に動かしたらスクロールに任せる
       if (Math.abs(e.clientY - drag.y) > Math.abs(mx)) {
         drag = null
         return
@@ -121,7 +115,7 @@ export function Calendar(props: {
     void snap(-width + current.dx, dir)
   }
 
-  // めくった指を離したときのクリックで日が選ばれないようにする
+  // Browsers still fire click when a pointer drag ends
   const swallow = (el: HTMLDivElement) => {
     viewport = el
     el.addEventListener(
@@ -204,9 +198,9 @@ export function Calendar(props: {
                 <Boundary>
                   <Show
                     when={props.view === 'week'}
-                    fallback={<MonthGrid month={page} today={props.today} day={props.day} onSelect={props.onSelect} />}
+                    fallback={<MonthGrid month={page} today={props.today} day={props.day} minDay={props.minDay} onSelect={props.onSelect} />}
                   >
-                    <WeekGrid start={page} today={props.today} day={props.day} onSelect={props.onSelect} />
+                    <WeekGrid start={page} today={props.today} day={props.day} minDay={props.minDay} onSelect={props.onSelect} />
                   </Show>
                 </Boundary>
               </div>
@@ -218,7 +212,6 @@ export function Calendar(props: {
   )
 }
 
-// 月ごとの記録と予定(週が月をまたぐときは2か月分読む)
 function useDays(months: () => string[]) {
   const data = createMemo(() => Promise.all([...new Set(months())].map((m) => getDays(m))))
   const logsByDay = createMemo(() => groupByDay(data().flatMap((d) => d.logs), (l) => l.cookedOn))
@@ -241,7 +234,7 @@ function Weekdays() {
   )
 }
 
-type GridProps = { today: string; day: string; onSelect: (day: string, empty: boolean) => void }
+type GridProps = { today: string; day: string; minDay?: string; onSelect: (day: string, empty: boolean) => void }
 
 function WeekGrid(props: GridProps & { start: string }) {
   const dates = () => weekDates(props.start)
@@ -257,6 +250,7 @@ function WeekGrid(props: GridProps & { start: string }) {
             plans={plansByDay().get(d) ?? []}
             today={props.today}
             selected={props.day === d}
+            disabled={props.minDay !== undefined && d < props.minDay}
             onSelect={props.onSelect}
           />
         )}
@@ -280,6 +274,7 @@ function MonthGrid(props: GridProps & { month: string }) {
                 plans={plansByDay().get(d()) ?? []}
                 today={props.today}
                 selected={props.day === d()}
+                disabled={props.minDay !== undefined && d() < props.minDay}
                 onSelect={props.onSelect}
               />
             )}
@@ -290,14 +285,13 @@ function MonthGrid(props: GridProps & { month: string }) {
   )
 }
 
-// 写真のある日はその日の写真(複数あれば最初の1枚)、写真が無ければ料理名の頭文字を出す。
-// 記録の無い日の、状態の決まっていない予定は点線の枠で出す。過ぎた日の予定と、作らなかった予定は薄く消し線で出す
 function DayCell(props: {
   date: string
   logs: LogEntry[]
   plans: PlanEntry[]
   today: string
   selected: boolean
+  disabled: boolean
   onSelect: (day: string, empty: boolean) => void
 }) {
   const photoKey = () => props.logs.find((l) => l.photoKey)?.photoKey ?? null
@@ -324,10 +318,12 @@ function DayCell(props: {
       aria-current={isToday() ? 'date' : undefined}
       aria-selected={props.selected ? 'true' : 'false'}
       data-day={props.date}
+      disabled={props.disabled}
       data-has-photo={photoKey() ? '' : undefined}
       data-plan={planOnly() ? (missed() ? 'missed' : 'planned') : undefined}
       class={[
         'relative flex aspect-square min-h-11 flex-col overflow-hidden rounded-lg border',
+        props.disabled ? 'opacity-40' : '',
         props.selected
           ? 'border-brand-600 ring-2 ring-brand-500'
           : planOnly()

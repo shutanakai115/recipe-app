@@ -4,7 +4,6 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/worker/index.ts",
-  // 画面は SPA。知らないパスは index.html を返し、/api/* と /photos/* だけ Worker に渡す
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/photos/*"]
@@ -13,13 +12,11 @@
     {
       "binding": "DB",
       "database_name": "jisui-log",
-      // 本番の D1 の id
       "database_id": "7c750005-c621-4dcc-8ea4-82528063ecd8",
       "migrations_dir": "drizzle"
     }
   ],
-  // 記録の写真。ローカルでは vite plugin が .wrangler/state の local R2 を使う
-  // 材料の入力欄の文を名前・量・単位に分ける(src/lib/ingredient-reading.ts)。ローカルの dev でも本物の Workers AI を呼び、Neuron を使う
+  // remote: local dev also calls the real Workers AI and spends Neurons
   "ai": { "binding": "AI", "remote": true },
   "r2_buckets": [
     {

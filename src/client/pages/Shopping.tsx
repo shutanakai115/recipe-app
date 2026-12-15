@@ -29,16 +29,12 @@ const ranges: { value: ShoppingRange; label: string }[] = [
   { value: 'all', label: '全部' },
 ]
 
-// 買い物リスト。今日以降のまだ作っていない予定の材料(人数分に計算し直して合計した物)と、手で足した物。
-// 料理ごとのまとまりと「その他」、買った物は下の「買った物」へ沈み、家にある物は「家にある物」にたたむ。
-// 印はオフラインでも付けられ、端末に貯めてつながったら送る
 export function ShoppingPage() {
   const data = createMemo(() => getShopping())
   const shown = createMemo(() => arrangeShopping(shoppingRows(data(), pendingMarks(), shoppingRange())))
   const left = () => shown().groups.reduce((n, g) => n + g.items.length, 0)
   const waiting = () => pendingMarks().length > 0 && !online()
   const [text, setText] = createSignal('')
-  // 手で足す欄は「品目を足す」を押したときだけ出す(いつも出ていると検索の欄と間違えやすい)
   const [adding, setAdding] = createSignal(false)
   const [sending, setSending] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
@@ -211,7 +207,6 @@ export function ShoppingPage() {
   )
 }
 
-// まとまりの見出し。1つの料理のまとまりは、その料理の詳細へ開ける
 function GroupHeading(props: { group: ShoppingGroup<ShoppingRow> }) {
   return (
     <Show
@@ -233,7 +228,6 @@ function GroupHeading(props: { group: ShoppingGroup<ShoppingRow> }) {
   )
 }
 
-// 1行。行を押すと「買った」(買った物・家にある物はまだに戻す)、右の「家にある」で家にある物へ
 function ItemRow(props: { row: ShoppingRow; waiting: boolean; onMark: (row: ShoppingRow, state: MarkState) => void }) {
   const done = () => props.row.state !== 'need'
   return (

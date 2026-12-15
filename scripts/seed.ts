@@ -1,9 +1,3 @@
-// デモの家を作り直す SQL を .wrangler/seed.sql に書き出す。
-// 写真は単色の JPEG を .wrangler/seed-photos/ に書き、R2 に入れる一覧を .wrangler/seed-photos.json に書く。
-// 先にデモの家の行を全部消してから入れ、写真のキーも固定なので、何度流しても同じ中身になる。
-// 日付は流した日の「今日」から数えた日数で振る。
-// 開発用の招待(リンクとコード)も作り、.wrangler/seed-invite.txt に書く。招待だけは流すたびに新しくなる
-//   SEED_ORIGIN=http://localhost:3212 pnpm db:seed:local   (招待 URL の頭。省略時は http://localhost:3210)
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { formatInviteCode } from '../src/lib/auth.ts'
 import { lineKey, parseIngredientText } from '../src/lib/ingredients.ts'
@@ -28,29 +22,19 @@ const PHOTO_DIR = '.wrangler/seed-photos'
 type SeedDish = {
   name: string
   url: string | null
-  // 何人分のレシピか(省くと2人分)
   servings?: number
-  // 1行の文字で書き、画面と同じ関数(parseIngredientText)で名前・量・単位に分けて入れる
   ingredients: string[]
   memo: string | null
-  // 品目のタグ(主食・主菜など)
   courses: string[]
-  // [何日前, わたしの反応, パートナーの反応, わたしのコメント, パートナーのコメント, 写真の色]
   logs: [number, string[], string[], string | null, string | null, string?][]
-  // 前の版の記録のコメント(誰が書いたか持たない)。[記録の番号(この料理の中で0から), コメント]
   legacyComment?: [number, string]
 }
 
-const FAV = 'お気に入り'
-const AGAIN = 'また食べたい'
+const FAV = '最高'
+const AGAIN = 'リピあり'
 const NG = '苦手'
 const FAIL = '失敗'
 
-// 並び替えごとに先頭が変わるように振ってある
-//   liked: 麻婆豆腐(また食べたい・お気に入りが一番多い) / count: 鶏むね肉の照り焼き(7回) / stale: 肉じゃが(85日前)
-//   今日のおすすめ: 豚汁・ナスの揚げびたし(親子丼は苦手が付いている。肉じゃが・鮭・カレーは前後7日に予定がある)
-//   回鍋肉は記録0件(未記録)で、どの並びでも末尾
-//   写真は直近の記録を中心に7件。日別のカレンダーの今月にも写真のマスが出る
 const seedDishes: SeedDish[] = [
   {
     name: '鶏むね肉の照り焼き',
@@ -184,7 +168,6 @@ function daysAgo(days: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-// 作った人は記録の番号で振る。4件に1件は作った人なし
 function cooksOf(logNumber: number): string[] {
   const [mine, partners] = [MEMBERS[0]!.id, MEMBERS[1]!.id]
   return [[mine, partners], [mine], [partners], []][logNumber % 4]!
@@ -209,11 +192,9 @@ const lines: string[] = [
   `INSERT INTO members (id, household_id, name, sort_order, created_at) VALUES ${MEMBERS.map(
     (m, i) => `(${q(m.id)}, ${q(HOUSEHOLD)}, ${q(m.name)}, 0, ${i})`,
   ).join(', ')};`,
-  // 家の持ち主は最初のメンバー(わたし)
   `UPDATE households SET owner_member_id = ${q(MEMBERS[0]!.id)} WHERE id = ${q(HOUSEHOLD)};`,
 ]
 
-// 初めのタグ。id は「t_demo_<種類>_<番号>」で固定し、記録や料理から名前で引く
 const tagIds = new Map<string, string>()
 TAG_KINDS.flatMap((kind) => DEFAULT_TAGS[kind].map((name) => ({ kind, name }))).forEach(({ kind, name }, i) => {
   const id = `t_demo_${kind}_${i + 1}`
@@ -236,7 +217,6 @@ rmSync(PHOTO_DIR, { recursive: true, force: true })
 mkdirSync(PHOTO_DIR, { recursive: true })
 const photoObjects: { key: string; file: string }[] = []
 
-// 4:3 の横長。サムネイルも同じ色で、長辺だけ短くする
 function writePhoto(logId: string, color: string): string {
   const photoKey = newPhotoKey(HOUSEHOLD, logId, 'seed')
   const sizes = [
@@ -297,10 +277,6 @@ if (seedDishes.length !== 10 || logCount !== 30) {
   throw new Error(`料理10件・記録30件のはずが ${seedDishes.length} 件・${logCount} 件`)
 }
 
-// 献立の予定。[id, 何日前(負なら先), 料理の番号, 人数, 時間, 状態, 結ぶ記録]
-//   今日: 朝食に親子丼(1人分)・夕食に豚の生姜焼き / 明日: 回鍋肉(記録0件の料理) / 3日後の鮭・5日後の肉じゃが(3人分)
-//   昨日のカレーライスは状態が付いていない(今日の献立カードの上で聞く)
-//   2日前の親子丼は作らなかった、3日前のナスの揚げびたしは別の料理を作って記録しなかった、6日前の麻婆豆腐は予定どおり作った
 const seedPlans: [string, number, number, number, string, 'cooked' | 'other' | 'skipped' | null, string | null][] = [
   ['p_demo_01', 0, 2, 2, '夕食', null, null],
   ['p_demo_02', -1, 10, 2, '夕食', null, null],
@@ -319,11 +295,9 @@ seedPlans.forEach(([id, ago, dish, servings, meal, outcome, logId], i) => {
   )
 })
 
-// 材料の key の区切り(\x01)は、SQL の文字には char(1) で書く
+// SQLite string literals have no escapes, so \x01 is spliced in as char(1)
 const sqlKey = (key: string) => q(key).replace(/\u0001/g, "' || char(1) || '")
 
-// 買い物リストの印。予定の材料は予定から計算するので、印だけを入れる。[予定, 材料の名前, 単位, 量があるか, 印]
-//   明日の回鍋肉の豚バラ肉は買った、塩こしょうは家にある
 const seedMarks: [string, string, string | null, boolean, 'bought' | 'home'][] = [
   ['p_demo_02', '豚バラ肉', 'g', true, 'bought'],
   ['p_demo_02', '塩こしょう', '少々', false, 'home'],
@@ -334,7 +308,6 @@ seedMarks.forEach(([planId, name, unit, hasAmount, state], i) => {
   )
 })
 
-// 手で足した物。[名前, 買ったか]。時刻は固定の小さな値にして、何度流しても同じ並びにする
 const seedItems: [string, boolean][] = [
   ['牛乳', false],
   ['卵', true],

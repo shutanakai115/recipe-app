@@ -21,7 +21,6 @@ export class ApiError extends Error {
 
 export const OFFLINE_MESSAGE = 'オフラインなので送れませんでした。つながるところでもう一度送ってください'
 
-// 401 を受けたら「招待リンクから開いてください」の画面に切り替える
 export const [signedOut, setSignedOut] = createSignal(false)
 
 type OkBody<R> = R extends ClientResponse<infer T, infer S, 'json'>
@@ -35,7 +34,6 @@ async function readError(res: Response): Promise<string> {
   return typeof body?.error === 'string' ? body.error : 'うまくいきませんでした。もう一度試してください'
 }
 
-// API を呼んで、成功のときの本体を返す。失敗はどれも ApiError(画面にはその message を出す)
 export async function call<R extends ClientResponse<unknown, number, 'json'>>(
   request: Promise<R>,
 ): Promise<OkBody<R>> {
@@ -53,8 +51,6 @@ export async function call<R extends ClientResponse<unknown, number, 'json'>>(
   return (await res.json()) as OkBody<R>
 }
 
-// 書き込み。オフラインなら送る前に断る(後で送る仕組みは無い)。通ったら画面の読み込みを全部やり直す。
-// 書いたあとに別の画面へ移るときは、今の画面を読み直さないよう revalidate: false にする
 export async function send<R extends ClientResponse<unknown, number, 'json'>>(
   request: () => Promise<R>,
   options: { revalidate?: boolean } = {},
@@ -68,7 +64,6 @@ export async function send<R extends ClientResponse<unknown, number, 'json'>>(
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'うまくいきませんでした。もう一度試してください'
 
-// 画面の下に数秒だけ出すお知らせ。その場に書く欄の無い操作(削除など)の失敗に使う
 export const [notice, setNotice] = createSignal<string | null>(null)
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 export function showNotice(message: string) {
@@ -104,10 +99,14 @@ export const getPlan = query(
   'plan',
 )
 
-// 前の日までの、状態の付いていない予定。date は画面の今日
-export const getPlansToAsk = query(
-  (date: string) => call(client.api.plans['to-ask'].$get({ query: { date } })),
-  'plans-to-ask',
+export const getMealsToAsk = query(
+  (date: string) => call(client.api.meals['to-ask'].$get({ query: { date } })),
+  'meals-to-ask',
+)
+
+export const getMeal = query(
+  (id: string) => call(client.api.meals[':id'].$get({ param: { id } })),
+  'meal',
 )
 
 export const getTags = query(() => call(client.api.tags.$get()), 'tags')
@@ -116,24 +115,17 @@ export const getShopping = query(() => call(client.api.shopping.$get()), 'shoppi
 
 export const getIngredientCatalog = query(() => call(client.api.dishes.ingredients.$get()), 'ingredient-catalog')
 
-// リンクのレシピを読む。取れないサイト・オフラインは null(登録の邪魔をしない)
 export async function importRecipe(url: string) {
   if (!navigator.onLine) return null
   const result = await call(client.api.import.$post({ json: { url } })).catch(() => null)
   return result?.recipe ?? null
 }
 
-// 材料の入力欄の文を、サーバーの LLM で名前・量・単位に分ける。オフライン・失敗・読めなかったときは null。
-// dropped は文と合わなかったので外した材料の名前、leftover はその材料が書いてあったところの文
-export async function readIngredientsFromText(
-  text: string,
-): Promise<{ ingredients: Ingredient[]; dropped: string[]; leftover: string } | null> {
-  if (!navigator.onLine) return null
-  const result = await call(client.api.import.ingredients.$post({ json: { text } })).catch(() => null)
-  return result?.read ?? null
+export async function askIngredientModel(text: string): Promise<string> {
+  if (!navigator.onLine) throw new ApiError(0, OFFLINE_MESSAGE)
+  return (await call(client.api.import.ingredients.$post({ json: { text } }))).content
 }
 
-// レシピの画像の中身。取れなければ null
 export async function importImage(url: string): Promise<Blob | null> {
   try {
     const res = await client.api.import.image.$post({ json: { url } })
@@ -145,13 +137,11 @@ export async function importImage(url: string): Promise<Blob | null> {
 
 export const getSessions = query(() => call(client.api.sessions.$get()), 'sessions')
 
-// 招待はキャッシュしない(1回きりで、開くたびに使えるかが変わる)
 export const getInvite = (token: string) => call(client.api.join.$get({ query: { t: token } }))
 export const lookupInviteCode = (code: string) =>
   call(client.api.join.lookup.$post({ json: { code } }))
 export type InvitePreview = Awaited<ReturnType<typeof lookupInviteCode>>
 
-// ログアウトしたら、この端末に残した前回の内容と写真、まだ送っていない買い物の印を消す
 export async function clearOfflineCaches() {
   query.clear()
   forgetMarks()

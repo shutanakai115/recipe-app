@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
 import { MAX_MEMBERS, isOwner } from '~/lib/members'
-import { TAG_KINDS, TAG_KIND_LABELS } from '~/lib/tags'
+import { TAG_KINDS, TAG_KIND_LABELS, canDeleteTag } from '~/lib/tags'
 import type { Member } from '~/worker/queries'
 import {
   client,
@@ -25,7 +25,6 @@ const japanDay = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'A
 
 type Message = { ok: boolean; text: string } | null
 
-// 操作はどれもその場でサーバーに送り、通ったら読み直す。結果はその節の下に1行で出す
 function useRunner() {
   const [message, setMessage] = createSignal<Message>(null)
   const [busy, setBusy] = createSignal(false)
@@ -58,8 +57,6 @@ function StatusLine(props: { message: Message }) {
   )
 }
 
-// 設定(タブの「設定」)。上から「あなた」(自分の名前だけ直せる)、メンバー、タグ、招待、ログアウト、たたんだログイン中の端末。
-// メンバーを外す・戻す、ほかの端末をログアウトさせるのは家の持ち主だけ(ほかの人にはボタンを出さない。API でも断る)
 export function SettingsPage() {
   const me = createMemo(() => getMe())
   const viewer = () => ({ memberId: me().session.memberId, ownerId: me().household.ownerMemberId })
@@ -238,8 +235,6 @@ function MembersSection(props: { members: Member[]; ownerId: string | null; canM
   )
 }
 
-// 家のタグ(反応・品目・時間)。足すのは反応のシート・料理の登録・献立に追加するシートから。ここでは消すだけ。
-// 消すと、付けた記録・料理から外れ、予定の時間は空になる
 function TagsSection() {
   const tags = createMemo(() => getTags())
   const remove = (id: string) => send(() => client.api.tags[':id'].$delete({ param: { id } }))
@@ -258,7 +253,9 @@ function TagsSection() {
                       <TagChip tag={tag()} />
                       <span class="text-xs text-stone-400">{tag().uses}件</span>
                     </span>
-                    <ConfirmButton label="消す" confirmLabel="消す" class="shrink-0" onConfirm={() => remove(tag().id)} />
+                    <Show when={canDeleteTag(tag())}>
+                      <ConfirmButton label="消す" confirmLabel="消す" class="shrink-0" onConfirm={() => remove(tag().id)} />
+                    </Show>
                   </li>
                 )}
               </For>
@@ -267,7 +264,7 @@ function TagsSection() {
         )}
       </For>
       <p class="text-xs text-stone-500">
-        タグを消すと、付けた記録・料理からも外れます(時間のタグなら、予定の時間が空になります)。足したタグは名前を直せません
+        消せるのは自分で足したタグだけで、消すと付けた記録・料理からも外れます。足したタグは名前を直せません。時間のタグは決まった5つで、足すこともできません
       </p>
     </section>
   )
@@ -275,7 +272,6 @@ function TagsSection() {
 
 type Invite = { url: string; code: string; expiresAt: number }
 
-// 招待は誰でも作れる。入る人は招待を開いた画面で、今いるメンバーか「新しい人」を選ぶ
 function InviteSection() {
   const { message, busy, run } = useRunner()
   const [invite, setInvite] = createSignal<Invite | null>(null)
@@ -352,7 +348,6 @@ function LogoutSection(props: { sessionId: string }) {
   )
 }
 
-// ログイン中の端末。開いたときだけ読む
 function SessionsSection(props: { canRevoke: boolean }) {
   const [open, setOpen] = createSignal(false)
   return (

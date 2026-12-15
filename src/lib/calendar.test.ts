@@ -15,9 +15,9 @@ import {
 
 describe('月初の曜日', () => {
   test('日曜を0として数える', () => {
-    expect(firstWeekday('2026-12')).toBe(2) // 2026-12-01 は火曜
-    expect(firstWeekday('2026-02')).toBe(0) // 2026-02-01 は日曜
-    expect(firstWeekday('2026-08')).toBe(6) // 2026-08-01 は土曜
+    expect(firstWeekday('2026-12')).toBe(2)
+    expect(firstWeekday('2026-02')).toBe(0)
+    expect(firstWeekday('2026-08')).toBe(6)
   })
 })
 
@@ -30,8 +30,8 @@ describe('月末', () => {
   test('うるう年の2月', () => {
     expect(daysInMonth('2026-02')).toBe(28)
     expect(daysInMonth('2028-02')).toBe(29)
-    expect(daysInMonth('2100-02')).toBe(28) // 100で割り切れる年はうるう年でない
-    expect(daysInMonth('2000-02')).toBe(29) // 400で割り切れる年はうるう年
+    expect(daysInMonth('2100-02')).toBe(28)
+    expect(daysInMonth('2000-02')).toBe(29)
   })
 })
 

@@ -2,9 +2,6 @@ import { DISH_NAME_MAX } from './dishes'
 import { INGREDIENTS_MAX, INGREDIENT_NAME_MAX, type Ingredient, parseIngredientLine } from './ingredients'
 import { SERVINGS_MAX } from './plans'
 
-// レシピのページから料理名・何人分・材料・代表の画像を読む。schema.org の Recipe(JSON-LD)があるページだけ。
-// 取りに行くのは Worker(src/worker/recipe-import.ts)で、ここは受け取った HTML を読むだけ
-
 export type ImportedRecipe = {
   name: string | null
   servings: number | null
@@ -24,7 +21,7 @@ function decodeEntities(text: string): string {
   })
 }
 
-// JSON-LD の文字には HTML のタグや文字参照が混じっていることがある
+// Recipe sites put HTML tags and entities inside JSON-LD strings.
 const plainText = (text: string) =>
   decodeEntities(text.replace(/<[^>]*>/g, ' '))
     .replace(/\s+/g, ' ')
@@ -39,18 +36,16 @@ function* jsonLdBlocks(html: string): Generator<unknown> {
     try {
       yield JSON.parse(body)
     } catch {
-      // 壊れた JSON-LD は飛ばして次を見る
     }
   }
 }
 
-// "Recipe"・["Recipe", "NewsArticle"]・"http://schema.org/Recipe" のどれも Recipe とみなす
+// @type may be a string, an array, or a full schema.org URL.
 function isRecipe(node: Record<string, unknown>): boolean {
   const types = Array.isArray(node['@type']) ? node['@type'] : [node['@type']]
   return types.some((t) => typeof t === 'string' && t.replace(/^.*[/:]/, '') === 'Recipe')
 }
 
-// 配列・@graph・mainEntity のように入れ子になっていても、最初の Recipe を探す
 function findRecipeNode(value: unknown, depth = 0): Record<string, unknown> | null {
   if (depth > 6) return null
   if (Array.isArray(value)) {
@@ -70,8 +65,6 @@ function findRecipeNode(value: unknown, depth = 0): Record<string, unknown> | nu
   return null
 }
 
-// recipeYield は "2人分"・"4 servings"・4・["2", "2人前"] などの形で来る。最初に読めた人数を使う。
-// 「2〜3人分」は少ない方(量はその人数分として持ち、予定の人数に合わせて増やす)
 export function readYield(value: unknown): number | null {
   for (const item of Array.isArray(value) ? value : [value]) {
     const n =
@@ -110,7 +103,6 @@ function absoluteHttpUrl(raw: string, base: string): string | null {
   }
 }
 
-// image は URL の文字・ImageObject・その配列のどれか。最初に読めたもの
 function readImage(value: unknown, base: string): string | null {
   for (const item of Array.isArray(value) ? value : [value]) {
     const raw = typeof item === 'string' ? item : isRecord(item) ? (item.url ?? item.contentUrl) : null
@@ -130,7 +122,6 @@ function ogImage(html: string, base: string): string | null {
   return null
 }
 
-// Recipe が無いページは null(料理名も画像も入れない)
 export function readRecipePage(html: string, pageUrl: string): ImportedRecipe | null {
   for (const block of jsonLdBlocks(html)) {
     const recipe = findRecipeNode(block)
@@ -145,8 +136,6 @@ export function readRecipePage(html: string, pageUrl: string): ImportedRecipe | 
   return null
 }
 
-// 取りに行ってよい URL か。http(s) の既定のポートで、名前で引ける公開のホストだけ。
-// IP アドレスを直に書いたもの・localhost・社内向けの名前(.local・.internal など、点の無い名前)は断る
 const PRIVATE_SUFFIXES = ['.localhost', '.local', '.internal', '.lan', '.home.arpa', '.corp', '.intranet']
 
 export function publicHttpUrl(raw: string): URL | null {

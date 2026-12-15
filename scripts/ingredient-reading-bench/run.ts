@@ -1,5 +1,3 @@
-// 材料の入力欄の文を LLM で分ける精度比べ。Workers AI のモデルとルールのパーサーを、cases.ts の正解の表で採点する。
-// 使い方: CF_ACCOUNT_ID=... CF_API_TOKEN=$(pnpm exec wrangler auth token) node scripts/ingredient-reading-bench/run.ts [モデルの一部の名前...] [--reps 2] [--out result.json]
 import { writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { type Ingredient, normalizeUnit, parseIngredientText } from '../../src/lib/ingredients.ts'
@@ -7,15 +5,12 @@ import { readExtracted } from '../../src/lib/ingredient-reading.ts'
 import { INGREDIENT_READING_PROMPT, INGREDIENT_READING_SCHEMA } from '../../src/worker/ingredient-model.ts'
 import { type BenchCase, CASES, type Expected } from './cases.ts'
 
-// 1000 Neuron = 0.011 USD(Workers AI の料金表)
 const USD_PER_NEURON = 0.011 / 1000
 
 type Model = {
   id: string
-  // 100万トークンあたりの USD(models/search の price)
   inputUsd: number
   outputUsd: number
-  // 推論を止める・JSON に縛るなど、モデルごとに足す引数
   extra?: Record<string, unknown>
   kind?: 'chat' | 'clairic'
 }
@@ -78,7 +73,6 @@ async function callChat(model: Model, text: string): Promise<Call> {
   }
 }
 
-// Clairic は指示文でなく、取り出す欄の型を渡す
 async function callClairic(model: Model, text: string): Promise<Call> {
   const started = performance.now()
   const { status, json } = await post(`run/${model.id}`, {
@@ -111,7 +105,6 @@ async function callClairic(model: Model, text: string): Promise<Call> {
   }
 }
 
-// 名前の見比べ。絵文字・頭の印・かっこ書き・空白の違いは同じとみなす
 export function nameKey(name: string): string {
   return name
     .normalize('NFKC')
@@ -171,7 +164,6 @@ async function main() {
   }
   for (const m of models) {
     for (let rep = 0; rep < reps; rep++) {
-      // 1モデルの中は順に呼ぶ(時間を並行の待ちで濁さないため)
       for (const c of cases) {
         const call = m.kind === 'clairic' ? await callClairic(m, c.text) : await callChat(m, c.text)
         const error = call.error ?? (call.ingredients === null ? '読めない返事' : undefined)

@@ -1,9 +1,8 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
-import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind } from '~/lib/tags'
+import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind, canAddTags } from '~/lib/tags'
 import { client, errorMessage, getTags, send } from '../api'
 import { Icon, type IconName } from './Icon'
 
-// タグの見た目は種類で分ける。反応は琥珀色にハート、品目は緑に箸とフォーク、時間は灰色に時計
 const kindIcon: Record<TagKind, IconName> = { reaction: 'heart', course: 'utensils', meal: 'clock' }
 const tone: Record<TagKind, { on: string; off: string; still: string }> = {
   reaction: {
@@ -23,7 +22,6 @@ const tone: Record<TagKind, { on: string; off: string; still: string }> = {
   },
 }
 
-// 表示だけのタグ(押せない)。count があれば数を添える
 export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number }) {
   return (
     <span
@@ -39,13 +37,12 @@ export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number
   )
 }
 
-// また食べたい・お気に入りの数(並び替えの「また食べたい」とおすすめに効く数)
 export function LikedCount(props: { liked: number; class?: string }) {
   return (
     <Show when={props.liked > 0} fallback={<span class="text-stone-300">–</span>}>
       <span
         class={['inline-flex items-center gap-0.5 whitespace-nowrap tabular-nums text-amber-700', props.class]}
-        aria-label={`また食べたい・お気に入り ${props.liked}`}
+        aria-label={`好評 ${props.liked}`}
         data-liked={props.liked}
       >
         <Icon name="heart" class="size-4" />
@@ -55,7 +52,6 @@ export function LikedCount(props: { liked: number; class?: string }) {
   )
 }
 
-// 押して選ぶタグ。押せる所は 44px
 export function TagButton(props: {
   tag: Pick<Tag, 'kind' | 'name'>
   selected: boolean
@@ -80,14 +76,13 @@ export function TagButton(props: {
   )
 }
 
-// その種類のタグを選ぶ。multiple でなければ1つだけ(もう一度押すと外す)。
-// 最後の「足す」で、名前を打ってその場で家のタグを足す(足したタグは選んだ状態になる)
 export function TagPicker(props: {
   kind: TagKind
   selected: string[]
   multiple: boolean
   onChange: (ids: string[]) => void
   label: string
+  required?: boolean
 }) {
   const tags = createMemo(() => getTags())
   const ofKind = () => tags().tags.filter((t) => t.kind === props.kind)
@@ -99,7 +94,7 @@ export function TagPicker(props: {
   const toggle = (id: string) => {
     const on = props.selected.includes(id)
     if (props.multiple) props.onChange(on ? props.selected.filter((x) => x !== id) : [...props.selected, id])
-    else props.onChange(on ? [] : [id])
+    else if (!(on && props.required)) props.onChange(on ? [] : [id])
   }
 
   const add = async (event: SubmitEvent) => {
@@ -126,7 +121,7 @@ export function TagPicker(props: {
         <For keyed={(t) => t.id} each={ofKind()}>
           {(tag) => <TagButton tag={tag()} selected={props.selected.includes(tag().id)} onClick={() => toggle(tag().id)} />}
         </For>
-        <Show when={!adding()}>
+        <Show when={!adding() && canAddTags(props.kind)}>
           <button
             type="button"
             class="flex min-h-11 items-center gap-1 rounded-full border border-dashed border-stone-300 px-3 text-sm text-stone-500 active:bg-stone-100"

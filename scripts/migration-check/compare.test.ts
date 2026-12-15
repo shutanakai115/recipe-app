@@ -1,4 +1,3 @@
-// pnpm db:check-migration が書き出した before.json(0009 まで)と after.json(全部流したあと)を比べる
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { todayInJapan } from '../../src/lib/dates'
@@ -16,7 +15,6 @@ const today = todayInJapan()
 const byId = (rows: Row[], key = 'id') => new Map(rows.map((r) => [String(r[key]), r]))
 const omit = (row: Row, keys: string[]) => Object.fromEntries(Object.entries(row).filter(([k]) => !keys.includes(k)))
 
-// 予定の材料の内訳を、画面と同じ関数で after の DB から計算する
 function portionsAfter() {
   const dishes = byId(after.dishes!)
   const marks = new Map<string, MarkRow>(
@@ -103,20 +101,22 @@ describe('買い物リストの移し替え(0010・0011)', () => {
   })
 
   test('ほかの表の行は変わらない', () => {
-    for (const table of ['households', 'members', 'dishes', 'cook_logs', 'cook_log_cooks', 'sessions', 'invites']) {
+    for (const table of ['households', 'members', 'dishes', 'cook_log_cooks', 'sessions', 'invites']) {
       expect(after[table], table).toEqual(before[table])
     }
+    expect(after.cook_logs!.map((l) => omit(l, ['meal_id']))).toEqual(before.cook_logs)
   })
 })
 
 describe('予定の状態・タグ(0012・0013)', () => {
-  test('家ごとに初めのタグが13個(反応4・品目5・時間4)、決まった順で入る', () => {
+  test('家ごとに初めのタグが17個(反応7・品目5・時間5)、決まった順で入る(間食は 0015、反応の名前と残りの3つは 0016)', () => {
     for (const household of after.households!) {
       const own = after.tags!.filter((t) => t.household_id === household.id).sort((a, b) => Number(a.created_at) - Number(b.created_at))
       expect(own.map((t) => `${t.kind}:${t.name}`)).toEqual([
-        'reaction:お気に入り', 'reaction:また食べたい', 'reaction:苦手', 'reaction:失敗',
+        'reaction:最高', 'reaction:リピあり', 'reaction:苦手', 'reaction:失敗',
+        'reaction:リベンジ', 'reaction:レンジでラクチン', 'reaction:soso',
         'course:主食', 'course:主菜', 'course:副菜', 'course:汁物', 'course:デザート',
-        'meal:朝食', 'meal:昼食', 'meal:夕食', 'meal:夜食',
+        'meal:朝食', 'meal:昼食', 'meal:間食', 'meal:夕食', 'meal:夜食',
       ])
     }
   })
@@ -130,7 +130,7 @@ describe('予定の状態・タグ(0012・0013)', () => {
   })
 
   test('記録と前の版のコメントはそのまま残り、★の表は消える', () => {
-    expect(after.cook_logs).toEqual(before.cook_logs)
+    expect(after.cook_logs!.map((l) => omit(l, ['meal_id']))).toEqual(before.cook_logs)
     expect(before.log_ratings!.length).toBeGreaterThan(0)
     expect(after.log_ratings).toBeUndefined()
     expect(after.log_reactions).toEqual([])
@@ -164,5 +164,21 @@ describe('本番の形をまねた家(scripts/migration-check/prod-shape-0009.sq
       ['s_p_08', '牛乳', null],
       ['s_p_09', '卵', 'bought'],
     ])
+  })
+})
+
+describe('食事(0014)', () => {
+  test('前からある記録はどの食事にも結ばず、いただきます・ごちそうさまの表は空で始まる', () => {
+    expect(after.cook_logs!.length).toBeGreaterThan(0)
+    expect(after.cook_logs!.every((l) => l.meal_id === null)).toBe(true)
+    expect(after.meals).toEqual([])
+    expect(after.meal_finishes).toEqual([])
+  })
+})
+
+describe('時間のタグの固定(0015)', () => {
+  test('どの予定にも時間が付いている', () => {
+    expect(after.meal_plans!.length).toBeGreaterThan(0)
+    expect(after.meal_plans!.every((p) => p.meal_tag_id !== null)).toBe(true)
   })
 })

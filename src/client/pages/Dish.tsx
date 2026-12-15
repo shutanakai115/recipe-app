@@ -5,6 +5,7 @@ import { dishLabel } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
 import { photoUrl } from '~/lib/photos'
 import { client, getDish, getTags, send } from '../api'
+import { canGoBackInApp } from '../back'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { Icon } from '../components/Icon'
@@ -36,9 +37,17 @@ export function DishPage() {
       <Boundary>
         <Title text={dishLabel(dish().name)} />
         <div class="mb-1 flex items-center justify-between">
-          <a href="/dishes" class="flex min-h-11 items-center gap-0.5 pr-3 text-sm text-stone-500">
+          <a
+            href="/dishes"
+            class="flex min-h-11 items-center gap-0.5 pr-3 text-sm text-stone-500"
+            onClick={(e) => {
+              if (!canGoBackInApp()) return
+              e.preventDefault()
+              history.back()
+            }}
+          >
             <Icon name="chevronLeft" class="size-4" />
-            料理の一覧
+            戻る
           </a>
           <a
             href={`/dishes/${encodeURIComponent(dish().id)}/edit`}
@@ -47,7 +56,6 @@ export function DishPage() {
             編集
           </a>
         </div>
-        {/* 一覧のカードから開いたとき、写真と料理名がここへ移る(view-transition-name を一覧の側と合わせる) */}
         <Show when={dish().photoKey}>
           {(key) => (
             <img
@@ -81,7 +89,7 @@ export function DishPage() {
 
         <section class="mb-4 grid grid-cols-3 gap-2 rounded-xl border border-stone-200 bg-white p-3 text-center">
           <div>
-            <p class="text-xs text-stone-500">また食べたい</p>
+            <p class="text-xs text-stone-500">好評</p>
             <LikedCount liked={dish().liked} class="text-lg font-semibold" />
           </div>
           <div>
@@ -158,7 +166,7 @@ export function DishPage() {
 
         <Show when={dish().memo}>
           <section class="mb-4">
-            <h2 class="mb-1.5 text-sm font-semibold text-stone-600">メモ</h2>
+            <h2 class="mb-1.5 text-sm font-semibold text-stone-600">作り方</h2>
             <p class="whitespace-pre-wrap text-sm">{dish().memo}</p>
           </section>
         </Show>

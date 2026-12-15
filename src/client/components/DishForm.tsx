@@ -21,25 +21,19 @@ export type DishFormValues = {
   servings: number
   ingredients: Ingredient[]
   memo: string | null
-  // 料理そのものの写真(記録の写真ではない方)
   ownPhotoKey: string | null
-  // 品目のタグ(主食・主菜など)
   tagIds: string[]
 }
 
-// 料理の写真をどうするか。保存のときに料理を書いてから送る
 export type PhotoChange = { kind: 'keep' } | { kind: 'remove' } | { kind: 'new'; photo: ResizedPhoto }
 
 type PhotoState = PhotoChange & { preview?: string }
 
 const IMPORT_DELAY_MS = 600
 
-// 料理の登録と編集の入力。リンクはボタンでコピーしたものを貼れる(押したときにだけクリップボードを読む)。
-// リンクを入れると、レシピのページから料理名・何人分・材料・写真を空の欄にだけ入れる
 export function DishForm(props: {
   initial: DishFormValues
   submitLabel: string
-  // 開いたときのリンク(共有から来たとき)もレシピを読みに行くか
   importInitialLink?: boolean
   onSubmit: (dish: DishRequest, photo: PhotoChange) => Promise<unknown>
 }) {
@@ -57,7 +51,6 @@ export function DishForm(props: {
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
   let servingsTouched = false
-  // 最後に読みに行ったリンク。編集では保存してあるリンクを読み直さない
   let lastTried = untrack(() => {
     const initial = normalizeLink(props.initial.referenceUrl ?? '')
     return !props.importInitialLink && initial.ok ? initial.url : ''
@@ -80,7 +73,6 @@ export function DishForm(props: {
     if (p.kind === 'remove' || !props.initial.ownPhotoKey) return null
     return photoUrl(props.initial.ownPhotoKey, 'thumb')
   }
-  // 写真を選んでいない(外してもいない)ときだけ、レシピの写真を入れる
   const photoEmpty = () => photo().kind === 'keep' && !props.initial.ownPhotoKey
 
   const replacePhoto = (next: PhotoState) => {
@@ -317,7 +309,7 @@ export function DishForm(props: {
       </div>
 
       <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">メモ</span>
+        <span class="text-sm font-medium text-stone-600">作り方</span>
         <textarea rows={3} class={inputClass} value={memo()} onInput={(e) => setMemo(e.currentTarget.value)} />
       </label>
 

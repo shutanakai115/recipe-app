@@ -4,17 +4,20 @@ import { type CalendarView, monthOf, parseHomeSearch, shiftMonth } from '~/lib/c
 import { addDays, agoLabel, formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import type { Tag } from '~/lib/tags'
-import type { LogEntry, Member, PlanEntry } from '~/worker/queries'
-import { client, errorMessage, getDays, getMe, getPlansToAsk, getTags, send, showNotice } from '../api'
+import { finishProgress, mealStatus, sameMeal } from '~/lib/meals'
+import type { LogEntry, MealEntry, Member, PlanEntry } from '~/worker/queries'
+import { client, errorMessage, getDays, getMe, getMealsToAsk, getTags, send, showNotice } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { Calendar } from '../components/Calendar'
 import { Icon } from '../components/Icon'
-import { DishName, ReferenceLink, dishInitial } from '../components/LinkBadge'
+import { DishName, dishInitial } from '../components/LinkBadge'
 import { LogCooks, LogReactions } from '../components/LogReactions'
 import { LogPhotoActions, PhotoThumb } from '../components/Photo'
+import { AddDishesSheet, FinishMealSheet, StartMealSheet } from '../components/MealSheets'
 import { PlaceDishSheet } from '../components/PlaceDishSheet'
 import { PlanActions } from '../components/PlanRow'
 import { MyReactionSheet } from '../components/ReactionSheet'
+import { RecipeSheet } from '../components/RecipeSheet'
 import { vtName } from '../motion'
 
 const dayTitle = (day: string, today: string) => {
@@ -23,9 +26,6 @@ const dayTitle = (day: string, today: string) => {
   return day < today ? agoLabel(day, today) : formatDay(day)
 }
 
-// トップ(予定)。上にその日の献立カード(料理ごとに1枚、時間ごとにまとめ、最後に「献立に追加」)、下に週・月のカレンダー。
-// 今日を開いたときは、前の日までの状態の付いていない予定を、献立カードの上で「昨日の〇〇はどうだった？」と聞く。
-// 日を押すと上のカードがその日に替わる。今日から先の空の日を押したときは、そのまま献立に追加するシートを出す。初めは今日・週の表示
 export function HomePage() {
   const [params, setParams] = useSearchParams()
   const today = localToday()
@@ -48,6 +48,9 @@ export function HomePage() {
   return (
     <main class="px-4 pt-4">
       <Title text="予定" />
+      <div class="mb-4">
+        <Calendar day={day()} today={today} view={view()} onSelect={tapDay} onView={setView} onFlip={flip} />
+      </div>
       <div class="mb-3 flex items-center justify-between gap-2">
         <h1 class="min-w-0 truncate text-xl font-bold">
           {dayTitle(day(), today)}
@@ -76,10 +79,6 @@ export function HomePage() {
         <DayCards day={day()} today={today} onPlace={() => setPlacing(true)} />
       </Boundary>
 
-      <div class="mt-6">
-        <Calendar day={day()} today={today} view={view()} onSelect={tapDay} onView={setView} onFlip={flip} />
-      </div>
-
       <Show when={placing()}>
         <PlaceDishSheet date={day()} onClose={() => setPlacing(false)} />
       </Show>
@@ -87,28 +86,63 @@ export function HomePage() {
   )
 }
 
-// 前の日までの、状態の付いていない予定。今日の献立カードの上で、1件ずつ聞く
+const mealLabel = (tags: Tag[], mealTagId: string | null) => tags.find((t) => t.id === mealTagId)?.name ?? '時間なし'
+
 function AskCards(props: { today: string }) {
-  const data = createMemo(() => getPlansToAsk(props.today))
+  const data = createMemo(() => getMealsToAsk(props.today))
+  const tags = createMemo(() => getTags())
+  const [answering, setAnswering] = createSignal<ReturnType<typeof asks>[number] | null>(null)
+  const [finishing, setFinishing] = createSignal<{ id: string; title: string } | null>(null)
+  const asks = () => data().ask.flatMap((m) => (m.mealTagId ? [{ ...m, mealTagId: m.mealTagId }] : []))
+  const label = (m: { date: string; mealTagId: string | null }) =>
+    `${agoLabel(m.date, props.today)}の${mealLabel(tags().tags, m.mealTagId)}`
   return (
-    <Show when={data().plans.length > 0}>
-      <section class="mb-4 flex flex-col gap-3" aria-label="前の日の予定" data-ask>
-        <For keyed={(p) => p.id} each={data().plans}>
-          {(plan) => (
-            <article
-              class="rounded-2xl border border-amber-300 bg-amber-50 p-3"
-              data-plan-id={plan().id}
-              data-planned-on={plan().plannedOn}
-              data-ask-plan
-            >
-              <p class="mb-2 font-semibold text-stone-800">
-                {agoLabel(plan().plannedOn, props.today)}の{dishLabel(plan().dishName)}はどうだった？
-              </p>
-              <PlanActions plan={plan()} variant="card" editable={false} />
+    <Show when={asks().length + data().finish.length > 0}>
+      <section class="mb-4 flex flex-col gap-3" aria-label="前の日の食事" data-ask>
+        <For keyed={(m) => `${m.date}|${m.mealTagId}`} each={asks()}>
+          {(meal) => (
+            <article class="rounded-2xl border border-amber-300 bg-amber-50 p-3" data-ask-meal={meal().date}>
+              <p class="font-semibold text-stone-800">{label(meal())}はどうだった？</p>
+              <p class="mb-2 text-sm text-stone-600">{meal().plans.map((p) => dishLabel(p.dishName)).join('・')}</p>
+              <button
+                type="button"
+                class="flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700"
+                onClick={() => setAnswering(meal())}
+              >
+                答える
+              </button>
+            </article>
+          )}
+        </For>
+        <For keyed={(m) => m.id} each={data().finish}>
+          {(meal) => (
+            <article class="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3" data-ask-finish={meal().id}>
+              <p class="min-w-0 flex-1 font-semibold text-stone-800">{label(meal())}のごちそうさまがまだです</p>
+              <button
+                type="button"
+                class="min-h-11 shrink-0 rounded-xl bg-brand-600 px-4 font-semibold text-white active:bg-brand-700"
+                onClick={() => setFinishing({ id: meal().id, title: `${label(meal())}のごちそうさま` })}
+              >
+                ごちそうさま
+              </button>
             </article>
           )}
         </For>
       </section>
+      <Show when={answering()}>
+        {(meal) => (
+          <StartMealSheet
+            date={meal().date}
+            mealTagId={meal().mealTagId}
+            label={mealLabel(tags().tags, meal().mealTagId)}
+            plans={meal().plans}
+            onClose={() => setAnswering(null)}
+          />
+        )}
+      </Show>
+      <Show when={finishing()}>
+        {(meal) => <FinishMealSheet mealId={meal().id} title={meal().title} onClose={() => setFinishing(null)} />}
+      </Show>
     </Show>
   )
 }
@@ -117,7 +151,6 @@ type DayItem = { kind: 'plan'; plan: PlanEntry } | { kind: 'log'; log: LogEntry 
 const planOf = (item: DayItem) => (item.kind === 'plan' ? item.plan : null)
 const logOf = (item: DayItem) => (item.kind === 'log' ? item.log : null)
 
-// その日の献立。時間(朝食・昼食・夕食・夜食…)ごとにまとめ、料理ごとに1枚のカードを縦に並べ、最後に「献立に追加」
 function DayCards(props: { day: string; today: string; onPlace: () => void }) {
   const data = createMemo(() => getDays(monthOf(props.day)))
   const tags = createMemo(() => getTags())
@@ -131,12 +164,11 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
       .logs.filter((l) => l.cookedOn === props.day)
       .map((log) => ({ kind: 'log' as const, log, mealTagId: log.mealTagId })),
   ]
-  // 時間のタグの順(足した順)、時間の無いものは最後
   const groups = createMemo(() => {
     const known = new Set(meals().map((m) => m.id))
-    const all: { key: string; label: string; items: DayItem[] }[] = [
-      ...meals().map((m) => ({ key: m.id, label: m.name, items: items().filter((i) => i.mealTagId === m.id) })),
-      { key: '', label: '時間なし', items: items().filter((i) => !i.mealTagId || !known.has(i.mealTagId)) },
+    const all: { key: string; mealTagId: string | null; label: string; items: DayItem[] }[] = [
+      ...meals().map((m) => ({ key: m.id, mealTagId: m.id, label: m.name, items: items().filter((i) => i.mealTagId === m.id) })),
+      { key: '', mealTagId: null, label: '時間なし', items: items().filter((i) => !i.mealTagId || !known.has(i.mealTagId)) },
     ]
     return all.filter((g) => g.items.length > 0)
   })
@@ -168,6 +200,21 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
                 </Show>
               )}
             </For>
+            <Show when={group().mealTagId}>
+              {(mealTagId) => (
+                <MealFooter
+                  day={props.day}
+                  today={props.today}
+                  label={group().label}
+                  mealTagId={mealTagId()}
+                  meal={data().meals.find((m) => sameMeal(m, { date: props.day, mealTagId: mealTagId() })) ?? null}
+                  plans={group().items.flatMap((i) => (i.kind === 'plan' && i.plan.outcome === null ? [i.plan] : []))}
+                  logs={group().items.flatMap((i) => (i.kind === 'log' ? [i.log] : []))}
+                  dishIds={group().items.map((i) => (i.kind === 'plan' ? i.plan.dishId : i.log.dishId))}
+                  members={data().members}
+                />
+              )}
+            </Show>
           </section>
         )}
       </For>
@@ -185,6 +232,104 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
         </Show>
       </button>
     </section>
+  )
+}
+
+function MealFooter(props: {
+  day: string
+  today: string
+  label: string
+  mealTagId: string
+  meal: MealEntry | null
+  plans: PlanEntry[]
+  logs: LogEntry[]
+  dishIds: string[]
+  members: Member[]
+}) {
+  const me = createMemo(() => getMe())
+  const [sheet, setSheet] = createSignal<'start' | 'finish' | 'add' | null>(null)
+  const status = () => mealStatus(props.day, props.meal !== null, props.today)
+  const active = () => props.members.filter((m) => !m.archived)
+  const progress = () => finishProgress(active().map((m) => m.id), props.meal?.finishedBy ?? [])
+  const nameOf = (id: string) => props.members.find((m) => m.id === id)?.name ?? '?'
+  const mine = () => props.meal?.finishedBy.includes(me().session.memberId) ?? false
+  return (
+    <>
+      <Show when={status() === 'open' && props.plans.length > 0}>
+        <button
+          type="button"
+          class="flex min-h-12 items-center justify-center rounded-xl bg-brand-600 text-lg font-semibold text-white active:bg-brand-700"
+          onClick={() => setSheet('start')}
+          data-start-meal-button={props.label}
+        >
+          {props.label}をいただきます
+        </button>
+      </Show>
+      <Show when={props.meal}>
+        {(meal) => (
+          <div class="flex flex-col gap-1" data-meal-id={meal().id}>
+            <button
+              type="button"
+              class={[
+                'flex min-h-12 items-center justify-center rounded-xl text-lg font-semibold active:bg-brand-700',
+                mine() ? 'border border-brand-500 bg-white text-brand-700' : 'bg-brand-600 text-white',
+              ]}
+              onClick={() => setSheet('finish')}
+              data-finish-meal-button
+            >
+              {mine() ? 'ごちそうさまを直す' : 'ごちそうさま'}
+            </button>
+            <div class="flex items-center justify-between gap-2">
+              <p class="min-w-0 text-sm text-stone-600" data-finish-progress>
+                ごちそうさま：
+                {progress().done.length > 0 ? progress().done.map(nameOf).join('・') : 'まだ誰も'}
+                <Show when={progress().remaining > 0}>
+                  <span class="text-stone-500"> ・ あと{progress().remaining}人</span>
+                </Show>
+              </p>
+              <button
+                type="button"
+                class="flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-brand-600 active:bg-brand-50"
+                onClick={() => setSheet('add')}
+              >
+                <Icon name="plus" class="size-4" />
+                料理を足す
+              </button>
+            </div>
+          </div>
+        )}
+      </Show>
+      <Show when={sheet() === 'start'}>
+        <StartMealSheet
+          date={props.day}
+          mealTagId={props.mealTagId}
+          label={props.label}
+          plans={props.plans}
+          onClose={() => setSheet(null)}
+        />
+      </Show>
+      <Show when={sheet() === 'finish' && props.meal}>
+        {(meal) => (
+          <FinishMealSheet
+            mealId={meal().id}
+            title={`${formatDay(props.day)} ${props.label}のごちそうさま`}
+            onClose={() => setSheet(null)}
+          />
+        )}
+      </Show>
+      <Show when={sheet() === 'add' && props.meal}>
+        {(meal) => (
+          <AddDishesSheet
+            mealId={meal().id}
+            cooks={[...new Set(props.logs.filter((l) => l.mealId === meal().id).flatMap((l) => l.cooks))]}
+            date={props.day}
+            label={props.label}
+            exclude={props.dishIds}
+            onClose={() => setSheet(null)}
+          />
+        )}
+      </Show>
+    </>
   )
 }
 
@@ -206,8 +351,8 @@ function DishThumb(props: { photoKey: string | null; name: string; url: string |
   )
 }
 
-// 状態の決まっていない予定のカード
 function PlanCard(props: { plan: PlanEntry; past: boolean }) {
+  const [reading, setReading] = createSignal(false)
   return (
     <article
       class="rounded-2xl border border-dashed border-stone-300 bg-white p-3"
@@ -215,35 +360,39 @@ function PlanCard(props: { plan: PlanEntry; past: boolean }) {
       data-planned-on={props.plan.plannedOn}
       style={{ 'view-transition-name': vtName('plan', props.plan.id) }}
     >
-      <div class="mb-2 flex items-start gap-3">
+      <button
+        type="button"
+        class="mb-2 flex w-full items-start gap-3 text-left"
+        aria-label={`${dishLabel(props.plan.dishName)}のレシピを見る`}
+        onClick={() => setReading(true)}
+        data-open-recipe
+      >
         <DishThumb photoKey={props.plan.photoKey} name={props.plan.dishName} url={props.plan.referenceUrl} />
-        <div class="min-w-0 flex-1">
-          <p class="text-xs text-stone-500">{props.past ? 'まだ状態が付いていない予定' : '予定'}</p>
-          <a
-            href={`/dishes/${encodeURIComponent(props.plan.dishId)}`}
-            class="block text-xl font-bold break-words text-stone-900"
-          >
-            {/* リンクのバッジは下の「レシピを開く」に出る */}
-            <DishName name={props.plan.dishName} url={null} />
-          </a>
+        <span class="min-w-0 flex-1">
+          <span class="block text-xs text-stone-500">{props.past ? 'まだ状態が付いていない予定' : '予定'}</span>
+          <span class="block text-xl font-bold break-words text-stone-900">
+            <DishName name={props.plan.dishName} url={props.plan.referenceUrl} />
+          </span>
+          <span class="block text-sm text-stone-500">{props.plan.servings}人分</span>
           <Show when={props.plan.note}>
-            <p class="text-sm text-stone-500">{props.plan.note}</p>
+            <span class="block text-sm text-stone-500">{props.plan.note}</span>
           </Show>
-          <Show when={props.plan.referenceUrl}>
-            {(url) => (
-              <div class="mt-1">
-                <ReferenceLink url={url()} />
-              </div>
-            )}
-          </Show>
-        </div>
-      </div>
-      <PlanActions plan={props.plan} variant="card" />
+        </span>
+        <Icon name="chevronRight" class="size-5 shrink-0 self-center text-stone-400" />
+      </button>
+      <PlanActions plan={props.plan} />
+      <Show when={reading()}>
+        <RecipeSheet
+          dishId={props.plan.dishId}
+          dishName={props.plan.dishName}
+          servings={props.plan.servings}
+          onClose={() => setReading(false)}
+        />
+      </Show>
     </article>
   )
 }
 
-// 「作らなかった」「別の料理を作った(記録しなかった)」予定。取り消すと、状態の決まっていない予定に戻る
 function ClosedPlanCard(props: { plan: PlanEntry }) {
   const [busy, setBusy] = createSignal(false)
   const undo = async () => {
@@ -284,7 +433,6 @@ function ClosedPlanCard(props: { plan: PlanEntry }) {
   )
 }
 
-// 作った記録のカード。反応とコメントは一人ずつ出し、この端末の人の分はここから付け直す
 function LogCard(props: { log: LogEntry; members: Member[]; tags: Tag[] }) {
   const me = createMemo(() => getMe())
   const [reacting, setReacting] = createSignal(false)
@@ -297,7 +445,7 @@ function LogCard(props: { log: LogEntry; members: Member[]; tags: Tag[] }) {
         <DishThumb photoKey={props.log.photoKey} name={props.log.dishName} url={props.log.referenceUrl} />
         <div class="min-w-0 flex-1">
           <p class="flex items-center gap-1 text-xs font-semibold text-emerald-700">
-            作った
+            {props.log.mealId && !props.log.planned ? '予定になかった料理' : '作った'}
             <Icon name="check" class="size-3.5" />
           </p>
           <a
@@ -308,16 +456,18 @@ function LogCard(props: { log: LogEntry; members: Member[]; tags: Tag[] }) {
           </a>
           <LogReactions log={props.log} members={props.members} tags={props.tags} />
           <LogCooks cooks={props.log.cooks} members={props.members} />
-          <div class="-ml-3 flex flex-wrap items-center">
-            <button
-              type="button"
-              class="min-h-11 rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
-              onClick={() => setReacting(true)}
-              data-my-reaction
-            >
-              {mine() ? '自分の反応を直す' : '自分の反応を付ける'}
-            </button>
-          </div>
+          <Show when={!props.log.mealId}>
+            <div class="-ml-3 flex flex-wrap items-center">
+              <button
+                type="button"
+                class="min-h-11 rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
+                onClick={() => setReacting(true)}
+                data-my-reaction
+              >
+                {mine() ? '自分の反応を直す' : '自分の反応を付ける'}
+              </button>
+            </div>
+          </Show>
           <LogPhotoActions logId={props.log.id} photoKey={props.log.photoKey} />
         </div>
       </div>

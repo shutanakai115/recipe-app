@@ -7,13 +7,12 @@ export function isIsoDate(value: unknown): value is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value)
 }
 
-// 端末のタイムゾーンでの今日
 export function localToday(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-// 「N日前」の基準日。SSR とブラウザで同じ値になるよう、端末ではなく日本時間で決める
+// SSR and the browser must agree on this date for hydration, so it uses JST.
 export function todayInJapan(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(now)
 }
@@ -43,7 +42,6 @@ export function addDays(iso: string, days: number): string {
   return d.toISOString().slice(0, 10)
 }
 
-// 一覧のカードの「85日前」。週や月に丸めず、日数のまま出す
 export function daysAgoText(iso: string, today: string): string {
   const days = daysBetween(iso, today)
   if (days <= 0) return '今日'

@@ -1,7 +1,7 @@
 import fc from 'fast-check'
-import { describe, expect, test } from 'vitest'
-import { isGroundedIn, needsReading, readExtracted, readIngredientText } from './ingredient-reading'
-import { type Ingredient, parseIngredientList } from './ingredients'
+import { describe, expect, test, vi } from 'vitest'
+import { INGREDIENT_TEXT_MAX, isGroundedIn, needsReading, readExtracted, readIngredientText, splitIngredientText } from './ingredient-reading'
+import { type Ingredient, parseIngredientList, parseIngredientText } from './ingredients'
 
 const answer = (ingredients: unknown) => async () => JSON.stringify({ ingredients })
 const quotaOut = async () => {
@@ -243,6 +243,34 @@ describe('振る舞い(B)', () => {
       dropped: ['卵', '牛乳'],
       leftover: '卵 2個／牛乳 100ml',
     })
+  })
+
+  test('B-026: LLM を使わない呼び方(CSV の取り込み)では、何行の文も LLM を呼ばずにルールのパーサーで1行ずつ分ける', async () => {
+    const text = '豚バラ肉 200g\nしょうゆ 大さじ2\n塩 少々'
+    expect(await splitIngredientText(text, null)).toEqual({ ok: true, ingredients: parseIngredientText(text), dropped: [], leftover: '' })
+    expect(parseIngredientText(text)).toHaveLength(3)
+  })
+
+  test('B-027: LLM を使う呼び方でも、1つの材料を1行で打っただけなら LLM を呼ばない', async () => {
+    const ask = vi.fn(answer([row('砂糖', 10, 'g')]))
+    expect(await splitIngredientText('豚バラ肉 200g', ask)).toEqual({ ok: true, ingredients: [row('豚バラ肉', 200, 'g')], dropped: [], leftover: '' })
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  test('B-028: LLM を使う呼び方で、何行もある文は LLM に読ませ、返事を貼った文と突き合わせて行にする', async () => {
+    const ask = vi.fn(answer([row('卵', 2, '個'), row('砂糖', 10, 'g')]))
+    expect(await splitIngredientText('卵 2個\n牛乳 100ml', ask)).toEqual({ ok: true, ingredients: [row('卵', 2, '個')], dropped: ['砂糖'], leftover: '' })
+    expect(ask).toHaveBeenCalledWith('卵 2個\n牛乳 100ml')
+  })
+
+  test('B-029: LLM に読ませる文が4000文字を超えたら、LLM を呼ばずに断る', async () => {
+    const ask = vi.fn(answer([]))
+    const line = '卵 2個\n'
+    const atMax = line.repeat(INGREDIENT_TEXT_MAX / line.length)
+    expect(await splitIngredientText(`${atMax}卵`, ask)).toEqual({ ok: false, reason: 'tooLong' })
+    expect(ask).not.toHaveBeenCalled()
+    await splitIngredientText(atMax, ask)
+    expect(ask).toHaveBeenCalledOnce()
   })
 })
 

@@ -1,11 +1,8 @@
 import { Show, createSignal, onSettled } from 'solid-js'
 import { errorMessage, showNotice } from '../api'
 
-// 確認が出てから押せるようになるまでの時間。連打で確認を飛ばさないため
 const ARM_DELAY_MS = 400
 
-// 1回目で確認の表示に変わり、2回目で実行する。8秒触らなければ元に戻る。
-// 確定は出てから400ms押せない。行の右端に置けば、1回目を押した位置には「やめる」が来る
 export function ConfirmButton(props: {
   label: string
   confirmLabel: string

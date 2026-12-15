@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js'
 import { registerSW } from 'virtual:pwa-register'
 import { type InstallGuide, installGuide } from '~/lib/install'
 
-// Chrome が出す「ホーム画面に追加」の合図。TypeScript の DOM 型には無い
+// Chrome-only beforeinstallprompt event; not in TypeScript's DOM lib
 export type InstallPromptEvent = Event & {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
@@ -15,7 +15,7 @@ export const [installed, setInstalled] = createSignal(false)
 
 let updateServiceWorker: ((reload?: boolean) => Promise<void>) | undefined
 
-// beforeinstallprompt は読み込みの直後に1回だけ来るので、画面を出す前に聞き始める
+// beforeinstallprompt fires once right after load
 export function startPwa() {
   updateServiceWorker = registerSW({ onNeedRefresh: () => setNeedRefresh(true) })
   addEventListener('online', () => setOnline(true))

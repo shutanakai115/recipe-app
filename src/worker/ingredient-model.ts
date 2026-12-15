@@ -1,8 +1,5 @@
-// 材料の入力欄に打った・貼った文を、LLM で名前・量・単位に分ける。
-// モデルは scripts/ingredient-reading-bench の精度比べで選んだもの(11件・61行を3回とも全部正解、1回 14 Neuron・1.1秒)
 export const INGREDIENT_MODEL = '@cf/openai/gpt-oss-20b'
 
-// 量の決まりは ingredients.ts の Ingredient と同じ(幅は多い方、分数は小数、量の無いものは unit に語を置く)
 export const INGREDIENT_READING_PROMPT = `あなたは料理の材料を読み取る係です。
 入力は材料の入力欄に打った文や、レシピサイトの材料欄・SNS の説明文から貼った文です。材料と、その量・単位だけを JSON で返してください。
 
@@ -15,7 +12,6 @@ export const INGREDIENT_READING_PROMPT = `あなたは料理の材料を読み�
 - 量が書いてない材料は amount と unit を null にする
 - 大きさ(小・中・大)やかっこの中の補足は name にも unit にも入れない`
 
-// json_schema を受け付けるモデルに渡す形
 export const INGREDIENT_READING_SCHEMA = {
   type: 'object',
   properties: {

@@ -1,22 +1,16 @@
 import type { Validation } from './log-input'
 
-// 材料の1行。量は分数も小数で持つ(1/2 → 0.5)。「少々」「適量」のように量の無いものは amount を null にして unit にその語を置く
 export type Ingredient = { name: string; amount: number | null; unit: string | null; note?: string }
 
-// 量の数字。「1と1/2」「1 1/2」「1/2」「1.5」「2」
 const NUMBER = String.raw`\d+(?:\.\d+)?(?:\s*と\s*\d+/\d+|\s+\d+/\d+|/\d+)?`
-// 「2〜3個」のような幅は、多い方を取る(買い足りなくならないように)
 const AMOUNT = String.raw`${NUMBER}(?:\s*[~〜\-–]\s*${NUMBER})?`
 
-// 数字の前に置く単位(大さじ2)。大・小だけのときは数字が続く場合に限る(大1 = 大さじ1)
 const PREFIX_UNITS = ['計量カップ', '大さじ', '小さじ', '大匙', '小匙', 'カップ', '大', '小']
-// 数字のあとに置く単位(200g・2個)。長いものから当てる
 const SUFFIX_UNITS = [
   'リットル', 'グラム', 'パック', 'ブロック', 'かけら', 'つまみ', 'カップ',
   'kg', 'mg', 'ml', 'cc', 'cm', 'g', 'l',
   '切れ', 'かけ', '個', '本', '枚', '片', '玉', '束', '袋', '丁', '尾', '匹', '株', '房', '缶', '合', '杯', '粒', '枝', '箱', '膳', '振り', '滴', '節', '把', 'さく', '切',
 ]
-// 量の代わりに書く語
 const WORD_AMOUNTS: Record<string, { amount: number | null; unit: string }> = {
   少々: { amount: null, unit: '少々' },
   適量: { amount: null, unit: '適量' },
@@ -33,7 +27,6 @@ const WORD_AMOUNTS: Record<string, { amount: number | null; unit: string }> = {
   半分: { amount: 0.5, unit: '' },
 }
 
-// 書き方の揺れだけをそろえる(cc と ml、大匙と大さじ)。片とかけのような別の語は別の単位のまま
 const UNIT_SPELLINGS: Record<string, string> = {
   cc: 'ml',
   l: 'L',
@@ -77,7 +70,6 @@ function parseNumber(text: string): number | null {
   return /^\d+(?:\.\d+)?$/.test(t) ? Number(t) : null
 }
 
-// 「2〜3」は多い方。読めなければ null
 function parseAmountRange(text: string): number | null {
   const parts = text.split(/\s*[~〜\-–]\s*(?=\d)/)
   const values = parts.map(parseNumber)
@@ -94,7 +86,6 @@ function normalizeText(raw: string): string {
     .trim()
 }
 
-// 頭の記号(・●☆ など)と、名前と量の間の区切り(…、:、‥)を外す
 function stripMarks(text: string): string {
   return text
     .replace(/^[・●◎○◯☆★■□◆◇▪▫※*•\-–—]+\s*/, '')
@@ -102,7 +93,6 @@ function stripMarks(text: string): string {
     .trim()
 }
 
-// 丸かっこの中身は書き添え(みじん切り・300g など)。名前と量を分けたあとで書き添えに回す
 function takeNotes(text: string): { rest: string; notes: string[] } {
   const notes: string[] = []
   const rest = text.replace(/\(([^()]*)\)/g, (_, inner: string) => {
@@ -126,9 +116,7 @@ function splitAmount(text: string): Split | null {
     if (amount !== null) return { name: prefix[1]!, amount, unit: normalizeUnit(prefix[2]!) }
   }
   const suffix = SUFFIX_RE.exec(text)
-  // 「大さじ2」だけの行は、名前の無い量なので分けない
   if (suffix && suffix[1]!.trim() && !PREFIX_UNITS.includes(suffix[1]!.trim())) {
-    // 単位の無い「半」は量として読まない(「半熟卵」の「半」と区別できないため)
     if (suffix[3] === '半' && !suffix[4]) return null
     const amount = parseAmountRange(suffix[3]!)
     if (amount !== null) {
@@ -140,7 +128,6 @@ function splitAmount(text: string): Split | null {
 
 const cleanName = (name: string) => name.replace(/[\s・:、,]+$/, '').trim()
 
-// 材料の1行を名前・量・単位に分ける。分けられなければ名前だけにする。空の行は null
 export function parseIngredientLine(raw: string): Ingredient | null {
   const text = normalizeText(raw)
   if (!text) return null
@@ -150,7 +137,6 @@ export function parseIngredientLine(raw: string): Ingredient | null {
   if (!rest) return { name: body, amount: null, unit: null }
 
   let split = splitAmount(rest)
-  // 「豚肉(200g)」のように量がかっこの中にしか無いときは、かっこの方を量として読む
   if (!split) {
     const index = notes.findIndex((n) => splitAmount(`x ${n}`)?.amount != null)
     if (index >= 0) {
@@ -166,7 +152,6 @@ export function parseIngredientLine(raw: string): Ingredient | null {
   return allNotes.length > 0 ? { ...ingredient, note: allNotes.join('・') } : ingredient
 }
 
-// 貼り付けた複数行を1行ずつ分ける
 export function parseIngredientText(text: string): Ingredient[] {
   return text
     .split(/\r?\n/)
@@ -174,7 +159,6 @@ export function parseIngredientText(text: string): Ingredient[] {
     .filter((i): i is Ingredient => i !== null)
 }
 
-// 量の入力欄の文字。空は null(量なし)、読めなければ ok: false
 export function parseAmountText(text: string): Validation<number | null> {
   const t = normalizeText(text)
   if (!t) return { ok: true, value: null }
@@ -190,7 +174,6 @@ const FRACTIONS: [number, string][] = [
   [3 / 4, '3/4'],
 ]
 
-// 量の見せ方。1/4・1/3・1/2・2/3・3/4 は分数、それ以外は小数第2位まで
 export function formatAmount(amount: number): string {
   const whole = Math.floor(amount + 1e-9)
   const rest = amount - whole
@@ -200,10 +183,8 @@ export function formatAmount(amount: number): string {
   return String(Number(amount.toFixed(2)))
 }
 
-// 単位を数字の前に書くもの(大さじ2)
 const LEADING_UNITS = new Set(['大さじ', '小さじ'])
 
-// 「200g」「大さじ2」「少々」。量も単位も無ければ空
 export function amountLabel(amount: number | null, unit: string | null): string {
   if (amount === null) return unit ?? ''
   const value = formatAmount(amount)
@@ -216,7 +197,6 @@ export function ingredientLabel(i: Ingredient): string {
   return [i.name, amount].filter(Boolean).join(' ') + (i.note ? `(${i.note})` : '')
 }
 
-// 買い物の量の丸め。g・ml・cm は整数、大さじ・カップは 1/2、ほかは 1/4 刻み。0 にはしない
 function stepOf(unit: string | null): number {
   if (unit === 'g' || unit === 'ml' || unit === 'mg' || unit === 'cm') return 1
   if (unit === 'kg' || unit === 'L') return 0.1
@@ -230,9 +210,6 @@ export function roundAmount(amount: number, unit: string | null): number {
   return Number(rounded.toFixed(4))
 }
 
-// 料理は dishServings 人分のレシピ。予定の人数に合わせて量を計算し直す
-// 買い物リストで合計する材料の見分け。量の無い材料(「塩 少々」「鶏むね肉」)は量のある材料と合計しない。
-// drizzle/0010_shopping_marks.sql の移し替えも同じ形の key を SQL で作る
 export const lineKey = (name: string, unit: string | null, hasAmount: boolean) =>
   `${name}\u0001${unit ?? ''}\u0001${hasAmount ? 'n' : 'x'}`
 
@@ -260,7 +237,6 @@ function toIngredient(value: unknown): Ingredient | null {
   return note ? { name, amount, unit, note } : { name, amount, unit }
 }
 
-// 保存してある材料を読む。前の版の「1行の文字」の材料も同じ関数で分けて読む
 export function readIngredients(json: string): Ingredient[] {
   try {
     const value: unknown = JSON.parse(json)
@@ -274,7 +250,6 @@ export function readIngredients(json: string): Ingredient[] {
 const sameIngredient = (a: Ingredient, b: Ingredient) =>
   a.name === b.name && a.amount === b.amount && a.unit === b.unit && (a.note ?? '') === (b.note ?? '')
 
-// 画面から来た材料の配列を確かめる。名前の無い行は捨て、まったく同じ行は1つにする
 export function parseIngredientList(raw: unknown): Validation<Ingredient[]> {
   if (raw === undefined) return { ok: true, value: [] }
   if (!Array.isArray(raw)) return { ok: false, error: '材料が読めませんでした' }
@@ -300,7 +275,6 @@ export function parseIngredientList(raw: unknown): Validation<Ingredient[]> {
   return { ok: true, value: list }
 }
 
-// 材料の入力欄の1行。量は打った文字のまま持ち、保存するときに読む。名前の欄のかっこは書き添えになる
 export type IngredientRow = { name: string; amount: string; unit: string }
 
 export function ingredientToRow(i: Ingredient): IngredientRow {
@@ -311,7 +285,6 @@ export function ingredientToRow(i: Ingredient): IngredientRow {
   }
 }
 
-// 名前の空の行は捨てる。量が読めない行があれば通さない
 export function rowsToIngredients(rows: IngredientRow[]): Validation<Ingredient[]> {
   const list: Ingredient[] = []
   for (const row of rows) {

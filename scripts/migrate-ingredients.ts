@@ -1,8 +1,3 @@
-// 前の版の材料(「豚バラ肉 200g」のような1行の文字)を、名前・量・単位に分けた形に書き直す。
-// 分けるのは画面と同じ関数(src/lib/ingredients.ts の readIngredients)で、分けられない行は名前だけで残す。
-// もう分けてある料理は変わらないので、何度流しても同じ結果になる。
-//   pnpm db:ingredients:local
-//   pnpm db:ingredients:remote
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'

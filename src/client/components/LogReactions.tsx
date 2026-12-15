@@ -5,8 +5,6 @@ import { TagChip } from './Tags'
 
 const nameIn = (members: Member[], id: string) => members.find((m) => m.id === id)?.name ?? '?'
 
-// 記録への反応とコメント。一人ずつ、誰が付けたかを出す(外したメンバーも名前で残す)。
-// 前の版のコメント(誰が書いたか分からない)は名前なしで最後に出す
 export function LogReactions(props: { log: LogEntry; members: Member[]; tags: Tag[] }) {
   const people = () => {
     const ids = [...props.log.reactions.map((r) => r.memberId), ...props.log.comments.map((c) => c.memberId)]
@@ -37,7 +35,6 @@ export function LogReactions(props: { log: LogEntry; members: Member[]; tags: Ta
   )
 }
 
-// 作った人。外したメンバーも名前で残す
 export function LogCooks(props: { cooks: string[]; members: Member[] }) {
   return (
     <Show when={props.cooks.length > 0}>

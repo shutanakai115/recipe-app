@@ -1,5 +1,3 @@
-// 材料の入力欄に貼った文を分けるときの正解の表。
-// 1行の正解は名前(alt は書き方の揺れで許すもの)と、許す量・単位の組。量・単位は ingredients.ts の決まりに合わせる
 export type Expected = { name: string; alt?: string[]; amounts: [number | null, string | null][] }
 export type BenchCase = { id: string; label: string; text: string; expected: Expected[] }
 
