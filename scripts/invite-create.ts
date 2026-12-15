@@ -1,7 +1,6 @@
-import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { formatInviteCode } from '../src/lib/auth.ts'
+import { d1Exec } from './cf.ts'
 import { householdSql, inviteSql } from './create-household.ts'
 
 const { values } = parseArgs({
@@ -33,14 +32,7 @@ const memberNames = values.members
 const household = householdSql(values.household, memberNames)
 const invite = await inviteSql(household.householdId)
 
-mkdirSync('.wrangler', { recursive: true })
-writeFileSync('.wrangler/invite.sql', `${[...household.lines, invite.line].join('\n')}\n`)
-
-const target = values.local ? '--local' : '--remote'
-const run = spawnSync('pnpm', ['exec', 'wrangler', 'd1', 'execute', 'DB', target, '--file', '.wrangler/invite.sql'], {
-  stdio: 'inherit',
-})
-if (run.status !== 0) process.exit(run.status ?? 1)
+d1Exec(values.local ? '--local' : '--remote', [...household.lines, invite.line].join('\n'))
 
 console.log(`
 家「${values.household}」の招待を作りました(${new Date(invite.expiresAt).toLocaleString('ja-JP')} まで、1回だけ)

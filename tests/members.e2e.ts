@@ -3,9 +3,9 @@ import { test } from '@e2e-dev/web'
 import { expect } from 'e2e'
 
 function seedInviteToken() {
-  const text = readFileSync('.wrangler/seed-invite.txt', 'utf8')
+  const text = readFileSync('.cloudflare/seed-invite.txt', 'utf8')
   const token = /\/join\?t=([\w-]+)/.exec(text)?.[1]
-  if (!token) throw new Error('No invite link in .wrangler/seed-invite.txt. Run pnpm db:seed:local first')
+  if (!token) throw new Error('No invite link in .cloudflare/seed-invite.txt. Run pnpm db:seed:local first')
   return token
 }
 

@@ -1,70 +1,42 @@
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { MIGRATIONS_DIR, d1Exec, d1Migrate, d1Select } from './cf.ts'
 
 const LAST_BEFORE = 9
-const dir = resolve('.wrangler/migcheck')
+const dir = resolve('.cloudflare/migcheck')
 const migrations = resolve(dir, 'migrations')
-const config = resolve(dir, 'wrangler.jsonc')
 const state = resolve(dir, 'state')
 
-function run(cmd: string, args: string[]) {
-  const result = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  if (result.status !== 0) {
-    console.error(result.stderr || result.stdout)
-    process.exit(result.status ?? 1)
-  }
-  return result.stdout
-}
+const select = <Row>(sql: string) => d1Select<Row>('--local', sql, state)
 
-const wrangler = (args: string[]) =>
-  run('pnpm', ['exec', 'wrangler', 'd1', ...args, '-c', config, '--local', '--persist-to', state])
-
-const files = readdirSync('drizzle').filter((f) => f.endsWith('.sql')).sort()
+const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort()
 const copy = (keep: (n: number) => boolean) => {
-  for (const f of files) if (keep(Number(f.slice(0, 4)))) cpSync(`drizzle/${f}`, resolve(migrations, f))
+  for (const f of files) if (keep(Number(f.slice(0, 4)))) cpSync(`${MIGRATIONS_DIR}/${f}`, resolve(migrations, f))
 }
 
 function dump(file: string) {
-  const out = wrangler([
-    'execute',
-    'DB',
-    '--json',
-    '--command',
+  const results = select<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name",
-  ])
-  const [{ results }] = JSON.parse(out) as [{ results: { name: string }[] }]
+  )
   const tables: Record<string, unknown[]> = {}
-  for (const { name } of results) {
-    const rows = JSON.parse(wrangler(['execute', 'DB', '--json', '--command', `SELECT * FROM "${name}"`])) as [
-      { results: unknown[] },
-    ]
-    tables[name] = rows[0].results
-  }
+  for (const { name } of results) tables[name] = select(`SELECT * FROM "${name}"`)
   writeFileSync(resolve(dir, file), `${JSON.stringify({ tables }, null, 1)}\n`)
   console.log(`${file}: ${Object.entries(tables).map(([t, rows]) => `${t} ${rows.length}`).join(' / ')}`)
 }
 
 rmSync(dir, { recursive: true, force: true })
 mkdirSync(migrations, { recursive: true })
-writeFileSync(
-  config,
-  JSON.stringify({
-    name: 'jisui-log-migcheck',
-    compatibility_date: '2026-11-01',
-    d1_databases: [{ binding: 'DB', database_name: 'jisui-log', database_id: 'migcheck', migrations_dir: migrations }],
-  }),
-)
-
 copy((n) => n <= LAST_BEFORE)
-wrangler(['migrations', 'apply', 'DB'])
+d1Migrate('--local', migrations, state)
 for (const fixture of ['seed-0009.sql', 'prod-shape-0009.sql']) {
-  wrangler(['execute', 'DB', '--file', `scripts/migration-check/${fixture}`])
+  d1Exec('--local', readFileSync(`scripts/migration-check/${fixture}`, 'utf8'), state)
 }
 dump('before.json')
 
 copy((n) => n > LAST_BEFORE)
-console.log(wrangler(['migrations', 'apply', 'DB']).split('\n').filter((l) => l.includes('.sql')).join('\n'))
+const applied = JSON.parse(d1Migrate('--local', migrations, state)) as { name: string }[]
+console.log(applied.map((m) => m.name).join('\n'))
 dump('after.json')
 
 const compare = spawnSync('pnpm', ['exec', 'vitest', 'run', '--config', 'scripts/migration-check/vitest.config.ts'], {

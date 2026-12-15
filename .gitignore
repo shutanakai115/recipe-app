@@ -1,9 +1,7 @@
 node_modules
-dist
-.wrangler
+.cloudflare/
 .dev.vars
 .env
-worker-configuration.d.ts
 *.log
 .DS_Store
 .claude/*
@@ -11,3 +9,4 @@ worker-configuration.d.ts
 .stryker-tmp/
 .e2e/*
 !.e2e/cache/
+

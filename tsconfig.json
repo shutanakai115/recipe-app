@@ -1,5 +1,5 @@
 {
-  "include": ["src", "scripts", "tests", "*.ts", "worker-configuration.d.ts"],
+  "include": ["src", "scripts", "tests", "*.ts", ".cloudflare/types/index.d.ts"],
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,

@@ -9,7 +9,10 @@ import {
 } from '../src/lib/photos.ts'
 import { DEFAULT_TAGS, TAG_KINDS, type TagKind } from '../src/lib/tags.ts'
 import { inviteSql, q } from './create-household.ts'
+import { d1Exec, r2Put, targetFromArgs } from './cf.ts'
 import { solidJpeg } from './solid-jpeg.ts'
+
+const target = targetFromArgs('使い方: node scripts/seed.ts (--local | --remote)')
 
 const HOUSEHOLD = 'hh_demo'
 const MEMBERS = [
@@ -17,7 +20,7 @@ const MEMBERS = [
   { id: 'm_demo_2', name: 'パートナー' },
   { id: 'm_demo_3', name: 'ゲスト' },
 ]
-const PHOTO_DIR = '.wrangler/seed-photos'
+const PHOTO_DIR = '.cloudflare/seed-photos'
 
 type SeedDish = {
   name: string
@@ -323,12 +326,11 @@ const invite = await inviteSql(q(HOUSEHOLD))
 lines.push(invite.line)
 const origin = (process.env.SEED_ORIGIN ?? 'http://localhost:3210').replace(/\/$/, '')
 
-writeFileSync('.wrangler/seed.sql', `${lines.join('\n')}\n`)
-writeFileSync(
-  '.wrangler/seed-invite.txt',
-  `デモの家の招待(24時間・1回だけ)\n  リンク: ${origin}/join?t=${invite.token}\n  コード: ${formatInviteCode(invite.code)}\n`,
-)
-writeFileSync('.wrangler/seed-photos.json', `${JSON.stringify(photoObjects, null, 2)}\n`)
+d1Exec(target, lines.join('\n'))
+for (const { key, file } of photoObjects) r2Put(target, key, file, 'image/jpeg')
 console.log(
-  `.wrangler/seed.sql: メンバー${MEMBERS.length}人・料理${seedDishes.length}件・記録${logCount}件・写真${photoObjects.length / 2}枚・予定${seedPlans.length}件・買い物の印${seedMarks.length}件・手で足した物${seedItems.length}品`,
+  `メンバー${MEMBERS.length}人・料理${seedDishes.length}件・記録${logCount}件・写真${photoObjects.length / 2}枚・予定${seedPlans.length}件・買い物の印${seedMarks.length}件・手で足した物${seedItems.length}品を入れました`,
 )
+const inviteText = `デモの家の招待(24時間・1回だけ)\n  リンク: ${origin}/join?t=${invite.token}\n  コード: ${formatInviteCode(invite.code)}\n`
+writeFileSync('.cloudflare/seed-invite.txt', inviteText)
+console.log(inviteText)

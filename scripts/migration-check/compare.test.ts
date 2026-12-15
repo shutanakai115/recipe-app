@@ -7,7 +7,7 @@ import { type MarkRow, type StoredState, lineKey, planPortions, portionMarkId } 
 type Row = Record<string, unknown>
 type Dump = { tables: Record<string, Row[]> }
 
-const read = (file: string) => JSON.parse(readFileSync(`.wrangler/migcheck/${file}`, 'utf8')) as Dump
+const read = (file: string) => JSON.parse(readFileSync(`.cloudflare/migcheck/${file}`, 'utf8')) as Dump
 const before = read('before.json').tables
 const after = read('after.json').tables
 const today = todayInJapan()

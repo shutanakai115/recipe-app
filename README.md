@@ -5,14 +5,14 @@
 - 画面は Vite + Solid 2 の SPA(ルーターは `@solidjs/router` 2.x)
 - API は Cloudflare Workers 上の Hono。画面からは Hono の型付きクライアント(`hc`)で呼ぶ
 - 1つの Worker が、静的アセット(Workers static assets、知らないパスは `index.html`)と `/api/*`・`/photos/*` を出す
-- Drizzle ORM + Cloudflare D1、写真は Cloudflare R2(ローカルは wrangler の local D1・local R2)
+- Drizzle ORM + Cloudflare D1、写真は Cloudflare R2(ローカルは cf と `@cloudflare/vite-plugin` が作る local D1・local R2)
 - PWA は `vite-plugin-pwa`。Tailwind CSS v4、テストは vitest
 
 ## 前提ツール
 
 - Node.js 22.18 以上(`scripts/*.ts` を Node でそのまま動かすため。型注釈を Node が読み飛ばせる版が要る)
 - pnpm 12(このリポジトリは 12.29 で作った)
-- wrangler は devDependency に入っているので、別に入れなくてよい。Cloudflare のアカウントは、本番に出すときと、材料の入力欄で貼った文を分けるとき(`pnpm dev` でも本物の Workers AI を呼ぶ。`pnpm exec wrangler login` で入っておく)に要る
+- Cloudflare の CLI(`cf`)は devDependency に入っているので、別に入れなくてよい。Cloudflare のアカウントは、本番に出すときと、材料の入力欄で貼った文を分けるとき(`pnpm dev` でも本物の Workers AI を呼ぶ)に要る。`pnpm exec cf auth login` で入っておく。cf は wrangler のログインを使わないので、wrangler で入っていても入り直す
 
 ## ローカルで動かす
 
@@ -32,7 +32,7 @@ pnpm db:seed:local
 pnpm dev
 ```
 
-seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、「あなたは誰ですか」でメンバーを選ぶと入れる。ブラウザで開くとホーム画面への追加の手引きが出るので、PC で試すときは下の「このままブラウザで使う」を押す。ほかのポートで動かすときは `SEED_ORIGIN=http://localhost:3212 pnpm db:seed:local` のように招待 URL の頭を変えられる。local D1 と local R2 のデータは `.wrangler/state/` にある。
+seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、「あなたは誰ですか」でメンバーを選ぶと入れる。ブラウザで開くとホーム画面への追加の手引きが出るので、PC で試すときは下の「このままブラウザで使う」を押す。ほかのポートで動かすときは `SEED_ORIGIN=http://localhost:3212 pnpm db:seed:local` のように招待 URL の頭を変えられる。local D1 と local R2 のデータは `.cloudflare/state/` にある(wrangler のころの `.wrangler/state/` は読まないので、`pnpm db:migrate:local && pnpm db:seed:local` で入れ直す)。
 
 スマホで見るときは `pnpm dev:lan` で起動し、同じ Wi-Fi のスマホから `http://<Mac の IP>:3210` を開く。Mac の IP は `ipconfig getifaddr en0` で分かる(Wi-Fi が en1 の Mac もある)。2台目からは、入っている端末の「設定」→「招待リンクとコードを作る」で招待する。
 
@@ -42,21 +42,21 @@ seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、
 |---|---|
 | `pnpm dev` | 開発サーバー(ポート 3210。`--port` で変えられる) |
 | `pnpm dev:lan` | 同じ Wi-Fi の端末からも開ける開発サーバー |
-| `pnpm build` | `dist/client`(画面・`sw.js`・`manifest.webmanifest`)と `dist/jisui_log`(Worker)を作る |
+| `pnpm build` | `.cloudflare/output/v1/`(画面・`sw.js`・`manifest.webmanifest` と Worker)を作る |
 | `pnpm preview` | ビルドしたものを手元の Worker で動かす(PWA を確かめるとき) |
 | `pnpm test` | vitest(リンク判定、並び替え、入力の検証、token・招待・コード・Cookie、家の持ち主とメンバーの操作の権限、写真のキー、カレンダーの日付計算(週・月)、ホーム画面への追加の案内、材料の1行の分割、人数の倍率と丸め、予定から計算する買い物リスト(合計・内訳ごとの印・期間)、予定の状態と前の日の予定を聞く判定、献立に追加するシートのおすすめ、反応の数、タグの検索の組み立てとかなのそろえ方、買い物の印の貯め方と衝突、レシピのページの読み取り(保存したクラシル・白ごはん.com のページ)と取りに行ってよい URL、前に使った材料の候補、材料の文を LLM に読ませるかの判定と、LLM の返事を貼った文と突き合わせる確かめ) |
 | `pnpm spec` | `src/lib` のテスト(仕様テストを含む) |
 | `pnpm spec:mutants` | Stryker で `stryker.config.json` の `mutate` のファイルをわざと壊し、テストが全部落ちるかを見る(100% でないと落ちる) |
 | `pnpm spec:arch` | `src/lib` が `src/db`・`src/worker`・`src/client` を import していないかを見る |
 | `pnpm spec:doc` | `SPEC.md` の決まりの表を仕様テストから作り直す(`--check` で古いかだけを見る) |
-| `pnpm typecheck` | `wrangler types` で `worker-configuration.d.ts` を作ってから `tsc --noEmit` |
+| `pnpm typecheck` | `cf workers types` で `cloudflare.config.ts` から `.cloudflare/types/index.d.ts` を作ってから `tsc --noEmit` |
 | `pnpm db:generate` | `src/db/schema.ts` を変えたあと、`drizzle/` にマイグレーションを足す |
 | `pnpm db:migrate:local` | local D1 にマイグレーションを流す |
 | `pnpm db:check-migration` | 0009 より後のマイグレーションを、本番の形をまねた手元のデータ(`scripts/migration-check/`)で流し、移す前と後を比べる。いつもの local D1 には触らない |
 | `node scripts/check-icons.ts` | 画面の文字に、絵文字や記号をアイコン代わりに使っていないかを見る(アイコンは `src/client/components/Icon.tsx` の線の SVG) |
 | `pnpm db:ingredients:local` | 前の版の材料(「豚バラ肉 200g」のような1行の文字)を名前・量・単位に分けて書き直す。何度流してもよい(本番は `db:ingredients:remote`) |
 | `pnpm db:seed:local` | local D1 にデモデータを入れ直し、写真を local R2 に入れ、開発用の招待を出す |
-| `node scripts/ingredient-reading-bench/run.ts` | 材料の文を LLM で分ける精度比べ(`cases.ts` の正解の表で、Workers AI のモデルとルールのパーサーを採点する)。`CF_ACCOUNT_ID` と `CF_API_TOKEN`(`pnpm exec wrangler auth token`)が要り、Neuron を使う |
+| `node scripts/ingredient-reading-bench/run.ts` | 材料の文を LLM で分ける精度比べ(`cases.ts` の正解の表で、Workers AI のモデルとルールのパーサーを採点する)。`CF_ACCOUNT_ID` と `CF_API_TOKEN`(Cloudflare の画面で Workers AI の権限を付けて作ったトークン)が要り、Neuron を使う |
 | `pnpm invite:create` | 家を指定して招待(リンクとコード)を出す。家が無ければ作る(下の「最初の1台」) |
 
 ## ログイン(招待)
@@ -86,7 +86,7 @@ pnpm invite:create --remote --household わが家 --members わたし,パート�
 
 ## PWA を確かめる
 
-1. `pnpm build` で `dist/client/sw.js` と `dist/client/manifest.webmanifest` ができることを見る
+1. `pnpm build` で `.cloudflare/output/v1/workers/default/assets/` に `sw.js` と `manifest.webmanifest` ができることを見る
 2. `pnpm preview` で開き、Chrome の DevTools の Application タブで、Service Worker が動いていることと、Manifest が読めていることを見る
 3. 一度いくつかの画面を開いてから、Network を Offline にして読み直す。前に開いた画面は前回の内容で出て、上に「オフラインです」の帯が出る。記録を保存しようとすると「オフラインなので送れませんでした」が出る。あとで送れるのは買い物リストの印だけで、端末(localStorage)に貯め、つながったときと画面に戻ったときに送る
 4. コードを少し変えて `pnpm build` し直し、開いたままの画面を読み直すと、画面下に「新しい版があります・更新」が出る
@@ -98,20 +98,20 @@ pnpm invite:create --remote --household わが家 --members わたし,パート�
 1. Cloudflare にログインする
 
    ```sh
-   pnpm exec wrangler login
+   pnpm exec cf auth login
    ```
 
-2. 本番の D1 を作り、出てきた `database_id` を `wrangler.jsonc` の `d1_databases[0].database_id` に書く
+2. 本番の D1 を作り、出てきた `uuid` を `cloudflare.config.ts` の `worker.env.DB` の `id` に書く(cf の D1 のコマンドは名前でなく ID で受け取り、`scripts/cf.ts` がここから読む)
 
    ```sh
-   pnpm exec wrangler d1 create jisui-log
+   pnpm exec cf d1 create --name jisui-log
    ```
 
-3. 本番の D1 にテーブルを作り、写真を置く R2 のバケットを作る(名前は `wrangler.jsonc` の `r2_buckets[0].bucket_name` と同じにする)
+3. 本番の D1 にテーブルを作り、写真を置く R2 のバケットを作る(名前は `cloudflare.config.ts` の `worker.env.PHOTOS` の `name` と同じにする)
 
    ```sh
    pnpm db:migrate:remote
-   pnpm exec wrangler r2 bucket create jisui-log-photos
+   pnpm exec cf r2 buckets create --name jisui-log-photos
    ```
 
 4. ビルドしてデプロイする
@@ -120,11 +120,11 @@ pnpm invite:create --remote --household わが家 --members わたし,パート�
    pnpm run deploy
    ```
 
-   `pnpm deploy` は pnpm 自身の別のコマンドなので、`run` を付ける。`pnpm build` のあと `pnpm exec wrangler deploy --dry-run` を流すと、出す前に設定を確かめられる。
+   `pnpm deploy` は pnpm 自身の別のコマンドなので、`run` を付ける。`cf deploy` がビルドもする。`pnpm run deploy --dry-run` を流すと、ビルドして、上げずに設定とバインディングを確かめられる(ci でも毎回流す)。
 
 5. 最初の1台を入れる招待を出す(上の「最初の1台」の `--remote`)。デモデータで試すだけなら、代わりに `SEED_ORIGIN=https://… pnpm db:seed:remote` でもよい
 
-`@cloudflare/vite-plugin` は 1.x のままにする(2.x は wrangler でデプロイできない)。
+デプロイは `cf deploy` で行う。`@cloudflare/vite-plugin` 2.x のビルドは wrangler ではデプロイできないので、wrangler には戻さない。
 
 ### 2回目からは main にマージすると出る
 
@@ -135,7 +135,7 @@ main に入って ci が通ると、`.github/workflows/deploy.yml` が本番の 
 - `CLOUDFLARE_API_TOKEN`: Cloudflare の「Edit Cloudflare Workers」のテンプレートで作り、D1 の編集の権限を足したトークン
 - `CLOUDFLARE_ACCOUNT_ID`: Cloudflare のアカウント ID
 
-本番のデータの書き出しは GitHub に上げない(公開のリポジトリでは誰でも取り出せる)。マイグレーションのあとに戻すときは、D1 の時点復元を使う(`pnpm exec wrangler d1 time-travel restore jisui-log --timestamp <流す前の時刻>`)。
+本番のデータの書き出しは GitHub に上げない(公開のリポジトリでは誰でも取り出せる)。マイグレーションのあとに戻すときは、D1 の時点復元を使う(`pnpm exec cf d1 time-travel restore <D1 の ID> --timestamp <流す前の時刻>`)。
 
 ## 決まり(仕様テスト)
 
