@@ -4,7 +4,7 @@ import { type CalendarView, monthOf, parseHomeSearch, shiftMonth } from '~/lib/c
 import { addDays, agoLabel, formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import type { Tag } from '~/lib/tags'
-import { finishProgress, mealStatus } from '~/lib/meals'
+import { finishProgress, mealStatus, sameMeal } from '~/lib/meals'
 import type { LogEntry, MealEntry, Member, PlanEntry } from '~/worker/queries'
 import { client, errorMessage, getDays, getMe, getMealsToAsk, getTags, send, showNotice } from '../api'
 import { Boundary, Title } from '../components/Boundary'
@@ -81,7 +81,6 @@ export function HomePage() {
       <Boundary>
         <DayCards day={day()} today={today} onPlace={() => setPlacing(true)} />
       </Boundary>
-
 
       <Show when={placing()}>
         <PlaceDishSheet date={day()} onClose={() => setPlacing(false)} />
@@ -212,7 +211,7 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
               today={props.today}
               label={group().label}
               mealTagId={group().mealTagId}
-              meal={data().meals.find((m) => m.date === props.day && m.mealTagId === group().mealTagId) ?? null}
+              meal={data().meals.find((m) => sameMeal(m, { date: props.day, mealTagId: group().mealTagId })) ?? null}
               plans={group().items.flatMap((i) => (i.kind === 'plan' && i.plan.outcome === null ? [i.plan] : []))}
               dishIds={group().items.map((i) => (i.kind === 'plan' ? i.plan.dishId : i.log.dishId))}
               members={data().members}

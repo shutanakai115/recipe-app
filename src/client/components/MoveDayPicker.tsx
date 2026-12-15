@@ -7,7 +7,7 @@ import { Calendar } from './Calendar'
 export const firstMoveDay = (from: string, today: string) => addDays(from < today ? today : from, 1)
 
 // 予定を別の日にずらすときの日の選び方。トップと同じカレンダーで、その日の献立を見ながら今日からの日を選ぶ
-export function MoveDayPicker(props: { from: string; value: string; onChange: (day: string) => void }) {
+export function MoveDayPicker(props: { value: string; onChange: (day: string) => void }) {
   const today = localToday()
   const [view, setView] = createSignal<CalendarView>('month')
   const pick = (day: string) => props.onChange(day < today ? today : day)
@@ -17,7 +17,7 @@ export function MoveDayPicker(props: { from: string; value: string; onChange: (d
         day={props.value}
         today={today}
         view={view()}
-        onSelect={(day) => pick(day)}
+        onSelect={pick}
         onView={setView}
         onFlip={(dir) => pick(view() === 'week' ? addDays(props.value, dir * 7) : shiftMonth(props.value, dir, today))}
       />

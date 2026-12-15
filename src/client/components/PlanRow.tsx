@@ -181,7 +181,7 @@ function NotMadeSheet(props: { plan: PlanEntry; onClose: () => void }) {
       <div class="flex flex-col gap-5">
         <section class="flex flex-col gap-2" aria-label="別の日にずらす">
           <h3 class="text-sm font-semibold text-stone-600">別の日にずらす</h3>
-          <MoveDayPicker from={props.plan.plannedOn} value={date()} onChange={setDate} />
+          <MoveDayPicker value={date()} onChange={setDate} />
           <button
             type="button"
             disabled={busy()}

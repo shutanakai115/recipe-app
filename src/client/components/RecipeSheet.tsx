@@ -43,7 +43,7 @@ function Recipe(props: { dishId: string; servings: number }) {
       .members.map((m) => {
         const names = log.reactions.filter((r) => r.memberId === m.id).map((r) => tagName(r.tagId))
         const comment = log.comments.find((c) => c.memberId === m.id)?.comment
-        const parts = [...names.filter(Boolean), comment ? `「${comment}」` : null].filter(Boolean)
+        const parts = [...names, comment ? `「${comment}」` : null].filter(Boolean)
         return parts.length > 0 ? `${m.name} ${parts.join(' ')}` : null
       })
       .filter(Boolean)

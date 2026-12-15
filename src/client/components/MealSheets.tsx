@@ -25,6 +25,7 @@ const choice = (on: boolean) => [
 type DishRef = { dishId: string } | { name: string }
 type Picked = { key: string; ref: DishRef; label: string }
 type Photo = { resized: ResizedPhoto; preview: string }
+const pickedDishIds = (added: Picked[]) => added.flatMap((a) => ('dishId' in a.ref ? [a.ref.dishId] : []))
 
 // 料理ごとの写真(なしでもよい)。選んだら縮めてプレビューを出す
 function usePhotos() {
@@ -185,6 +186,7 @@ function AddedList(props: {
 }
 
 type Unchecked = { fate: 'move'; to: string } | { fate: 'stop' }
+const moveTo = (fate: Unchecked) => (fate.fate === 'move' ? fate.to : null)
 
 // いただきます(食べる前に1人が押す)。作った料理に印を付けて料理ごとに写真を撮る。予定にない料理はここで足し、
 // 印を外した料理は別の日にずらすかやめる。作った人は食事に1回選び、作った料理の全部に付く。
@@ -320,7 +322,7 @@ function StartMealForm(props: {
                           やめる
                         </button>
                       </div>
-                      <Show when={fate().fate === 'move' ? (fate() as { to: string }).to : null}>
+                      <Show when={moveTo(fate())}>
                         {(to) => (
                           <>
                             <button
@@ -332,7 +334,6 @@ function StartMealForm(props: {
                             </button>
                             <Show when={choosingDay() === plan().id}>
                               <MoveDayPicker
-                                from={props.date}
                                 value={to()}
                                 onChange={(day) => setFate(plan().id, { fate: 'move', to: day })}
                               />
@@ -371,7 +372,7 @@ function StartMealForm(props: {
         >
           <DishPicker
             date={props.date}
-            exclude={[...props.plans.map((p) => p.dishId), ...added().flatMap((a) => ('dishId' in a.ref ? [a.ref.dishId] : []))]}
+            exclude={[...props.plans.map((p) => p.dishId), ...pickedDishIds(added())]}
             onPick={(picked) => {
               setAdded((prev) => (prev.some((a) => a.key === picked.key) ? prev : [...prev, picked]))
               setAdding(false)
@@ -451,7 +452,7 @@ export function AddDishesSheet(props: { mealId: string; date: string; label: str
           </ul>
           <DishPicker
             date={props.date}
-            exclude={[...props.exclude, ...added().flatMap((a) => ('dishId' in a.ref ? [a.ref.dishId] : []))]}
+            exclude={[...props.exclude, ...pickedDishIds(added())]}
             onPick={(picked) => setAdded((prev) => (prev.some((a) => a.key === picked.key) ? prev : [...prev, picked]))}
           />
           <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>

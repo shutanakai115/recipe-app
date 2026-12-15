@@ -73,13 +73,17 @@ function parseStart(raw: unknown): Validation<ValidStart> {
     return { ok: false, error: '時間が読めませんでした' }
   }
   if (!Array.isArray(raw.plans)) return { ok: false, error: '予定が読めませんでした' }
-  const plans = raw.plans.map(parseFate)
-  if (plans.some((p) => p === null)) return { ok: false, error: '予定が読めませんでした' }
+  const plans: PlanFate[] = []
+  for (const item of raw.plans) {
+    const fate = parseFate(item)
+    if (!fate) return { ok: false, error: '予定が読めませんでした' }
+    plans.push(fate)
+  }
   const added = parseDishRefs(raw.added)
   if (!added.ok) return added
   return {
     ok: true,
-    value: { date: raw.date, mealTagId: raw.mealTagId, plans: plans as PlanFate[], added: added.value, cooks: ids(raw.cooks) },
+    value: { date: raw.date, mealTagId: raw.mealTagId, plans, added: added.value, cooks: ids(raw.cooks) },
   }
 }
 
@@ -97,8 +101,8 @@ function parseFinish(raw: unknown): Validation<ValidFinish> {
 
 const dateQuery = validator('query', (query) => ({ date: isIsoDate(query.date) ? query.date : todayInJapan() }))
 
-const sameMealTag = (mealTagId: string | null) =>
-  mealTagId === null ? isNull(mealPlans.mealTagId) : eq(mealPlans.mealTagId, mealTagId)
+const sameMealTag = (column: typeof mealPlans.mealTagId | typeof meals.mealTagId, mealTagId: string | null) =>
+  mealTagId === null ? isNull(column) : eq(column, mealTagId)
 
 type Db = ReturnType<typeof getDb>
 
@@ -168,19 +172,15 @@ export const mealRoutes = new Hono<AppEnv>()
     return c.json({ meal, logs, members: memberList }, 200)
   })
   // いただきます。作った料理が1つも無ければ、予定をずらす・やめるだけで、食事は作らない。
-  // 同じ食事を2人がほぼ同時に押したら、一意の索引で後の1人を断る(先の1人の分だけが残る)
+  // 時間のある食事を2人がほぼ同時に押したら、一意の索引で後の1人を断る(先の1人の分だけが残る)。時間なしの食事は索引が効かず、前に読んだ行でだけ断る
   .post('/', jsonBody<StartMealRequest, ValidStart>(parseStart), async (c) => {
     const input = c.req.valid('json')
     const { householdId, memberId } = c.var.auth
     const db = getDb()
     const today = todayInJapan()
     const [open, [existing], tagOk, dishesOk, activeCooks] = await Promise.all([
-      listPlans(db, householdId, and(eq(mealPlans.plannedOn, input.date), sameMealTag(input.mealTagId), isNull(mealPlans.outcome))),
-      listMeals(
-        db,
-        householdId,
-        and(eq(meals.eatenOn, input.date), input.mealTagId === null ? isNull(meals.mealTagId) : eq(meals.mealTagId, input.mealTagId)),
-      ),
+      listPlans(db, householdId, and(eq(mealPlans.plannedOn, input.date), sameMealTag(mealPlans.mealTagId, input.mealTagId), isNull(mealPlans.outcome))),
+      listMeals(db, householdId, and(eq(meals.eatenOn, input.date), sameMealTag(meals.mealTagId, input.mealTagId))),
       input.mealTagId === null ? Promise.resolve(true) : ownsTags(db, householdId, 'meal', [input.mealTagId]),
       ownsDishes(db, householdId, input.added),
       input.cooks.length === 0
