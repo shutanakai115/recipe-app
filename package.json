@@ -23,7 +23,8 @@
     "spec": "vitest run --config vitest.spec.config.ts",
     "spec:mutants": "stryker run",
     "spec:arch": "depcruise src --config .dependency-cruiser.cjs",
-    "spec:all": "pnpm spec && pnpm spec:mutants && pnpm spec:arch"
+    "spec:all": "pnpm spec && pnpm spec:mutants && pnpm spec:arch && pnpm spec:doc --check",
+    "spec:doc": "node scripts/gen-spec.ts"
   },
   "dependencies": {
     "@solidjs/router": "2.0.1",

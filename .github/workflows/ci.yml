@@ -27,3 +27,5 @@ jobs:
         run: pnpm test
       - name: 層の境界
         run: pnpm spec:arch
+      - name: 決まりの表
+        run: pnpm spec:doc --check
