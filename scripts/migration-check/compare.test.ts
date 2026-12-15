@@ -103,9 +103,10 @@ describe('買い物リストの移し替え(0010・0011)', () => {
   })
 
   test('ほかの表の行は変わらない', () => {
-    for (const table of ['households', 'members', 'dishes', 'cook_logs', 'cook_log_cooks', 'sessions', 'invites']) {
+    for (const table of ['households', 'members', 'dishes', 'cook_log_cooks', 'sessions', 'invites']) {
       expect(after[table], table).toEqual(before[table])
     }
+    expect(after.cook_logs!.map((l) => omit(l, ['meal_id']))).toEqual(before.cook_logs)
   })
 })
 
@@ -130,7 +131,7 @@ describe('予定の状態・タグ(0012・0013)', () => {
   })
 
   test('記録と前の版のコメントはそのまま残り、★の表は消える', () => {
-    expect(after.cook_logs).toEqual(before.cook_logs)
+    expect(after.cook_logs!.map((l) => omit(l, ['meal_id']))).toEqual(before.cook_logs)
     expect(before.log_ratings!.length).toBeGreaterThan(0)
     expect(after.log_ratings).toBeUndefined()
     expect(after.log_reactions).toEqual([])
@@ -164,5 +165,14 @@ describe('本番の形をまねた家(scripts/migration-check/prod-shape-0009.sq
       ['s_p_08', '牛乳', null],
       ['s_p_09', '卵', 'bought'],
     ])
+  })
+})
+
+describe('食事(0014)', () => {
+  test('前からある記録はどの食事にも結ばず、いただきます・ごちそうさまの表は空で始まる', () => {
+    expect(after.cook_logs!.length).toBeGreaterThan(0)
+    expect(after.cook_logs!.every((l) => l.meal_id === null)).toBe(true)
+    expect(after.meals).toEqual([])
+    expect(after.meal_finishes).toEqual([])
   })
 })

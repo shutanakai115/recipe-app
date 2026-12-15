@@ -1,5 +1,5 @@
 import { daysBetween, isIsoDate } from './dates'
-import { type ReactionInput, type ValidReaction, type Validation, parseDishName, parseReaction } from './log-input'
+import { type Validation, parseDishName } from './log-input'
 
 export const SUGGEST_MIN_DAYS = 14
 // その日の前後この日数に同じ料理の予定があれば、おすすめに出さない
@@ -45,19 +45,8 @@ export const planStatus = (plan: { outcome: Outcome | null }): PlanStatus => pla
 export const canUndoOutcome = (plan: { outcome: Outcome | null; cookLogId: string | null }) =>
   plan.outcome !== null && plan.cookLogId === null
 
-// 前の日までの、状態の付いていない予定(今日の献立カードの上で「昨日の〇〇はどうだった？」と聞く)。
-// 聞くのは今日より前の days 日まで。新しい日の順
+// 前の日の聞き残しはこの日数まで聞く(src/lib/meals.ts)
 export const ASK_DAYS = 7
-
-export function plansToAsk<T extends { plannedOn: string; outcome: Outcome | null }>(
-  plans: T[],
-  today: string,
-  days = ASK_DAYS,
-): T[] {
-  return plans
-    .filter((p) => p.outcome === null && p.plannedOn < today && daysBetween(p.plannedOn, today) <= days)
-    .sort((a, b) => b.plannedOn.localeCompare(a.plannedOn))
-}
 
 // 「作らなかった」の「やめる」。今日より先の予定は消し、今日までの予定は「作らなかった」として残す(カレンダーに残る)
 export const skipKind = (plannedOn: string, today: string): 'delete' | 'skipped' =>
@@ -133,38 +122,13 @@ export function parsePlanPatch(raw: unknown): Validation<PlanPatch> {
   return { ok: true, value: patch }
 }
 
-// 予定の状態を付ける。cooked と other(料理を選んだとき)は記録を作り、自分の反応と作った人を一緒に保存する。
-// other で料理を選ばなければ何も記録しない。outcome: null は取り消し(記録の無い予定だけ)
-export type OutcomeRequest =
-  | { outcome: 'cooked'; reaction?: ReactionInput; cooks?: string[] }
-  | { outcome: 'other'; dishId?: string; name?: string; reaction?: ReactionInput; cooks?: string[] }
-  | { outcome: 'skipped' }
-  | { outcome: null }
+// 予定の状態を付ける。作った記録はいただきます(src/worker/routes/meals.ts)で作るので、ここは「やめる」と取り消しだけ。
+// outcome: null は取り消し(記録の無い予定だけ)
+export type OutcomeRequest = { outcome: 'skipped' } | { outcome: null }
 
-export type ValidOutcome =
-  | { outcome: 'cooked'; reaction: ValidReaction; cooks: string[] }
-  | { outcome: 'other'; dish: { id: string } | { name: string } | null; reaction: ValidReaction; cooks: string[] }
-  | { outcome: 'skipped' }
-  | { outcome: null }
-
-const memberIds = (raw: unknown) =>
-  Array.isArray(raw) ? [...new Set(raw.filter((v): v is string => typeof v === 'string' && v !== ''))] : []
-
-export function parseOutcomeInput(raw: unknown): Validation<ValidOutcome> {
+export function parseOutcomeInput(raw: unknown): Validation<OutcomeRequest> {
   if (!isRecord(raw)) return { ok: false, error: '入力が読めませんでした' }
   if (raw.outcome === null) return { ok: true, value: { outcome: null } }
   if (raw.outcome === 'skipped') return { ok: true, value: { outcome: 'skipped' } }
-  if (raw.outcome !== 'cooked' && raw.outcome !== 'other') return { ok: false, error: '状態が読めませんでした' }
-  const reaction = parseReaction(raw.reaction ?? {})
-  if (!reaction.ok) return reaction
-  const cooks = memberIds(raw.cooks)
-  if (raw.outcome === 'cooked') return { ok: true, value: { outcome: 'cooked', reaction: reaction.value, cooks } }
-  let dish: { id: string } | { name: string } | null = null
-  if (typeof raw.dishId === 'string' && raw.dishId) dish = { id: raw.dishId }
-  else if (raw.name !== undefined) {
-    const name = parseDishName(raw.name)
-    if (!name.ok) return name
-    dish = { name: name.value }
-  }
-  return { ok: true, value: { outcome: 'other', dish, reaction: reaction.value, cooks } }
+  return { ok: false, error: '状態が読めませんでした' }
 }

@@ -2,12 +2,12 @@ import { and, eq, gte, isNull, lt } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
-import { cookLogs, logComments, logReactions, mealPlans } from '~/db/schema'
+import { cookLogs, logComments, logReactions, mealPlans, meals } from '~/db/schema'
 import { isMonth, monthOf, monthRange } from '~/lib/calendar'
 import { todayInJapan } from '~/lib/dates'
 import { type ReactionInput, type ValidReaction, parseReaction } from '~/lib/log-input'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
-import { listLogs, listMembers, listPlans, logInHousehold, ownsTags } from '../queries'
+import { deleteEmptyMeals, listLogs, listMeals, listMembers, listPlans, logInHousehold, ownsTags } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
@@ -20,7 +20,7 @@ export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
       const { householdId } = c.var.auth
       const db = getDb()
       const { from, to } = monthRange(month)
-      const [memberList, logs, plans] = await Promise.all([
+      const [memberList, logs, plans, mealList] = await Promise.all([
         listMembers(db, householdId),
         listLogs(db, householdId, and(gte(cookLogs.cookedOn, from), lt(cookLogs.cookedOn, to))),
         // 記録のある予定は記録の方で出すので、記録の無い予定だけ(まだ決まっていない・作らなかった・別の料理を作って記録しなかった)
@@ -29,8 +29,9 @@ export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
           householdId,
           and(gte(mealPlans.plannedOn, from), lt(mealPlans.plannedOn, to), isNull(mealPlans.cookLogId)),
         ),
+        listMeals(db, householdId, and(gte(meals.eatenOn, from), lt(meals.eatenOn, to))),
       ])
-      return c.json({ month, members: memberList, logs, plans }, 200)
+      return c.json({ month, members: memberList, logs, plans, meals: mealList }, 200)
     },
   )
 
@@ -60,7 +61,7 @@ export const logRoutes = new Hono<AppEnv>()
     ])
     return c.json({ ok: true as const }, 200)
   })
-  // 記録を消すと、結んだ予定はまだ状態の決まっていない予定に戻る
+  // 記録を消すと、結んだ予定はまだ状態の決まっていない予定に戻る。食事の記録が無くなれば、食事(いただきます)も消す
   .delete('/:id', async (c) => {
     const db = getDb()
     const where = logInHousehold(db, c.var.auth.householdId, c.req.param('id'))
@@ -71,6 +72,7 @@ export const logRoutes = new Hono<AppEnv>()
         .set({ outcome: null })
         .where(and(eq(mealPlans.householdId, c.var.auth.householdId), eq(mealPlans.cookLogId, c.req.param('id')))),
       db.delete(cookLogs).where(where),
+      deleteEmptyMeals(db, c.var.auth.householdId),
     ])
     await deletePhotoObjects(photos.map((p) => p.photoKey))
     return c.json({ ok: true as const }, 200)

@@ -75,9 +75,47 @@ export const cookLogs = sqliteTable(
     comment: text('comment'),
     // R2 の写真。本体とサムネイルは `<photo_key>/full.jpg` と `<photo_key>/thumb.jpg`
     photoKey: text('photo_key'),
+    // いただきますで作った記録の食事。前の版の記録と、料理のページから作った記録は空
+    mealId: text('meal_id').references(() => meals.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
-  (t) => [index('cook_logs_dish_cooked_on_idx').on(t.dishId, t.cookedOn)],
+  (t) => [
+    index('cook_logs_dish_cooked_on_idx').on(t.dishId, t.cookedOn),
+    index('cook_logs_meal_idx').on(t.mealId),
+  ],
+)
+
+// いただきますを押した食事(その日の、時間のタグ1つ。src/lib/meals.ts)。同じ日の同じ時間は1行だけで、先に押した1人の分を残す。
+// eaten_on は予定の日(日付をまたいだ夜食も予定の日)。作った料理が1つも無ければ作らない。記録を全部消すと食事も消す
+export const meals = sqliteTable(
+  'meals',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    eatenOn: text('eaten_on').notNull(),
+    // 時間のタグ。時間の無い予定の食事は空(空どうしは重なりを見ない)
+    mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
+    startedBy: text('started_by').references(() => members.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('meals_household_day_meal_unique').on(t.householdId, t.eatenOn, t.mealTagId)],
+)
+
+// ごちそうさまを送った人。反応とひとことは料理の記録ごとに log_reactions・log_comments に持つ
+export const mealFinishes = sqliteTable(
+  'meal_finishes',
+  {
+    mealId: text('meal_id')
+      .notNull()
+      .references(() => meals.id, { onDelete: 'cascade' }),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    finishedAt: integer('finished_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mealId, t.memberId] })],
 )
 
 // 記録を作った人。0人の記録もある
