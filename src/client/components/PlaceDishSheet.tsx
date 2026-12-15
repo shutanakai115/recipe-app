@@ -152,7 +152,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
           onText={setQuery}
           tagIds={tagIds()}
           onTags={setTagIds}
-          placeholder="料理名・材料・メモ・コメント・新しい名前"
+          placeholder="料理名・材料・作り方・コメント・新しい名前"
         />
         <Show when={q() && !exact()}>
           <button

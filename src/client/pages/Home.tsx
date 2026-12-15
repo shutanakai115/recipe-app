@@ -9,12 +9,13 @@ import { client, errorMessage, getDays, getMe, getPlansToAsk, getTags, send, sho
 import { Boundary, Title } from '../components/Boundary'
 import { Calendar } from '../components/Calendar'
 import { Icon } from '../components/Icon'
-import { DishName, ReferenceLink, dishInitial } from '../components/LinkBadge'
+import { DishName, dishInitial } from '../components/LinkBadge'
 import { LogCooks, LogReactions } from '../components/LogReactions'
 import { LogPhotoActions, PhotoThumb } from '../components/Photo'
 import { PlaceDishSheet } from '../components/PlaceDishSheet'
 import { PlanActions } from '../components/PlanRow'
 import { MyReactionSheet } from '../components/ReactionSheet'
+import { RecipeSheet } from '../components/RecipeSheet'
 import { vtName } from '../motion'
 
 const dayTitle = (day: string, today: string) => {
@@ -207,7 +208,9 @@ function DishThumb(props: { photoKey: string | null; name: string; url: string |
 }
 
 // 状態の決まっていない予定のカード
+// 押すと、下からレシピのシートが出る
 function PlanCard(props: { plan: PlanEntry; past: boolean }) {
+  const [reading, setReading] = createSignal(false)
   return (
     <article
       class="rounded-2xl border border-dashed border-stone-300 bg-white p-3"
@@ -215,30 +218,35 @@ function PlanCard(props: { plan: PlanEntry; past: boolean }) {
       data-planned-on={props.plan.plannedOn}
       style={{ 'view-transition-name': vtName('plan', props.plan.id) }}
     >
-      <div class="mb-2 flex items-start gap-3">
+      <button
+        type="button"
+        class="mb-2 flex w-full items-start gap-3 text-left"
+        aria-label={`${dishLabel(props.plan.dishName)}のレシピを見る`}
+        onClick={() => setReading(true)}
+        data-open-recipe
+      >
         <DishThumb photoKey={props.plan.photoKey} name={props.plan.dishName} url={props.plan.referenceUrl} />
-        <div class="min-w-0 flex-1">
-          <p class="text-xs text-stone-500">{props.past ? 'まだ状態が付いていない予定' : '予定'}</p>
-          <a
-            href={`/dishes/${encodeURIComponent(props.plan.dishId)}`}
-            class="block text-xl font-bold break-words text-stone-900"
-          >
-            {/* リンクのバッジは下の「レシピを開く」に出る */}
-            <DishName name={props.plan.dishName} url={null} />
-          </a>
+        <span class="min-w-0 flex-1">
+          <span class="block text-xs text-stone-500">{props.past ? 'まだ状態が付いていない予定' : '予定'}</span>
+          <span class="block text-xl font-bold break-words text-stone-900">
+            <DishName name={props.plan.dishName} url={props.plan.referenceUrl} />
+          </span>
+          <span class="block text-sm text-stone-500">{props.plan.servings}人分</span>
           <Show when={props.plan.note}>
-            <p class="text-sm text-stone-500">{props.plan.note}</p>
+            <span class="block text-sm text-stone-500">{props.plan.note}</span>
           </Show>
-          <Show when={props.plan.referenceUrl}>
-            {(url) => (
-              <div class="mt-1">
-                <ReferenceLink url={url()} />
-              </div>
-            )}
-          </Show>
-        </div>
-      </div>
+        </span>
+        <Icon name="chevronRight" class="size-5 shrink-0 self-center text-stone-400" />
+      </button>
       <PlanActions plan={props.plan} variant="card" />
+      <Show when={reading()}>
+        <RecipeSheet
+          dishId={props.plan.dishId}
+          dishName={props.plan.dishName}
+          servings={props.plan.servings}
+          onClose={() => setReading(false)}
+        />
+      </Show>
     </article>
   )
 }

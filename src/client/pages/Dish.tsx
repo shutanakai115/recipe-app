@@ -167,7 +167,7 @@ export function DishPage() {
 
         <Show when={dish().memo}>
           <section class="mb-4">
-            <h2 class="mb-1.5 text-sm font-semibold text-stone-600">メモ</h2>
+            <h2 class="mb-1.5 text-sm font-semibold text-stone-600">作り方</h2>
             <p class="whitespace-pre-wrap text-sm">{dish().memo}</p>
           </section>
         </Show>
