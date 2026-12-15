@@ -5,6 +5,7 @@ import { dishLabel } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
 import { photoUrl } from '~/lib/photos'
 import { client, getDish, getTags, send } from '../api'
+import { canGoBack } from '../back'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { Icon } from '../components/Icon'
@@ -36,9 +37,17 @@ export function DishPage() {
       <Boundary>
         <Title text={dishLabel(dish().name)} />
         <div class="mb-1 flex items-center justify-between">
-          <a href="/dishes" class="flex min-h-11 items-center gap-0.5 pr-3 text-sm text-stone-500">
+          <a
+            href="/dishes"
+            class="flex min-h-11 items-center gap-0.5 pr-3 text-sm text-stone-500"
+            onClick={(e) => {
+              if (!canGoBack()) return
+              e.preventDefault()
+              history.back()
+            }}
+          >
             <Icon name="chevronLeft" class="size-4" />
-            料理の一覧
+            戻る
           </a>
           <a
             href={`/dishes/${encodeURIComponent(dish().id)}/edit`}

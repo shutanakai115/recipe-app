@@ -23,9 +23,9 @@ const dayTitle = (day: string, today: string) => {
   return day < today ? agoLabel(day, today) : formatDay(day)
 }
 
-// トップ(予定)。上にその日の献立カード(料理ごとに1枚、時間ごとにまとめ、最後に「献立に追加」)、下に週・月のカレンダー。
+// トップ(予定)。上に週・月のカレンダー、その下に選んだ日の見出しと献立カード(料理ごとに1枚、時間ごとにまとめ、最後に「献立に追加」)。
 // 今日を開いたときは、前の日までの状態の付いていない予定を、献立カードの上で「昨日の〇〇はどうだった？」と聞く。
-// 日を押すと上のカードがその日に替わる。今日から先の空の日を押したときは、そのまま献立に追加するシートを出す。初めは今日・週の表示
+// 日を押すと下のカードがその日に替わる。今日から先の空の日を押したときは、そのまま献立に追加するシートを出す。初めは今日・週の表示
 export function HomePage() {
   const [params, setParams] = useSearchParams()
   const today = localToday()
@@ -48,6 +48,9 @@ export function HomePage() {
   return (
     <main class="px-4 pt-4">
       <Title text="予定" />
+      <div class="mb-4">
+        <Calendar day={day()} today={today} view={view()} onSelect={tapDay} onView={setView} onFlip={flip} />
+      </div>
       <div class="mb-3 flex items-center justify-between gap-2">
         <h1 class="min-w-0 truncate text-xl font-bold">
           {dayTitle(day(), today)}
@@ -76,9 +79,6 @@ export function HomePage() {
         <DayCards day={day()} today={today} onPlace={() => setPlacing(true)} />
       </Boundary>
 
-      <div class="mt-6">
-        <Calendar day={day()} today={today} view={view()} onSelect={tapDay} onView={setView} onFlip={flip} />
-      </div>
 
       <Show when={placing()}>
         <PlaceDishSheet date={day()} onClose={() => setPlacing(false)} />
