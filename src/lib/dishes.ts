@@ -6,7 +6,6 @@ import { DISLIKED_TAG_NAME, LIKED_TAG_NAMES, parseTagIds } from './tags'
 export const SORT_KEYS = ['liked', 'stale', 'count'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
 
-// q は検索欄の言葉、tags は絞り込みのタグの id(カンマ区切り)、cook はその人が作った記録のある料理だけに絞る
 export type DishesSearch = { sort?: SortKey; q?: string; tags?: string; cook?: string }
 
 export function parseDishesSearch(search: Record<string, unknown>): DishesSearch {
@@ -24,13 +23,11 @@ export function parseDishesSearch(search: Record<string, unknown>): DishesSearch
 
 export const tagIdsOf = (search: Pick<DishesSearch, 'tags'>) => (search.tags ? search.tags.split(',').filter(Boolean) : [])
 
-// 料理に付いた反応の数。記録ごと・一人ずつ付けたタグを、タグごとに数える
 export type ReactionCount = { tagId: string; name: string; count: number }
 
 export type ReactionSummary = {
   reactions: ReactionCount[]
   liked: number
-  // 苦手が1つでも付いているか
   disliked: boolean
 }
 
@@ -49,7 +46,6 @@ export function summarizeReactions(rows: { tagId: string; name: string }[]): Rea
   }
 }
 
-// 並べるのに使う所
 type Rankable = { name: string; count: number; lastCookedOn: string | null; liked: number }
 
 type Compare = (a: Rankable, b: Rankable) => number
@@ -65,7 +61,6 @@ const comparators: Record<SortKey, Compare[]> = {
   count: [byCountDesc, byLikedDesc, byName],
 }
 
-// 記録0件(未記録)の料理はどの並びでも末尾(名前順)
 export function rankDishes<T extends Rankable>(dishes: T[], sort: SortKey = 'liked'): T[] {
   const order = comparators[sort]
   const compare: Compare = (a, b) => {
@@ -84,7 +79,6 @@ export function rankDishes<T extends Rankable>(dishes: T[], sort: SortKey = 'lik
 export const DEFAULT_DISH_SERVINGS = 2
 export const DISH_NAME_MAX = 100
 
-// 名前の無い料理(リンクだけで登録した料理)は「名前なし」と出す
 export const NO_NAME = '名前なし'
 export const dishLabel = (name: string) => name || NO_NAME
 
@@ -94,11 +88,9 @@ export type DishInput = {
   servings: number
   ingredients: Ingredient[]
   memo: string | null
-  // 品目のタグ(主食・主菜など)
   tagIds: string[]
 }
 
-// 画面から送る形。名前と材料は任意、何人分は省くと2人分
 export type DishRequest = {
   name?: string
   referenceUrl: string
@@ -110,7 +102,6 @@ export type DishRequest = {
 
 export function parseDishInput(raw: unknown): Validation<DishInput> {
   const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
-  // 名前は任意(リンクだけでも登録できる)。どちらも無ければ通さない
   const name = typeof data.name === 'string' ? data.name.replace(/\s+/g, ' ').trim() : ''
   if (name.length > DISH_NAME_MAX) return { ok: false, error: `料理名は${DISH_NAME_MAX}文字までです` }
   const url = parseReferenceUrl(data.referenceUrl)

@@ -1,6 +1,5 @@
 import type { Validation } from './log-input'
 
-// 家ごとのタグ。反応は記録に一人ずつ、品目は料理に、時間は予定に付ける
 export const TAG_KINDS = ['reaction', 'course', 'meal'] as const
 export type TagKind = (typeof TAG_KINDS)[number]
 
@@ -19,7 +18,6 @@ export const canDeleteTag = (tag: Pick<Tag, 'kind' | 'name'>) => tag.kind !== 'm
 
 export const LIKED_TAG_NAMES = ['リピあり', '最高']
 export const DISLIKED_TAG_NAME = '苦手'
-// 予定の時間の初期値
 export const DEFAULT_MEAL_NAME = '夕食'
 
 export const TAG_NAME_MAX = 19
@@ -37,7 +35,6 @@ export function parseTagInput(raw: unknown): Validation<TagInput> {
   return { ok: true, value: { kind, name } }
 }
 
-// 送られてきたタグの id の並び。重ねて送られても1つにする
 export function parseTagIds(raw: unknown, max = 30): Validation<string[]> {
   if (raw === undefined) return { ok: true, value: [] }
   if (!Array.isArray(raw)) return { ok: false, error: 'タグが読めませんでした' }

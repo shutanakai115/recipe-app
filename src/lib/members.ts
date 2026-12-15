@@ -1,6 +1,5 @@
 import type { Validation } from './log-input'
 
-// 「外していないメンバー」の人数の範囲
 export const MIN_MEMBERS = 1
 export const MAX_MEMBERS = 8
 
@@ -10,10 +9,8 @@ export function parseMemberName(raw: unknown): Validation<string> {
   return { ok: true, value: name }
 }
 
-// 操作している端末の人と、家の持ち主(まだ誰も入っていない家は null)
 export type Viewer = { memberId: string; ownerId: string | null }
 
-// 断る理由。403 は「その人にはできない」、409 は「今の家の状態ではできない」
 export type Permission = { ok: true } | { ok: false; status: 403 | 409; error: string }
 
 const OK: Permission = { ok: true }
@@ -27,19 +24,16 @@ export function canArchiveMember(viewer: Viewer, targetId: string): Permission {
   return OK
 }
 
-// 外したメンバーを戻す。持ち主だけができ、8人を超えては戻せない
 export function canRestoreMember(viewer: Viewer, activeCount: number): Permission {
   if (!isOwner(viewer)) return ONLY_OWNER
   if (activeCount >= MAX_MEMBERS) return { ok: false, status: 409, error: `メンバーは${MAX_MEMBERS}人までです` }
   return OK
 }
 
-// 名前は自分のだけ直せる(持ち主もほかの人の名前は直せない)
 export function canRenameMember(viewer: Viewer, targetId: string): Permission {
   return targetId === viewer.memberId ? OK : { ok: false, status: 403, error: '自分の名前だけ直せます' }
 }
 
-// 端末のログアウト。自分の端末は誰でも、ほかの端末は持ち主だけ
 export function canRevokeSession(viewer: Viewer, isOwnSession: boolean): Permission {
   return isOwnSession || isOwner(viewer) ? OK : ONLY_OWNER
 }

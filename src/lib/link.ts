@@ -7,7 +7,6 @@ type LinkRule = {
   path?: RegExp
 }
 
-// 上から順に判定し、最初に当たった行の種類にする。どれにも当たらなければ web
 const registry: readonly LinkRule[] = [
   { kind: 'instagram-reel', label: 'Instagram リール', hosts: ['instagram.com'], path: /^\/reels?\// },
   { kind: 'instagram-post', label: 'Instagram 投稿', hosts: ['instagram.com'], path: /^\/p\// },
@@ -52,8 +51,6 @@ export function normalizeLink(input: string): NormalizeResult {
   return { ok: true, url: parsed.toString() }
 }
 
-// コピーした文字からリンクを取り出す。共有の文字には「料理名 by 作者 https://…」のように前に題が付くことがあり、
-// それは料理名の候補として返す。リンクが無ければ null
 export function linkFromText(text: string): { url: string; title: string | null } | null {
   const match = /https?:\/\/[^\s<>"「」]+/.exec(text)
   if (!match) return null

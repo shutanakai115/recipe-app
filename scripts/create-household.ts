@@ -1,5 +1,3 @@
-// 家・メンバー・招待を作る SQL を組み立てる。seed.ts と invite-create.ts から使う。
-// D1 に流すのは wrangler d1 execute なので、ここでは SQL の文字列だけを作る
 import { INVITE_TTL_MS, hashToken, inviteCodeFromToken, newToken } from '../src/lib/auth.ts'
 import { MAX_MEMBERS } from '../src/lib/members.ts'
 import { DEFAULT_TAGS, TAG_KINDS } from '../src/lib/tags.ts'
@@ -10,7 +8,6 @@ export function q(value: string | number | null): string {
   return `'${value.replace(/'/g, "''")}'`
 }
 
-// 同じ名前の家が無いときだけ家とメンバーを作る。同じ名前の家が複数あれば、一番古い家を使う
 export function householdSql(name: string, memberNames: string[], now = Date.now()) {
   if (memberNames.length > MAX_MEMBERS) throw new Error(`メンバーは${MAX_MEMBERS}人までです`)
   const newId = crypto.randomUUID()
@@ -26,7 +23,6 @@ export function householdSql(name: string, memberNames: string[], now = Date.now
   return { lines, householdId }
 }
 
-// 家を作ったときの初めのタグ(反応・品目・時間)。created_at は並べる順。when は入れる条件の SQL
 export function defaultTagsSql(householdId: string, when = '1') {
   return TAG_KINDS.flatMap((kind) => DEFAULT_TAGS[kind].map((name) => ({ kind, name }))).map(
     ({ kind, name }, i) =>
@@ -34,7 +30,6 @@ export function defaultTagsSql(householdId: string, when = '1') {
   )
 }
 
-// 招待を1つ作る。householdId は家の id か、id を返す SQL の式
 export async function inviteSql(householdId: string, now = Date.now()) {
   const token = newToken()
   const code = await inviteCodeFromToken(token)

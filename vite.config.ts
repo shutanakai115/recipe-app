@@ -16,9 +16,7 @@ export default defineConfig({
     tailwindcss(),
     cloudflare(),
     viteSolid(),
-    // PWA の manifest と sw.js は画面(client)の出力にだけ置く。Worker の出力には要らない
     ...VitePWA({
-      // 新しい版は勝手に入れ替えず、画面下の「更新」で入れ替える
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['apple-touch-icon.png', 'favicon.ico', 'favicon.svg'],
@@ -40,13 +38,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // アプリの外枠(HTML・JS・CSS・アイコン)を precache する。画面の URL はどれも index.html で開く
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/photos\//],
         runtimeCaching: [
           {
-            // 読む API は通信を先に試し、つながらなければ前回の内容を出す。招待は1回きりなので残さない
             urlPattern: ({ url, request, sameOrigin }) =>
               sameOrigin &&
               request.method === 'GET' &&
@@ -61,7 +57,6 @@ export default defineConfig({
             },
           },
           {
-            // 写真の URL は差し替えるたびに変わるので、一度読んだものはそのまま使う
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/photos/'),
             handler: 'CacheFirst',
             options: {

@@ -9,8 +9,6 @@ import { type AppEnv, deny, fail, jsonBody, requireSession } from '../session'
 export const activeCountSql = (householdId: string) =>
   sql`(select count(*) from members where household_id = ${householdId} and archived_at is null)`
 
-// 人数の確認と追加を1文にして、同時に足されても8人を超えないようにする。when で条件を足せる。
-// メンバーを足すのは招待で入るときだけ。並びは足した順(created_at)で、sort_order の列は前の版の名残なので 0 を入れておく
 export const insertMemberSql = (
   householdId: string,
   memberId: string,
@@ -30,7 +28,6 @@ const ok = { ok: true as const }
 export const memberRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .get('/', async (c) => c.json(await listMembers(getDb(), c.var.auth.householdId), 200))
-  // 名前を直す。自分の名前だけ
   .patch('/:id', jsonBody<{ name: string }, string>(parseName), async (c) => {
     const { householdId } = c.var.auth
     const id = c.req.param('id')
@@ -42,7 +39,6 @@ export const memberRoutes = new Hono<AppEnv>()
       .where(and(eq(members.id, id), eq(members.householdId, householdId)))
     return c.json(ok, 200)
   })
-  // 外す。持ち主だけ。外した人の端末はログアウトさせる
   .post('/:id/archive', async (c) => {
     const { householdId } = c.var.auth
     const id = c.req.param('id')
@@ -51,7 +47,6 @@ export const memberRoutes = new Hono<AppEnv>()
     if (!memberList.some((m) => m.id === id && !m.archived)) return fail(c, 404, MEMBER_NOT_FOUND)
     const permission = canArchiveMember(c.var.auth, id)
     if (!permission.ok) return deny(c, permission)
-    // 同時に外されても最後の1人は残るよう、人数の条件は文の中でも見る
     const [archived] = await db.batch([
       db
         .update(members)
@@ -80,7 +75,6 @@ export const memberRoutes = new Hono<AppEnv>()
     if (archived.length === 0) return fail(c, 409, '最後の1人は外せません')
     return c.json(ok, 200)
   })
-  // 戻す。持ち主だけ。外したときにログアウトさせた端末は戻らない(招待で入り直す)
   .post('/:id/restore', async (c) => {
     const { householdId } = c.var.auth
     const id = c.req.param('id')

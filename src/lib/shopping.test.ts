@@ -153,7 +153,6 @@ test('予定をやめたときは、その予定の分で買ってあった物�
 
 describe('期間', () => {
   test('今週は今日の週の土曜まで、全部は今日以降すべて', () => {
-    // 2026-12-15 は火曜。その週の土曜は 12-19
     expect(inRange('2026-12-19', 'week', today)).toBe(true)
     expect(inRange('2026-12-20', 'week', today)).toBe(false)
     expect(inRange('2026-12-20', 'all', today)).toBe(true)

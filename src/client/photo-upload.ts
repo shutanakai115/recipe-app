@@ -1,8 +1,6 @@
 import { PHOTO_LONG_SIDE, THUMB_LONG_SIDE, fitWithin, photoUrl } from '~/lib/photos'
 import { client, forgetPhotoCache, send } from './api'
 
-// ブラウザでだけ動く。選んだ画像を縮小し、記録や料理に付ける・外す
-
 export type ResizedPhoto = { full: Blob; thumb: Blob }
 
 function drawJpeg(source: CanvasImageSource, width: number, height: number, maxSide: number) {
@@ -28,10 +26,10 @@ export async function resizePhoto(file: Blob): Promise<ResizedPhoto> {
   try {
     const img = new Image()
     img.src = url
-    // <img> は EXIF の向きを反映して読むので、縦に撮った写真も縦のまま描ける
+    // <img> decoding applies EXIF orientation, so portrait photos draw upright
     await img.decode()
     const full = await drawJpeg(img, img.naturalWidth, img.naturalHeight, PHOTO_LONG_SIDE)
-    // サムネイルは縮小済みの本体から作る(大きな元画像から一気に縮めるより粗くならない)
+    // Canvas downscaling straight from a large image looks coarser than from the shrunk one
     const thumb = await drawJpeg(full.canvas, full.canvas.width, full.canvas.height, THUMB_LONG_SIDE)
     return { full: full.blob, thumb: thumb.blob }
   } finally {
@@ -39,7 +37,6 @@ export async function resizePhoto(file: Blob): Promise<ResizedPhoto> {
   }
 }
 
-// 付ける・差し替える・外すのどれも、前の写真の URL はこの端末のキャッシュから消す(サーバーは R2 から消している)
 const photoUrls = (photoKey: string | null) =>
   photoKey ? [photoUrl(photoKey, 'full'), photoUrl(photoKey, 'thumb')] : []
 

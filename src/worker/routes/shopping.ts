@@ -31,7 +31,6 @@ function splitMarks(marks: Mark[]) {
   return { items, portions }
 }
 
-// 1つの文に渡せる値は100個まで(D1)。家の id の1個を残して、1行の値の数で割った行数ずつに分ける
 const rowsPerStatement = (columns: number) => Math.floor((D1_MAX_PARAMS - 1) / columns)
 
 const chunk = <T,>(rows: T[], size: number) =>
@@ -39,13 +38,11 @@ const chunk = <T,>(rows: T[], size: number) =>
 
 const values = (rows: unknown[][]) => sql.join(rows.map((row) => sql`(${sql.join(row.map((v) => sql`${v}`), sql`, `)})`), sql`, `)
 
-// 手で足した物の印。行より新しい印だけ当てる(消えた品目への印は何にも当たらない)
 const updateItems = (householdId: string, rows: ItemMark[]) =>
   sql`update shopping_items set state = v.column2, updated_at = v.column3
     from (values ${values(rows.map((r) => [r.itemId, r.state, r.at]))}) as v
     where shopping_items.id = v.column1 and shopping_items.household_id = ${householdId} and v.column3 > shopping_items.updated_at`
 
-// 予定の材料の印。この家の予定の分だけを書き、前の印より新しいときだけ上書きする(消えた予定への印は何にも当たらない)
 const upsertPortions = (householdId: string, rows: PortionMark[]) =>
   sql`insert into shopping_marks (meal_plan_id, ingredient_key, state, updated_at)
     select v.column1, v.column2, v.column3, v.column4
@@ -55,7 +52,6 @@ const upsertPortions = (householdId: string, rows: PortionMark[]) =>
     on conflict (meal_plan_id, ingredient_key) do update set state = excluded.state, updated_at = excluded.updated_at
     where excluded.updated_at > shopping_marks.updated_at`
 
-// 家で1つの買い物リスト。予定の材料は今日以降のまだ作っていない予定から毎回計算し、印だけを shopping_marks から重ねる
 export const shoppingRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .get('/', async (c) => {
@@ -93,7 +89,6 @@ export const shoppingRoutes = new Hono<AppEnv>()
     const manual: ManualItem[] = items.map((item) => ({ ...item, state: item.state ?? null }))
     return c.json({ today, items: manual, portions: planPortions(plans, markRows) }, 200)
   })
-  // 手で足す。文字だけで、どの料理にも付かない(「その他」に入る)
   .post('/', jsonBody<AddItemsInput, { texts: string[] }>(parseAddItems), async (c) => {
     const { texts } = c.req.valid('json')
     const { householdId } = c.var.auth
@@ -110,8 +105,6 @@ export const shoppingRoutes = new Hono<AppEnv>()
     if (first) await db.batch([first, ...rest])
     return c.json({ ok: true as const }, 200)
   })
-  // 印を付ける・外す。端末に貯めた印をまとめて受け取り、前の印より新しい印だけ当てる。
-  // 1つの文の値が100個を超えないよう、印は文ごとに分けて1つのバッチ(= 1トランザクション)で書く
   .post(
     '/marks',
     jsonBody<{ marks: Mark[] }, Mark[]>((raw) => parseMarks(raw, Date.now())),
@@ -126,7 +119,6 @@ export const shoppingRoutes = new Hono<AppEnv>()
       return c.json({ ok: true as const }, 200)
     },
   )
-  // 買った物を消す。手で足した物は行ごと消し、予定の材料の分は買った物から外す(予定が残っている間、まだ買っていない物には戻らない)
   .delete('/checked', async (c) => {
     const { householdId } = c.var.auth
     const db = getDb()

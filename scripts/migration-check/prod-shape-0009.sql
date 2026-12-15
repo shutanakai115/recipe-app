@@ -1,5 +1,3 @@
--- 本番の形をまねた家(0009 まで流した形)。0010 以降の移し替えの分かれ目を1つずつ入れる。
--- 日付は流した日の日本時間の今日から数える。pnpm db:check-migration が使う
 INSERT INTO households (id, name, owner_member_id, created_at) VALUES ('hh_prod', '本番の形', 'm_p_a', 0);
 INSERT INTO members (id, household_id, name, sort_order, created_at) VALUES ('m_p_a', 'hh_prod', 'A', 0, 0), ('m_p_b', 'hh_prod', 'B', 0, 1);
 INSERT INTO dishes (id, household_id, name, servings, ingredients, memo, created_at) VALUES
@@ -12,8 +10,6 @@ INSERT INTO cook_logs (id, dish_id, cooked_on, comment, created_at) VALUES
  ('l_p_2', 'd_p_1', date('now', '+9 hours', '-20 day'), NULL, 2);
 INSERT INTO log_ratings (log_id, member_id, rating) VALUES ('l_p_1', 'm_p_a', 5), ('l_p_1', 'm_p_b', 4), ('l_p_2', 'm_p_a', 3);
 INSERT INTO cook_log_cooks (log_id, member_id) VALUES ('l_p_1', 'm_p_a');
--- pA カレー明日(足し済み) / pB 肉じゃが明後日(足し済み) / pC 照り焼き3日後(足し済み。足したあとに材料を直した)
--- pD カレー昨日(足し済み・作っていない) / pE 肉じゃが5日前(作った) / pF カレー4日後(まだ足していない) / pG 肉じゃが明日(足し済み)
 INSERT INTO meal_plans (id, household_id, dish_id, planned_on, servings, listed_at, cook_log_id, created_at) VALUES
  ('pA', 'hh_prod', 'd_p_1', date('now', '+9 hours', '+1 day'), 2, 100, NULL, 1),
  ('pB', 'hh_prod', 'd_p_2', date('now', '+9 hours', '+2 day'), 2, 100, NULL, 2),
@@ -22,8 +18,6 @@ INSERT INTO meal_plans (id, household_id, dish_id, planned_on, servings, listed_
  ('pE', 'hh_prod', 'd_p_2', date('now', '+9 hours', '-5 day'), 2, 100, 'l_p_1', 5),
  ('pF', 'hh_prod', 'd_p_1', date('now', '+9 hours', '+4 day'), 2, NULL, NULL, 6),
  ('pG', 'hh_prod', 'd_p_2', date('now', '+9 hours', '+1 day'), 2, 100, NULL, 7);
--- s_p_01 pA+pB を合計して買った / s_p_02 pA まだ / s_p_03 pB まだ / s_p_04 pC 材料を直す前の名前
--- s_p_05 pD(昨日) 買った / s_p_06 pE(作った) まだ / s_p_07 pG と pD(昨日)を合計した物 まだ / s_p_08 手で足した物 / s_p_09 手で足した物 買った
 INSERT INTO shopping_items (id, household_id, text, amount, unit, checked_at, created_at, updated_at) VALUES
  ('s_p_01', 'hh_prod', '玉ねぎ', 2, '個', 500, 1, 500),
  ('s_p_02', 'hh_prod', '豚こま肉', 150, 'g', NULL, 2, 2),
