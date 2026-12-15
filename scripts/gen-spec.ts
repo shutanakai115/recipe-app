@@ -1,6 +1,3 @@
-// README の「決まり」の表を src/lib/*.spec.test.ts の B・P の ID から作り直す。
-//   node scripts/gen-spec.ts          README を書き直す
-//   node scripts/gen-spec.ts --check  README が古ければ 1 で終わる
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 const START = '<!-- spec:start -->'
