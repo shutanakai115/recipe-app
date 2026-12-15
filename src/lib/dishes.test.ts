@@ -41,17 +41,17 @@ describe('料理の並び', () => {
 })
 
 describe('反応の数', () => {
-  test('タグごとに数え、また食べたい・お気に入りの数と、苦手が付いているかを出す', () => {
+  test('タグごとに数え、好評(リピあり・最高)の数と、苦手が付いているかを出す', () => {
     const summary = summarizeReactions([
-      { tagId: 'again', name: 'また食べたい' },
-      { tagId: 'fav', name: 'お気に入り' },
-      { tagId: 'again', name: 'また食べたい' },
+      { tagId: 'again', name: 'リピあり' },
+      { tagId: 'fav', name: '最高' },
+      { tagId: 'again', name: 'リピあり' },
       { tagId: 'fail', name: '失敗' },
     ])
     expect(summary).toEqual({
       reactions: [
-        { tagId: 'again', name: 'また食べたい', count: 2 },
-        { tagId: 'fav', name: 'お気に入り', count: 1 },
+        { tagId: 'again', name: 'リピあり', count: 2 },
+        { tagId: 'fav', name: '最高', count: 1 },
         { tagId: 'fail', name: '失敗', count: 1 },
       ],
       liked: 3,

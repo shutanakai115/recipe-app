@@ -6,7 +6,8 @@ dist
 worker-configuration.d.ts
 *.log
 .DS_Store
-.claude/
+.claude/*
+!.claude/settings.json
 .stryker-tmp/
 .e2e/*
 !.e2e/cache/
