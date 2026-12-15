@@ -35,6 +35,7 @@ export function DishForm(props: {
   initial: DishFormValues
   submitLabel: string
   importInitialLink?: boolean
+  pasteLabel?: string
   onSubmit: (dish: DishRequest, photo: PhotoChange) => Promise<unknown>
 }) {
   const [url, setUrl] = createSignal(() => props.initial.referenceUrl ?? '')
@@ -47,7 +48,7 @@ export function DishForm(props: {
   const [photoBusy, setPhotoBusy] = createSignal(false)
   const [pasteNote, setPasteNote] = createSignal<string | null>(null)
   const [importing, setImporting] = createSignal(false)
-  const [importNote, setImportNote] = createSignal<string | null>(null)
+  const [importNote, setImportNote] = createSignal<{ text: string; filled: boolean } | null>(null)
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
   let servingsTouched = false
@@ -132,7 +133,9 @@ export function DishForm(props: {
     }
     if (lastTried !== target) return
     setImporting(false)
-    if (filled.length > 0) setImportNote(`レシピから${filled.join('・')}を入れました`)
+    if (filled.length > 0) setImportNote({ text: `レシピから${filled.join('・')}を入れました`, filled: true })
+    else if (!recipe)
+      setImportNote({ text: 'このリンクからは料理名や写真を読めませんでした。リンクだけでも登録できます', filled: false })
   }
 
   onSettled(() => {
@@ -205,7 +208,7 @@ export function DishForm(props: {
           class="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-brand-500 bg-brand-50 font-semibold text-brand-700 active:bg-brand-100"
           onClick={() => void pasteLink()}
         >
-          コピーしたリンクを貼る
+          {props.pasteLabel ?? 'コピーしたリンクを貼る'}
         </button>
         <Show when={pasteNote()}>{(note) => <p class="text-xs text-amber-800">{note()}</p>}</Show>
         <input
@@ -232,8 +235,12 @@ export function DishForm(props: {
         </Show>
         <Show when={importNote()}>
           {(note) => (
-            <p class="text-xs font-medium text-emerald-700" role="status" data-imported>
-              {note()}
+            <p
+              class={['text-xs font-medium', note().filled ? 'text-emerald-700' : 'text-stone-500']}
+              role="status"
+              data-imported
+            >
+              {note().text}
             </p>
           )}
         </Show>

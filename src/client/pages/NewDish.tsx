@@ -44,6 +44,7 @@ export function NewDishFlow(props: { sharedUrl: string; onFinish: (to: string) =
             tagIds: [],
           }}
           importInitialLink
+          pasteLabel="コピーしたリンクで登録"
           submitLabel="登録する"
           onSubmit={async (dish, photo) => {
             const result = await send(() => client.api.dishes.$post({ json: dish }))
