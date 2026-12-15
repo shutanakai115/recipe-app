@@ -2,10 +2,10 @@ name: mutants
 
 on:
   pull_request:
-    paths: ['src/lib/members.ts', 'src/lib/members*.test.ts', 'stryker.config.json', 'vitest.spec.config.ts']
+    paths: ['src/lib/**', 'stryker.config.json', 'vitest.spec.config.ts']
   push:
     branches: [main]
-    paths: ['src/lib/members.ts', 'src/lib/members*.test.ts', 'stryker.config.json', 'vitest.spec.config.ts']
+    paths: ['src/lib/**', 'stryker.config.json', 'vitest.spec.config.ts']
 
 permissions:
   contents: read
