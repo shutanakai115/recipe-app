@@ -3,7 +3,7 @@ import { daysAgoText, formatDay, localToday } from '~/lib/dates'
 import { type SortKey, rankDishes } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
-import { DEFAULT_MEAL_NAME } from '~/lib/tags'
+import { DEFAULT_MEAL_SLOT, type MealSlot } from '~/lib/meal-slots'
 import type { DishSummary } from '~/worker/queries'
 import { client, errorMessage, getChoices, send } from '../api'
 import { EASE_OUT, animate } from '../motion'
@@ -13,7 +13,7 @@ import { Icon } from './Icon'
 import { DishName, dishInitial } from './LinkBadge'
 import { Sheet } from './Sheet'
 import { SortTabs } from './SortTabs'
-import { LikedCount, TagPicker } from './Tags'
+import { LikedCount, MealPicker } from './Tags'
 
 const SUGGEST_SHOWN = 3
 
@@ -33,10 +33,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
   const [query, setQuery] = createSignal('')
   const [tagIds, setTagIds] = createSignal<string[]>([])
   const [sort, setSort] = createSignal<SortKey>('liked')
-  const [meal, setMeal] = createSignal<string[]>(() => {
-    const dinner = data().tags.find((t) => t.kind === 'meal' && t.name === DEFAULT_MEAL_NAME)
-    return dinner ? [dinner.id] : []
-  })
+  const [meal, setMeal] = createSignal<MealSlot>(DEFAULT_MEAL_SLOT)
   const [offset, setOffset] = createSignal(0)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
@@ -81,7 +78,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     setError(null)
     try {
       await send(() =>
-        client.api.plans.$post({ json: { plannedOn: props.date, mealTagId: meal()[0], ...dish } }),
+        client.api.plans.$post({ json: { plannedOn: props.date, meal: meal(), ...dish } }),
       )
       props.onDone()
     } catch (e) {
@@ -95,7 +92,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
 
   return (
     <div class="flex flex-col gap-4">
-      <TagPicker kind="meal" multiple={false} required selected={meal()} onChange={setMeal} label="時間" />
+      <MealPicker selected={meal()} onChange={setMeal} />
 
       <Show when={!searching() && data().suggestions.length > 0}>
         <section aria-label="おすすめ">

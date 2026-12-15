@@ -24,7 +24,6 @@ export function DishPage() {
   const today = todayInJapan()
   const dish = () => data().dish
   const tags = createMemo(() => getTags())
-  const tagOf = (id: string) => tags().tags.find((t) => t.id === id)
 
   const [planning, setPlanning] = createSignal(false)
   const [reactingTo, setReactingTo] = createSignal<LogEntry | null>(null)
@@ -75,7 +74,9 @@ export function DishPage() {
         </h1>
         <Show when={dish().tagIds.length > 0}>
           <div class="-mt-2 mb-3 flex flex-wrap gap-1" data-course-tags>
-            <For each={dish().tagIds}>{(id) => <Show when={tagOf(id)}>{(tag) => <TagChip tag={tag()} />}</Show>}</For>
+            <For keyed={(t) => t.id} each={tags().tags.filter((t) => dish().tagIds.includes(t.id))}>
+              {(tag) => <TagChip tag={tag()} />}
+            </For>
           </div>
         </Show>
 
@@ -104,8 +105,8 @@ export function DishPage() {
           </div>
           <Show when={dish().reactions.length > 0}>
             <div class="col-span-3 flex flex-wrap justify-center gap-1 border-t border-stone-100 pt-2" data-dish-reactions>
-              <For keyed={(r) => r.tagId} each={dish().reactions}>
-                {(r) => <Show when={tagOf(r().tagId)}>{(tag) => <TagChip tag={tag()} count={r().count} />}</Show>}
+              <For keyed={(t) => t.id} each={tags().tags.filter((t) => dish().reactions.some((r) => r.tagId === t.id))}>
+                {(tag) => <TagChip tag={tag()} count={dish().reactions.find((r) => r.tagId === tag().id)?.count} />}
               </For>
             </div>
           </Show>

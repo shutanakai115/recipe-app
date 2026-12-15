@@ -10,7 +10,8 @@
     "src/lib/recipe.ts",
     "src/lib/back.ts",
     "src/lib/tags.ts",
-    "src/lib/plans.ts"
+    "src/lib/plans.ts",
+    "src/lib/meal-slots.ts"
   ],
   "reporters": [
     "clear-text"

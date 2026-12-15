@@ -288,7 +288,7 @@ export function DishForm(props: {
       </div>
 
       <Boundary>
-        <TagPicker kind="course" multiple selected={tagIds()} onChange={setTagIds} label="品目(いくつでも)" />
+        <TagPicker kind="course" selected={tagIds()} onChange={setTagIds} label="品目(いくつでも)" />
       </Boundary>
 
       <div class="flex items-center justify-between gap-2">

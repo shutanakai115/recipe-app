@@ -7,6 +7,7 @@ import { cookLogCooks, cookLogs, dishes, logComments, logReactions, mealFinishes
 import { addDays, isIsoDate, todayInJapan } from '~/lib/dates'
 import { type ReactionInput, type Validation, type ValidReaction, parseDishName, parseReaction } from '~/lib/log-input'
 import { type PlanFate, canFinishMeal, canStartMeal, coversPlans, mealsToAsk, mealsToFinish } from '~/lib/meals'
+import { type MealSlot, parseMealSlot } from '~/lib/meal-slots'
 import { ASK_DAYS } from '~/lib/plans'
 import {
   dishIdByName,
@@ -27,12 +28,12 @@ type DishRef = { dishId: string } | { name: string }
 
 export type StartMealRequest = {
   date: string
-  mealTagId: string
+  meal: MealSlot
   plans: PlanFate[]
   added?: DishRef[]
   cooks?: string[]
 }
-type ValidStart = { date: string; mealTagId: string; plans: PlanFate[]; added: DishRef[]; cooks: string[] }
+type ValidStart = { date: string; meal: MealSlot; plans: PlanFate[]; added: DishRef[]; cooks: string[] }
 
 export type AddDishesRequest = { added: DishRef[]; cooks?: string[] }
 
@@ -67,7 +68,8 @@ function parseDishRefs(raw: unknown): Validation<DishRef[]> {
 
 function parseStart(raw: unknown): Validation<ValidStart> {
   if (!isRecord(raw) || !isIsoDate(raw.date)) return { ok: false, error: '日付が正しくありません' }
-  if (typeof raw.mealTagId !== 'string' || !raw.mealTagId) return { ok: false, error: '時間を選んでください' }
+  const meal = parseMealSlot(raw.meal)
+  if (!meal.ok) return meal
   if (!Array.isArray(raw.plans)) return { ok: false, error: '予定が読めませんでした' }
   const plans: PlanFate[] = []
   for (const item of raw.plans) {
@@ -79,7 +81,7 @@ function parseStart(raw: unknown): Validation<ValidStart> {
   if (!added.ok) return added
   return {
     ok: true,
-    value: { date: raw.date, mealTagId: raw.mealTagId, plans, added: added.value, cooks: ids(raw.cooks) },
+    value: { date: raw.date, meal: meal.value, plans, added: added.value, cooks: ids(raw.cooks) },
   }
 }
 
@@ -173,14 +175,12 @@ export const mealRoutes = new Hono<AppEnv>()
     const { householdId, memberId } = c.var.auth
     const db = getDb()
     const today = todayInJapan()
-    const [open, [existing], tagOk, dishesOk, activeCooks] = await Promise.all([
-      listPlans(db, householdId, and(eq(mealPlans.plannedOn, input.date), eq(mealPlans.mealTagId, input.mealTagId), isNull(mealPlans.outcome))),
-      listMeals(db, householdId, and(eq(meals.eatenOn, input.date), eq(meals.mealTagId, input.mealTagId))),
-      ownsTags(db, householdId, 'meal', [input.mealTagId]),
+    const [open, [existing], dishesOk, activeCooks] = await Promise.all([
+      listPlans(db, householdId, and(eq(mealPlans.plannedOn, input.date), eq(mealPlans.meal, input.meal), isNull(mealPlans.outcome))),
+      listMeals(db, householdId, and(eq(meals.eatenOn, input.date), eq(meals.meal, input.meal))),
       ownsDishes(db, householdId, input.added),
       activeMembersOf(db, householdId, input.cooks),
     ])
-    if (!tagOk) return fail(c, 400, '時間が見つかりません')
     if (!dishesOk) return fail(c, 404, '料理が見つかりません')
     if (activeCooks.length !== input.cooks.length) return fail(c, 400, 'メンバーが見つかりません')
     const cooked = input.plans.filter((p) => p.fate === 'cooked')
@@ -226,7 +226,7 @@ export const mealRoutes = new Hono<AppEnv>()
     const logs = [...fromPlans, ...fromAdded]
     try {
       await db.batch([
-        db.insert(meals).values({ id: mealId, householdId, eatenOn: input.date, mealTagId: input.mealTagId, startedBy: memberId }),
+        db.insert(meals).values({ id: mealId, householdId, eatenOn: input.date, meal: input.meal, startedBy: memberId }),
         ...logs.flatMap((l) => l.statements),
         ...keepBought,
         ...rest,

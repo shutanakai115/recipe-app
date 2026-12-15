@@ -1,10 +1,13 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
-import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind, canAddTags } from '~/lib/tags'
+import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
+import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind } from '~/lib/tags'
 import { client, errorMessage, getTags, send } from '../api'
 import { Icon, type IconName } from './Icon'
 
-const kindIcon: Record<TagKind, IconName> = { reaction: 'heart', course: 'utensils', meal: 'clock' }
-const tone: Record<TagKind, { on: string; off: string; still: string }> = {
+type Tone = { on: string; off: string; still: string }
+
+const kindIcon: Record<TagKind, IconName> = { reaction: 'heart', course: 'utensils' }
+const tone: Record<TagKind, Tone> = {
   reaction: {
     on: 'border-amber-500 bg-amber-50 font-semibold text-amber-800',
     off: 'border-amber-200 bg-white text-stone-600',
@@ -15,11 +18,11 @@ const tone: Record<TagKind, { on: string; off: string; still: string }> = {
     off: 'border-emerald-200 bg-white text-stone-600',
     still: 'bg-emerald-50 text-emerald-800',
   },
-  meal: {
-    on: 'border-stone-600 bg-stone-100 font-semibold text-stone-800',
-    off: 'border-stone-300 bg-white text-stone-600',
-    still: 'bg-stone-100 text-stone-700',
-  },
+}
+const mealTone: Tone = {
+  on: 'border-stone-600 bg-stone-100 font-semibold text-stone-800',
+  off: 'border-stone-300 bg-white text-stone-600',
+  still: 'bg-stone-100 text-stone-700',
 }
 
 export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number }) {
@@ -52,8 +55,11 @@ export function LikedCount(props: { liked: number; class?: string }) {
   )
 }
 
-export function TagButton(props: {
-  tag: Pick<Tag, 'kind' | 'name'>
+function ChipButton(props: {
+  name: string
+  icon: IconName
+  tone: Tone
+  kind: string
   selected: boolean
   onClick: () => void
   label?: string
@@ -63,26 +69,65 @@ export function TagButton(props: {
       type="button"
       aria-pressed={props.selected ? 'true' : 'false'}
       aria-label={props.label}
-      data-tag-kind={props.tag.kind}
+      data-tag-kind={props.kind}
       class={[
         'flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm',
-        props.selected ? tone[props.tag.kind].on : tone[props.tag.kind].off,
+        props.selected ? props.tone.on : props.tone.off,
       ]}
       onClick={() => props.onClick()}
     >
-      <Icon name={props.selected ? 'check' : kindIcon[props.tag.kind]} class="size-4" />
-      {props.tag.name}
+      <Icon name={props.selected ? 'check' : props.icon} class="size-4" />
+      {props.name}
     </button>
+  )
+}
+
+export function TagButton(props: {
+  tag: Pick<Tag, 'kind' | 'name'>
+  selected: boolean
+  onClick: () => void
+  label?: string
+}) {
+  return (
+    <ChipButton
+      name={props.tag.name}
+      icon={kindIcon[props.tag.kind]}
+      tone={tone[props.tag.kind]}
+      kind={props.tag.kind}
+      selected={props.selected}
+      onClick={props.onClick}
+      label={props.label}
+    />
+  )
+}
+
+export function MealPicker(props: { selected: MealSlot; onChange: (meal: MealSlot) => void }) {
+  return (
+    <fieldset class="flex flex-col gap-1.5">
+      <legend class="mb-1 text-sm font-medium text-stone-600">時間</legend>
+      <div class="flex flex-wrap gap-2">
+        <For each={MEAL_SLOTS}>
+          {(meal) => (
+            <ChipButton
+              name={MEAL_SLOT_NAMES[meal]}
+              icon="clock"
+              tone={mealTone}
+              kind="meal"
+              selected={props.selected === meal}
+              onClick={() => props.onChange(meal)}
+            />
+          )}
+        </For>
+      </div>
+    </fieldset>
   )
 }
 
 export function TagPicker(props: {
   kind: TagKind
   selected: string[]
-  multiple: boolean
   onChange: (ids: string[]) => void
   label: string
-  required?: boolean
 }) {
   const tags = createMemo(() => getTags())
   const ofKind = () => tags().tags.filter((t) => t.kind === props.kind)
@@ -93,8 +138,7 @@ export function TagPicker(props: {
 
   const toggle = (id: string) => {
     const on = props.selected.includes(id)
-    if (props.multiple) props.onChange(on ? props.selected.filter((x) => x !== id) : [...props.selected, id])
-    else if (!(on && props.required)) props.onChange(on ? [] : [id])
+    props.onChange(on ? props.selected.filter((x) => x !== id) : [...props.selected, id])
   }
 
   const add = async (event: SubmitEvent) => {
@@ -104,7 +148,7 @@ export function TagPicker(props: {
     setError(null)
     try {
       const { tag } = await send(() => client.api.tags.$post({ json: { kind: props.kind, name: name() } }))
-      props.onChange(props.multiple ? [...new Set([...props.selected, tag.id])] : [tag.id])
+      props.onChange([...new Set([...props.selected, tag.id])])
       setName('')
       setAdding(false)
     } catch (e) {
@@ -121,7 +165,7 @@ export function TagPicker(props: {
         <For keyed={(t) => t.id} each={ofKind()}>
           {(tag) => <TagButton tag={tag()} selected={props.selected.includes(tag().id)} onClick={() => toggle(tag().id)} />}
         </For>
-        <Show when={!adding() && canAddTags(props.kind)}>
+        <Show when={!adding()}>
           <button
             type="button"
             class="flex min-h-11 items-center gap-1 rounded-full border border-dashed border-stone-300 px-3 text-sm text-stone-500 active:bg-stone-100"

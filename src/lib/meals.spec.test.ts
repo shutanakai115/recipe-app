@@ -11,20 +11,21 @@ import {
   mealsToAsk,
   mealsToFinish,
 } from './meals'
+import { MEAL_SLOTS, type MealSlot } from './meal-slots'
 import { ASK_DAYS } from './plans'
 
 const TODAY = '2026-12-15'
 const YESTERDAY = '2026-12-14'
 const TOMORROW = '2026-12-16'
-const DINNER = 'tag-dinner'
-const LUNCH = 'tag-lunch'
+const DINNER: MealSlot = 'dinner'
+const LUNCH: MealSlot = 'lunch'
 const ME = 'm-shuta'
 const PARTNER = 'm-partner'
 
-const plan = (id: string, plannedOn: string, mealTagId: string | null, outcome: string | null = null) => ({
+const plan = (id: string, plannedOn: string, meal: MealSlot, outcome: string | null = null) => ({
   id,
   plannedOn,
-  mealTagId,
+  meal,
   outcome,
 })
 
@@ -69,8 +70,8 @@ describe('振る舞い(B)', () => {
     const plans = [plan('p1', YESTERDAY, DINNER), plan('p2', YESTERDAY, DINNER), plan('p3', YESTERDAY, LUNCH)]
     const asked = mealsToAsk(plans, [], TODAY)
     expect(asked).toHaveLength(2)
-    expect(asked.find((m) => m.mealTagId === DINNER)?.plans.map((p) => p.id)).toEqual(['p1', 'p2'])
-    expect(asked.find((m) => m.mealTagId === LUNCH)?.plans.map((p) => p.id)).toEqual(['p3'])
+    expect(asked.find((m) => m.meal === DINNER)?.plans.map((p) => p.id)).toEqual(['p1', 'p2'])
+    expect(asked.find((m) => m.meal === LUNCH)?.plans.map((p) => p.id)).toEqual(['p3'])
   })
 
   test('B-009: 今日と明日以降の食事、いただきますを押した食事、状態の付いた予定は聞かない', () => {
@@ -80,7 +81,7 @@ describe('振る舞い(B)', () => {
       plan('started', YESTERDAY, DINNER),
       plan('skipped', YESTERDAY, LUNCH, 'skipped'),
     ]
-    expect(mealsToAsk(plans, [{ date: YESTERDAY, mealTagId: DINNER }], TODAY)).toEqual([])
+    expect(mealsToAsk(plans, [{ date: YESTERDAY, meal: DINNER }], TODAY)).toEqual([])
   })
 
   test('B-010: 聞くのは7日前まで。新しい日から順に聞く', () => {
@@ -93,24 +94,24 @@ describe('振る舞い(B)', () => {
 
   test('B-012: ごちそうさまを送っていない人には、次の日に自分の分だけ出す。相手が送ったかどうかは見ない', () => {
     const meals = [
-      { date: YESTERDAY, mealTagId: DINNER, finishedBy: [PARTNER] },
-      { date: YESTERDAY, mealTagId: LUNCH, finishedBy: [ME] },
+      { date: YESTERDAY, meal: DINNER, finishedBy: [PARTNER] },
+      { date: YESTERDAY, meal: LUNCH, finishedBy: [ME] },
     ]
-    expect(mealsToFinish(meals, ME, TODAY).map((m) => m.mealTagId)).toEqual([DINNER])
-    expect(mealsToFinish(meals, PARTNER, TODAY).map((m) => m.mealTagId)).toEqual([LUNCH])
+    expect(mealsToFinish(meals, ME, TODAY).map((m) => m.meal)).toEqual([DINNER])
+    expect(mealsToFinish(meals, PARTNER, TODAY).map((m) => m.meal)).toEqual([LUNCH])
   })
 
   test('B-013: ごちそうさまの聞き残しは、新しい日から順に出す', () => {
     const older = addDays(TODAY, -2)
     const meals = [
-      { date: older, mealTagId: DINNER, finishedBy: [] },
-      { date: YESTERDAY, mealTagId: DINNER, finishedBy: [] },
+      { date: older, meal: DINNER, finishedBy: [] },
+      { date: YESTERDAY, meal: DINNER, finishedBy: [] },
     ]
     expect(mealsToFinish(meals, ME, TODAY).map((m) => m.date)).toEqual([YESTERDAY, older])
   })
 
   test('B-014: 今日の食事のごちそうさまは、上の枠には出さない(食事の枠のボタンから送る)', () => {
-    expect(mealsToFinish([{ date: TODAY, mealTagId: DINNER, finishedBy: [] }], ME, TODAY)).toEqual([])
+    expect(mealsToFinish([{ date: TODAY, meal: DINNER, finishedBy: [] }], ME, TODAY)).toEqual([])
   })
 
   test('B-015: いただきますでは、食事の予定を1つ残らず「作った」「ずらす」「やめる」のどれかに分ける', () => {
@@ -127,11 +128,11 @@ describe('振る舞い(B)', () => {
 
 const run = { seed: 20261215, numRuns: 300 }
 const day = fc.integer({ min: -ASK_DAYS - 3, max: 3 }).map((n) => addDays(TODAY, n))
-const mealTag = fc.constantFrom(DINNER, LUNCH, null)
+const mealTag = fc.constantFrom(...MEAL_SLOTS)
 const anyPlan = fc.record({
   id: fc.uuid(),
   plannedOn: day,
-  mealTagId: mealTag,
+  meal: mealTag,
   outcome: fc.constantFrom(null, null, 'cooked', 'skipped'),
 })
 
@@ -140,12 +141,12 @@ describe('プロパティ(P)', () => {
     fc.assert(
       fc.property(fc.array(anyPlan, { maxLength: 30 }), (plans) => {
         const asked = mealsToAsk(plans, [], TODAY)
-        const keys = asked.map((m) => `${m.date}|${m.mealTagId}`)
+        const keys = asked.map((m) => `${m.date}|${m.meal}`)
         expect(new Set(keys).size).toBe(keys.length)
         for (const meal of asked) {
           for (const p of meal.plans) {
             expect(p.plannedOn).toBe(meal.date)
-            expect(p.mealTagId).toBe(meal.mealTagId)
+            expect(p.meal).toBe(meal.meal)
             expect(p.outcome).toBeNull()
             expect(p.plannedOn < TODAY).toBe(true)
           }
@@ -156,7 +157,7 @@ describe('プロパティ(P)', () => {
   })
 
   test('P-002: 自分に出るごちそうさまの聞き残しは、相手が送ったかどうかで変わらない', () => {
-    const meal = fc.record({ date: day, mealTagId: mealTag, partnerDone: fc.boolean(), meDone: fc.boolean() })
+    const meal = fc.record({ date: day, meal: mealTag, partnerDone: fc.boolean(), meDone: fc.boolean() })
     fc.assert(
       fc.property(fc.array(meal, { maxLength: 10 }), (list) => {
         const withPartner = list.map((m) => ({ ...m, finishedBy: [...(m.meDone ? [ME] : []), ...(m.partnerDone ? [PARTNER] : [])] }))

@@ -2,6 +2,7 @@ import { revalidate } from '@solidjs/router'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 import { formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
+import type { MealSlot } from '~/lib/meal-slots'
 import type { PlanFate } from '~/lib/meals'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
 import type { LogEntry, PlanEntry } from '~/worker/queries'
@@ -215,7 +216,7 @@ const moveTo = (fate: Unchecked) => (fate.fate === 'move' ? fate.to : null)
 
 export function StartMealSheet(props: {
   date: string
-  mealTagId: string
+  slot: MealSlot
   label: string
   plans: PlanEntry[]
   onClose: () => void
@@ -231,7 +232,7 @@ export function StartMealSheet(props: {
 
 function StartMealForm(props: {
   date: string
-  mealTagId: string
+  slot: MealSlot
   plans: PlanEntry[]
   onClose: () => void
 }) {
@@ -276,7 +277,7 @@ function StartMealForm(props: {
       const result = await send(
         () =>
           client.api.meals.$post({
-            json: { date: props.date, mealTagId: props.mealTagId, plans: fates, added: added().map((a) => a.ref), cooks: cooks() },
+            json: { date: props.date, meal: props.slot, plans: fates, added: added().map((a) => a.ref), cooks: cooks() },
           }),
         { revalidate: false },
       )

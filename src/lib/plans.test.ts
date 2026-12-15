@@ -81,11 +81,11 @@ describe('予定の入力', () => {
   test('人数を省くと null(サーバーで家の人数にする)、時間を省くと undefined(サーバーで夕食にする)', () => {
     expect(parsePlanInput({ plannedOn: '2026-12-18', name: ' 回鍋肉 ' })).toEqual({
       ok: true,
-      value: { plannedOn: '2026-12-18', dish: { name: '回鍋肉' }, servings: null, mealTagId: undefined },
+      value: { plannedOn: '2026-12-18', dish: { name: '回鍋肉' }, servings: null, meal: 'dinner' },
     })
-    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1', servings: 3, mealTagId: 'lunch' })).toEqual({
+    expect(parsePlanInput({ plannedOn: '2026-12-18', dishId: 'd1', servings: 3, meal: 'lunch' })).toEqual({
       ok: true,
-      value: { plannedOn: '2026-12-18', dish: { id: 'd1' }, servings: 3, mealTagId: 'lunch' },
+      value: { plannedOn: '2026-12-18', dish: { id: 'd1' }, servings: 3, meal: 'lunch' },
     })
   })
 
@@ -94,13 +94,13 @@ describe('予定の入力', () => {
     expect(parsePlanInput({ plannedOn: '2026-12-18', name: ' ' }).ok).toBe(false)
     expect(parsePlanInput({ plannedOn: '2026-12-18', name: 'x', servings: 0 }).ok).toBe(false)
     expect(parsePlanInput({ plannedOn: '2026-12-18', name: 'x', servings: 1.5 }).ok).toBe(false)
-    expect(parsePlanInput({ plannedOn: '2026-12-18', name: 'x', mealTagId: 3 }).ok).toBe(false)
+    expect(parsePlanInput({ plannedOn: '2026-12-18', name: 'x', meal: 3 }).ok).toBe(false)
   })
 
   test('動かすときは日付だけ、人数だけ、時間だけでもよい(時間は空にもできる)', () => {
     expect(parsePlanPatch({ plannedOn: '2026-12-20' })).toEqual({ ok: true, value: { plannedOn: '2026-12-20' } })
     expect(parsePlanPatch({ servings: 3 })).toEqual({ ok: true, value: { servings: 3 } })
-    expect(parsePlanPatch({ mealTagId: 'lunch' })).toEqual({ ok: true, value: { mealTagId: 'lunch' } })
+    expect(parsePlanPatch({ meal: 'lunch' })).toEqual({ ok: true, value: { meal: 'lunch' } })
     expect(parsePlanPatch({ plannedOn: 'tomorrow' }).ok).toBe(false)
     expect(parsePlanPatch({ servings: 21 }).ok).toBe(false)
   })
