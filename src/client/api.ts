@@ -123,11 +123,14 @@ export async function importRecipe(url: string) {
   return result?.recipe ?? null
 }
 
-// 材料の入力欄の文を、サーバーの LLM で名前・量・単位に分ける。オフライン・失敗・読めなかったときは null
-export async function readIngredientsFromText(text: string): Promise<Ingredient[] | null> {
+// 材料の入力欄の文を、サーバーの LLM で名前・量・単位に分ける。オフライン・失敗・読めなかったときは null。
+// dropped は文と合わなかったので外した材料の名前、leftover はその材料が書いてあったところの文
+export async function readIngredientsFromText(
+  text: string,
+): Promise<{ ingredients: Ingredient[]; dropped: string[]; leftover: string } | null> {
   if (!navigator.onLine) return null
   const result = await call(client.api.import.ingredients.$post({ json: { text } })).catch(() => null)
-  return result?.ingredients ?? null
+  return result?.read ?? null
 }
 
 // レシピの画像の中身。取れなければ null

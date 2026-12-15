@@ -1,6 +1,6 @@
 import { Errored, For, Loading, Show, createMemo, createSignal, flush } from 'solid-js'
 import { type KnownIngredient, suggestIngredients } from '~/lib/ingredient-catalog'
-import { needsReading } from '~/lib/ingredient-reading'
+import { INGREDIENT_TEXT_MAX, needsReading } from '~/lib/ingredient-reading'
 import { type IngredientRow, ingredientToRow, parseIngredientText } from '~/lib/ingredients'
 import { getIngredientCatalog, readIngredientsFromText } from '../api'
 import { Icon } from './Icon'
@@ -30,8 +30,9 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
     if (reading() || !text.trim()) return
     setReadNote(null)
     setUnread(null)
-    let parsed = parseIngredientText(text)
+    const parsed = parseIngredientText(text)
     if (needsReading(text)) {
+      if (text.length > INGREDIENT_TEXT_MAX) return setReadNote(`一度に読めるのは${INGREDIENT_TEXT_MAX}文字までです。材料のところだけにしてください`)
       setReading(true)
       const read = await readIngredientsFromText(text)
       setReading(false)
@@ -39,8 +40,13 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
         setUnread(text)
         return setReadNote('いまは自動で分けられませんでした。少したってからもう一度読むか、1行に1つずつ入れてください')
       }
-      if (read.length === 0) return setReadNote('材料が見つかりませんでした。1行ずつ入れてみてください')
-      parsed = read
+      if (read.ingredients.length === 0) return setReadNote('材料が見つかりませんでした。1行ずつ入れてみてください')
+      props.onChange([...props.rows, ...read.ingredients.map(ingredientToRow)])
+      setLine(read.leftover)
+      if (read.dropped.length > 0) {
+        setReadNote(`${read.dropped.join('、')}は文と合わなかったので足していません。入力欄を直して足してください`)
+      }
+      return
     }
     if (parsed.length === 0) return
     props.onChange([...props.rows, ...parsed.map(ingredientToRow)])

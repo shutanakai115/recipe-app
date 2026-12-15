@@ -137,6 +137,8 @@ export const importRoutes = new Hono<AppEnv>()
       }),
     )
     if (!result.ok) console.warn('ingredient reading gave up:', result.reason)
-    // 読めなければ ingredients は null。画面は行を足さず、文を残して知らせる
-    return c.json({ ok: true as const, ingredients: result.ok ? result.ingredients : null }, 200)
+    else if (result.dropped.length > 0) console.warn('ingredient reading dropped rows not in the text:', result.dropped.length)
+    // 読めなければ read は null。画面は行を足さず、文を残して知らせる
+    const read = result.ok ? { ingredients: result.ingredients, dropped: result.dropped, leftover: result.leftover } : null
+    return c.json({ ok: true as const, read }, 200)
   })
