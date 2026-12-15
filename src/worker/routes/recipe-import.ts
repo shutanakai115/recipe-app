@@ -1,13 +1,8 @@
 import { env } from 'cloudflare:workers'
 import { Hono } from 'hono'
-import {
-  INGREDIENT_MODEL,
-  INGREDIENT_READING_PROMPT,
-  INGREDIENT_READING_SCHEMA,
-  INGREDIENT_TEXT_MAX,
-  readIngredientText,
-} from '~/lib/ingredient-reading'
+import { INGREDIENT_TEXT_MAX, readIngredientText } from '~/lib/ingredient-reading'
 import { type ImportedRecipe, publicHttpUrl, readRecipePage } from '~/lib/recipe-import'
+import { INGREDIENT_MODEL, INGREDIENT_READING_PROMPT, INGREDIENT_READING_SCHEMA } from '../ingredient-model'
 import { type AppEnv, jsonBody, requireSession } from '../session'
 
 // リンクのページを取りに行く。利用者の情報(Cookie など)は送らず、ブラウザとして普通の名前で名乗る

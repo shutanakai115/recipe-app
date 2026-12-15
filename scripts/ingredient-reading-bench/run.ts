@@ -3,7 +3,8 @@
 import { writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { type Ingredient, normalizeUnit, parseIngredientText } from '../../src/lib/ingredients.ts'
-import { INGREDIENT_READING_PROMPT, INGREDIENT_READING_SCHEMA, readExtracted } from '../../src/lib/ingredient-reading.ts'
+import { readExtracted } from '../../src/lib/ingredient-reading.ts'
+import { INGREDIENT_READING_PROMPT, INGREDIENT_READING_SCHEMA } from '../../src/worker/ingredient-model.ts'
 import { type BenchCase, CASES, type Expected } from './cases.ts'
 
 // 1000 Neuron = 0.011 USD(Workers AI の料金表)

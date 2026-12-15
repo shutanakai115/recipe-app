@@ -5,7 +5,8 @@
     "configFile": "vitest.spec.config.ts"
   },
   "mutate": [
-    "src/lib/members.ts"
+    "src/lib/members.ts",
+    "src/lib/ingredient-reading.ts"
   ],
   "reporters": [
     "clear-text"
