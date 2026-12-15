@@ -271,3 +271,13 @@ export const inviteCodeAttempts = sqliteTable('invite_code_attempts', {
   failures: integer('failures').notNull(),
   lastFailedAt: integer('last_failed_at').notNull(),
 })
+
+export const ingredientReads = sqliteTable('ingredient_reads', {
+  householdId: text('household_id')
+    .primaryKey()
+    .references(() => households.id, { onDelete: 'cascade' }),
+  day: text('day').notNull(),
+  dayCount: integer('day_count').notNull(),
+  minuteStart: integer('minute_start').notNull(),
+  minuteCount: integer('minute_count').notNull(),
+})

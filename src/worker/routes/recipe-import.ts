@@ -1,5 +1,12 @@
+import { env } from 'cloudflare:workers'
+import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { getDb } from '~/db/client'
+import { ingredientReads } from '~/db/schema'
+import { INGREDIENT_TEXT_MAX } from '~/lib/ingredient-reading'
+import { takeRead } from '~/lib/read-quota'
 import { type ImportedRecipe, publicHttpUrl, readRecipePage } from '~/lib/recipe-import'
+import { INGREDIENT_MODEL, INGREDIENT_READING_PROMPT, INGREDIENT_READING_SCHEMA } from '../ingredient-model'
 import { type AppEnv, jsonBody, requireSession } from '../session'
 
 const USER_AGENT =
@@ -79,6 +86,34 @@ const parseUrlInput = (raw: unknown) => {
     : { ok: false as const, error: 'リンクが読めませんでした' }
 }
 
+type TextInput = { text: string }
+
+const parseTextInput = (raw: unknown) => {
+  const text = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>).text : undefined
+  if (typeof text !== 'string' || !text.trim()) return { ok: false as const, error: '材料の文がありません' }
+  if (text.length > INGREDIENT_TEXT_MAX) return { ok: false as const, error: `${INGREDIENT_TEXT_MAX}文字までです` }
+  return { ok: true as const, value: { text } }
+}
+
+async function askModel(text: string): Promise<string> {
+  const result = await env.AI.run(
+    INGREDIENT_MODEL,
+    {
+      messages: [
+        { role: 'system', content: INGREDIENT_READING_PROMPT },
+        { role: 'user', content: text },
+      ],
+      max_tokens: 1500,
+      temperature: 0,
+      reasoning_effort: 'low',
+      response_format: { type: 'json_schema', json_schema: { name: 'ingredients', schema: INGREDIENT_READING_SCHEMA } },
+    },
+    { signal: AbortSignal.timeout(TIMEOUT_MS * 2) },
+  )
+  const content = (result as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]?.message?.content
+  return typeof content === 'string' ? content : JSON.stringify(content ?? null)
+}
+
 export const importRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .post('/', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {
@@ -90,4 +125,21 @@ export const importRoutes = new Hono<AppEnv>()
     const image = await fetchImage(c.req.valid('json').url).catch(() => null)
     if (!image) return c.json({ ok: false as const, error: '画像を取れませんでした' }, 404)
     return c.body(image.bytes, 200, { 'Content-Type': image.type })
+  })
+  .post('/ingredients', jsonBody<TextInput, TextInput>(parseTextInput), async (c) => {
+    const db = getDb()
+    const { householdId } = c.var.auth
+    const [usage] = await db.select().from(ingredientReads).where(eq(ingredientReads.householdId, householdId))
+    const quota = takeRead(usage, Date.now())
+    if (!quota.ok) return c.json({ ok: false as const, error: '材料を読む回数の上限です', limit: quota.limit }, 429)
+    await db
+      .insert(ingredientReads)
+      .values({ householdId, ...quota.next })
+      .onConflictDoUpdate({ target: ingredientReads.householdId, set: quota.next })
+    const content = await askModel(c.req.valid('json').text).catch((error: unknown) => {
+      console.warn('ingredient reading failed', error)
+      return null
+    })
+    if (content === null) return c.json({ ok: false as const, error: '材料を読めませんでした' }, 503)
+    return c.json({ ok: true as const, content }, 200)
   })

@@ -10,8 +10,9 @@ export default {
       app: {
         url: 'http://127.0.0.1:0',
         command: {
-          executable: 'pnpm',
-          args: ['exec', 'vite', 'dev', '--host', '127.0.0.1', '--port', '{port}', '--strictPort'],
+          // e2e does not pass the runner's env to the app; CI=true keeps the AI binding local (no Cloudflare login there)
+          executable: 'env',
+          args: ['CI=true', 'pnpm', 'exec', 'vite', 'dev', '--host', '127.0.0.1', '--port', '{port}', '--strictPort'],
           log: '.e2e/logs/app.log',
         },
       },

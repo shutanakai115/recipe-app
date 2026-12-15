@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "249d3175-fdd2-4731-aedd-4bcb67d804c0",
+  "id": "b2991842-13a1-40b8-9b89-d43cb8b9fbbd",
   "prevId": "c8af2817-0e0f-48af-9aaf-983e9e8b8d7e",
   "tables": {
     "cook_log_cooks": {
@@ -368,6 +368,65 @@
       },
       "indexes": {},
       "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "ingredient_reads": {
+      "name": "ingredient_reads",
+      "columns": {
+        "household_id": {
+          "name": "household_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day_count": {
+          "name": "day_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "minute_start": {
+          "name": "minute_start",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "minute_count": {
+          "name": "minute_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ingredient_reads_household_id_households_id_fk": {
+          "name": "ingredient_reads_household_id_households_id_fk",
+          "tableFrom": "ingredient_reads",
+          "tableTo": "households",
+          "columnsFrom": [
+            "household_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -792,13 +851,12 @@
           "notNull": false,
           "autoincrement": false
         },
-        "meal": {
-          "name": "meal",
+        "meal_tag_id": {
+          "name": "meal_tag_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'dinner'"
+          "notNull": false,
+          "autoincrement": false
         },
         "cook_log_id": {
           "name": "cook_log_id",
@@ -867,6 +925,19 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
+        "meal_plans_meal_tag_id_tags_id_fk": {
+          "name": "meal_plans_meal_tag_id_tags_id_fk",
+          "tableFrom": "meal_plans",
+          "tableTo": "tags",
+          "columnsFrom": [
+            "meal_tag_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "meal_plans_cook_log_id_cook_logs_id_fk": {
           "name": "meal_plans_cook_log_id_cook_logs_id_fk",
           "tableFrom": "meal_plans",
@@ -909,13 +980,12 @@
           "notNull": true,
           "autoincrement": false
         },
-        "meal": {
-          "name": "meal",
+        "meal_tag_id": {
+          "name": "meal_tag_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'dinner'"
+          "notNull": false,
+          "autoincrement": false
         },
         "started_by": {
           "name": "started_by",
@@ -934,12 +1004,12 @@
         }
       },
       "indexes": {
-        "meals_household_day_slot_unique": {
-          "name": "meals_household_day_slot_unique",
+        "meals_household_day_meal_unique": {
+          "name": "meals_household_day_meal_unique",
           "columns": [
             "household_id",
             "eaten_on",
-            "meal"
+            "meal_tag_id"
           ],
           "isUnique": true
         }
@@ -956,6 +1026,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "meals_meal_tag_id_tags_id_fk": {
+          "name": "meals_meal_tag_id_tags_id_fk",
+          "tableFrom": "meals",
+          "tableTo": "tags",
+          "columnsFrom": [
+            "meal_tag_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "meals_started_by_members_id_fk": {

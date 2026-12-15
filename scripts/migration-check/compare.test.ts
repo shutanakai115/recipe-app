@@ -109,7 +109,7 @@ describe('買い物リストの移し替え(0010・0011)', () => {
 })
 
 describe('予定の状態・タグ(0012・0013)', () => {
-  test('家ごとに初めのタグが12個(反応7・品目5)入り、時間のタグは残らない(反応の名前と残りの3つは 0016、時間は 0017 で列へ)', () => {
+  test('家ごとに初めのタグが12個(反応7・品目5)入り、時間のタグは残らない(反応の名前と残りの3つは 0016、時間は 0018 で列へ)', () => {
     for (const household of after.households!) {
       const own = after.tags!.filter((t) => t.household_id === household.id)
       expect(own.map((t) => `${t.kind}:${t.name}`).sort()).toEqual(
@@ -177,7 +177,7 @@ describe('食事(0014)', () => {
   })
 })
 
-describe('時間をタグから外す(0017)', () => {
+describe('時間をタグから外す(0018)', () => {
   test('どの予定にも時間が付いていて、予定はタグを指さない', () => {
     expect(after.meal_plans!.length).toBeGreaterThan(0)
     expect(after.meal_plans!.every((p) => p.meal !== null && !('meal_tag_id' in p))).toBe(true)
