@@ -1,14 +1,18 @@
 import { Errored, For, Loading, Show, createMemo, createSignal, flush } from 'solid-js'
 import { type KnownIngredient, suggestIngredients } from '~/lib/ingredient-catalog'
-import { type IngredientRow, ingredientToRow, parseIngredientText } from '~/lib/ingredients'
+import { needsReading, splitIngredientText } from '~/lib/ingredient-reading'
+import { type Ingredient, type IngredientRow, ingredientToRow } from '~/lib/ingredients'
 import { getIngredientCatalog } from '../api'
 import { Icon } from './Icon'
+import { IngredientReadSheet, type ReadRows } from './IngredientReadSheet'
 
 const cell =
   'min-h-11 min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-base outline-none focus:border-brand-500'
 
 export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows: IngredientRow[]) => void }) {
   const [line, setLine] = createSignal('')
+  const [sheet, setSheet] = createSignal<{ text: string; readNow: boolean } | null>(null)
+  const [readNote, setReadNote] = createSignal<string | null>(null)
   let root: HTMLDivElement | undefined
 
   const pick = (known: KnownIngredient) => {
@@ -18,10 +22,28 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
     root?.querySelector<HTMLInputElement>('[data-ingredient-row]:last-child input[inputmode="decimal"]')?.focus()
   }
 
-  const addText = (text: string) => {
-    const parsed = parseIngredientText(text).map(ingredientToRow)
-    if (parsed.length === 0) return
-    props.onChange([...props.rows, ...parsed])
+  const addRows = (ingredients: Ingredient[]) => props.onChange([...props.rows, ...ingredients.map(ingredientToRow)])
+
+  const addRead = (read: ReadRows) => {
+    addRows(read.ingredients)
+    const notes = [
+      read.byAi && `AI で${read.ingredients.length}件足しました。量を確かめてください`,
+      read.fromText.length > 0 && `${read.fromText.join('、')}は AI の答えが文と合わなかったので、文のとおりに入れました`,
+      read.discarded.length > 0 && `${read.discarded.join('、')}は文に無かったので入れていません`,
+    ].filter((n) => typeof n === 'string')
+    setReadNote(notes.length > 0 ? `${notes.join('。')}。` : null)
+  }
+
+  const addText = async (text: string) => {
+    if (!text.trim()) return
+    setReadNote(null)
+    if (needsReading(text)) {
+      setLine('')
+      return setSheet({ text, readNow: true })
+    }
+    const read = await splitIngredientText(text, null)
+    if (!read.ok || read.ingredients.length === 0) return
+    addRows(read.ingredients)
     setLine('')
   }
 
@@ -76,10 +98,19 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
           </For>
         </ul>
       </Show>
+      <button
+        type="button"
+        class="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-violet-300 bg-violet-50 px-3 text-sm font-semibold text-violet-700 active:bg-violet-100"
+        onClick={() => setSheet({ text: '', readNow: false })}
+      >
+        <Icon name="sparkles" class="size-4" />
+        レシピの材料をまとめて貼って読み取る
+      </button>
+      <p class="-mt-1 text-xs text-stone-500">材料欄やインスタの説明文をそのまま貼ると、AI が名前・量・単位に分けます</p>
       <div class="flex gap-2">
         <input
           aria-label="材料を1行ずつ入れる"
-          placeholder="例: 豚バラ肉 200g・醤油 大さじ2"
+          placeholder="1つずつ入れる(例: 豚バラ肉 200g)"
           autocomplete="off"
           enterkeyhint="enter"
           class="min-h-11 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500"
@@ -88,30 +119,48 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || e.isComposing) return
             e.preventDefault()
-            addText(line())
+            void addText(line())
           }}
           onPaste={(e) => {
             const text = e.clipboardData?.getData('text') ?? ''
             if (!text.includes('\n')) return
             e.preventDefault()
-            addText(text)
+            setSheet({ text, readNow: true })
           }}
         />
         <button
           type="button"
           disabled={!line().trim()}
           class="min-h-11 shrink-0 rounded-xl border border-brand-500 px-4 text-sm font-semibold text-brand-600 active:bg-brand-50 disabled:border-stone-300 disabled:text-stone-400"
-          onClick={() => addText(line())}
+          onClick={() => void addText(line())}
         >
           足す
         </button>
       </div>
+      <Show when={readNote()}>
+        {(note) => (
+          <p class="flex items-start gap-1.5 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-800" role="status">
+            <Icon name="sparkles" class="mt-0.5 size-4" />
+            <span class="min-w-0 flex-1">{note()}</span>
+          </p>
+        )}
+      </Show>
+      <Show when={sheet()}>
+        {(open) => (
+          <IngredientReadSheet
+            text={open().text}
+            readNow={open().readNow}
+            onAdd={addRead}
+            onClose={() => setSheet(null)}
+          />
+        )}
+      </Show>
       <Errored fallback={null}>
         <Loading fallback={null}>
           <Suggestions typed={line()} listed={props.rows.map((r) => r.name)} onPick={pick} />
         </Loading>
       </Errored>
-      <p class="text-xs text-stone-500">1行ずつ入れると名前・量・単位に分けます。何行かまとめて貼ってもかまいません</p>
+      <p class="text-xs text-stone-500">1行ずつ入れると名前・量・単位に分けます</p>
     </div>
   )
 }

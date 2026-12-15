@@ -16,6 +16,8 @@
       "migrations_dir": "drizzle"
     }
   ],
+  // remote: local dev also calls the real Workers AI and spends Neurons
+  "ai": { "binding": "AI", "remote": true },
   "r2_buckets": [
     {
       "binding": "PHOTOS",
