@@ -33,6 +33,8 @@ jobs:
         run: pnpm spec:arch
       - name: 決まりの表
         run: pnpm spec:doc --check
+      - name: デプロイの確かめ(上げない)
+        run: pnpm run deploy --dry-run
 
   e2e:
     runs-on: ubuntu-latest
