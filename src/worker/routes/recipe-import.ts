@@ -91,7 +91,7 @@ const parseTextInput = (raw: unknown) => {
   return { ok: true as const, value: { text } }
 }
 
-async function askModel(text: string): Promise<unknown> {
+async function askModel(text: string): Promise<string> {
   const result = await env.AI.run(
     INGREDIENT_MODEL,
     {
@@ -106,7 +106,8 @@ async function askModel(text: string): Promise<unknown> {
     },
     { signal: AbortSignal.timeout(TIMEOUT_MS * 2) },
   )
-  return (result as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]?.message?.content
+  const content = (result as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]?.message?.content
+  return typeof content === 'string' ? content : JSON.stringify(content ?? null)
 }
 
 export const importRoutes = new Hono<AppEnv>()
@@ -127,5 +128,5 @@ export const importRoutes = new Hono<AppEnv>()
       return null
     })
     if (content === null) return c.json({ ok: false as const, error: '材料を読めませんでした' }, 503)
-    return c.json({ ok: true as const, content: typeof content === 'string' ? content : JSON.stringify(content ?? null) }, 200)
+    return c.json({ ok: true as const, content }, 200)
   })

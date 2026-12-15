@@ -4,7 +4,6 @@ import type { ClientResponse } from 'hono/client'
 import type { SuccessStatusCode } from 'hono/utils/http-status'
 import { createSignal } from 'solid-js'
 import type { DishesSearch } from '~/lib/dishes'
-import type { Ingredient } from '~/lib/ingredients'
 import type { AppType } from '~/worker'
 import { forgetMarks } from './sync'
 
