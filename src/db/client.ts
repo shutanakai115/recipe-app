@@ -12,8 +12,7 @@ export type Db = ReturnType<typeof getDb>
 
 const dialect = new SQLiteSyncDialect()
 
-// 条件つきの insert/update を1つのバッチ(= 1トランザクション)で流す。
-// drizzle の db.batch は db.run(sql) を受け付けないので、D1 に直接渡す。結果の meta.changes で通ったかを見る
+// drizzle's db.batch rejects db.run(sql) statements, so these go to D1 directly
 export function batchSql(statements: SQL[]) {
   return env.DB.batch(
     statements.map((statement) => {

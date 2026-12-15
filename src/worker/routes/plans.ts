@@ -32,10 +32,8 @@ const NOT_FOUND = '予定が見つかりません'
 
 const dateQuery = validator('query', (query) => ({ date: isIsoDate(query.date) ? query.date : todayInJapan() }))
 
-// 献立の予定。どれも Cookie の端末の家の予定だけを扱い、他の家の予定 id は「無い」と同じ 404 にする
 export const planRoutes = new Hono<AppEnv>()
   .use(requireSession)
-  // 献立に追加するシートの中身。その日のおすすめと、全部の料理(並び・検索・タグの絞り込みは画面で行う)と、タグ
   .get('/choices', dateQuery, async (c) => {
     const { date } = c.req.valid('query')
     const { householdId } = c.var.auth
@@ -50,7 +48,6 @@ export const planRoutes = new Hono<AppEnv>()
             eq(mealPlans.householdId, householdId),
             gte(mealPlans.plannedOn, addDays(date, -SUGGEST_PLAN_GAP)),
             lte(mealPlans.plannedOn, addDays(date, SUGGEST_PLAN_GAP)),
-            // 作らなかった予定・別の料理を作った予定は、その料理を食べていないので数えない
             or(isNull(mealPlans.outcome), eq(mealPlans.outcome, 'cooked')),
           ),
         ),
@@ -63,8 +60,6 @@ export const planRoutes = new Hono<AppEnv>()
     if (!plan) return fail(c, 404, NOT_FOUND)
     return c.json({ plan }, 200)
   })
-  // 料理をその日の献立に追加する。新しい料理名なら料理も作る(記録0件)。
-  // 人数を省くと家の外していないメンバーの数、時間を省くと家の「夕食」
   .post('/', jsonBody<SavePlanInput, ValidPlan>(parsePlanInput), async (c) => {
     const input = c.req.valid('json')
     const { householdId } = c.var.auth
@@ -95,7 +90,6 @@ export const planRoutes = new Hono<AppEnv>()
     }
     return c.json({ ok: true as const, planId }, 200)
   })
-  // 別の日へ動かす・人数を変える・時間を変える
   .patch('/:id', jsonBody<PlanPatch, PlanPatch>(parsePlanPatch), async (c) => {
     const patch = c.req.valid('json')
     const { householdId } = c.var.auth
@@ -129,8 +123,6 @@ export const planRoutes = new Hono<AppEnv>()
     await db.batch([db.update(mealPlans).set({ outcome: 'skipped' }).where(and(owned, isNull(mealPlans.outcome))), ...keepBought])
     return c.json({ ok: true as const }, 200)
   })
-  // 予定をやめる(先の予定。今日までの予定は「作らなかった」で残す)。買い物リストのこの予定の材料も一緒に消え(印も CASCADE で消える)、
-  // 買ってあった物だけは「買った物」として残す(同じバッチ = 1トランザクションで書く)
   .delete('/:id', async (c) => {
     const { householdId } = c.var.auth
     const id = c.req.param('id')

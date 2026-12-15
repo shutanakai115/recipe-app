@@ -9,7 +9,6 @@ import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 export const tagRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .get('/', async (c) => c.json({ tags: await listTags(getDb(), c.var.auth.householdId) }, 200))
-  // 同じ種類に同じ名前のタグがあれば、それを返す(2人が同時に足しても1つになる)
   .post('/', jsonBody<TagInput, TagInput>(parseTagInput), async (c) => {
     const { kind, name } = c.req.valid('json')
     const { householdId } = c.var.auth

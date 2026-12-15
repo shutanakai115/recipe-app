@@ -5,7 +5,6 @@ import { errorMessage } from '../api'
 import { removeLogPhoto, resizePhoto, uploadLogPhoto } from '../photo-upload'
 import { ConfirmButton } from './ConfirmButton'
 
-// サムネイル。タップで大きな写真を重ねて出し、どこかをタップすると閉じる
 export function PhotoThumb(props: { photoKey: string; alt: string; class?: string }) {
   const [open, setOpen] = createSignal(false)
   return (
@@ -24,7 +23,6 @@ export function PhotoThumb(props: { photoKey: string; alt: string; class?: strin
         />
       </button>
       <Show when={open()}>
-        {/* カードの中から開いても上に重なるよう、body の直下に出す */}
         <Portal>
           <div
             role="dialog"
@@ -50,7 +48,7 @@ export function PhotoThumb(props: { photoKey: string; alt: string; class?: strin
   )
 }
 
-// 写真を選ぶボタン。capture は付けない(iOS でカメラかライブラリかを選べるように)
+// No capture attribute, so iOS offers both camera and photo library
 export function PhotoPicker(props: {
   label: string
   disabled?: boolean
@@ -79,7 +77,6 @@ export function PhotoPicker(props: {
   )
 }
 
-// 保存済みの記録の写真を付ける・差し替える・外す
 export function LogPhotoActions(props: { logId: string; photoKey: string | null }) {
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)

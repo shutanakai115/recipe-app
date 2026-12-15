@@ -1,7 +1,6 @@
 import { normalizeLink } from './link'
 import { parseTagIds } from './tags'
 
-// 記録への自分の反応。反応のタグ(いくつでも)とコメント。どちらも空でもよい(空なら自分の反応を外す)
 export type ReactionInput = { tagIds?: string[]; comment?: string }
 export type ValidReaction = { tagIds: string[]; comment: string | null }
 
@@ -25,7 +24,6 @@ export function parseDishName(raw: unknown): Validation<string> {
 
 export const COMMENT_MAX = 500
 
-// ネットワーク越しに来た値なので、型が合っていても中身を全部確かめる
 export function parseReaction(raw: unknown): Validation<ValidReaction> {
   if (!isRecord(raw)) return { ok: false, error: '入力が読めませんでした' }
   const tagIds = parseTagIds(raw.tagIds)

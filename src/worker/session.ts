@@ -16,7 +16,6 @@ import {
 import type { Validation } from '~/lib/log-input'
 import type { Permission } from '~/lib/members'
 
-// ownerId は家の持ち主の member id(src/lib/members.ts の Viewer の形で権限を判定する)
 export type Auth = { sessionId: string; householdId: string; memberId: string; ownerId: string | null }
 
 export type AppEnv = { Variables: { auth: Auth } }
@@ -29,7 +28,6 @@ export const setSessionCookie = (c: Context, token: string) =>
 export const clearSessionCookie = (c: Context) =>
   c.header('Set-Cookie', clearedSessionCookie(cookieOptions(c)))
 
-// Cookie の token から、ログアウトさせていない端末を探す。間引いて last_used_at を書き、Cookie の期限も延ばす
 export async function readSession(c: Context): Promise<Auth | null> {
   const token = getCookie(c, SESSION_COOKIE)
   if (!isToken(token)) return null
@@ -56,7 +54,6 @@ export async function readSession(c: Context): Promise<Auth | null> {
 
 export const UNAUTHORIZED = '招待リンクから開いてください'
 
-// 家のデータに触る API は必ずこれを通す。handler は c.var.auth.householdId で行を絞る
 export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
   const auth = await readSession(c)
   if (!auth) {
@@ -67,8 +64,6 @@ export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
   await next()
 })
 
-// 入力の検証は API の境界でだけ行う。通った値は handler で c.req.valid('json') として読む。
-// In は画面から送る形(型付きクライアントの引数になる)、Out は検証を通ったあとの形
 export function jsonBody<In, Out>(
   parse: (raw: unknown) => Validation<Out>,
   statusOf: (error: string) => 400 | 404 = () => 400,
@@ -88,6 +83,5 @@ export function jsonBody<In, Out>(
 export const fail = (c: Context, status: 400 | 403 | 404 | 409, error: string) =>
   c.json({ ok: false as const, error }, status)
 
-// 権限の判定で断られたら、その理由と status で返す
 export const deny = (c: Context, permission: Extract<Permission, { ok: false }>) =>
   fail(c, permission.status, permission.error)

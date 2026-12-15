@@ -21,9 +21,9 @@ describe('献立に追加するシートのおすすめ', () => {
 
   test('また食べたいかお気に入りが付いていて、苦手が付いていない、14日以上作っていない料理だけ', () => {
     const dishes = [
-      dish('ok', 1, '2026-12-06'), // その日のちょうど14日前
-      dish('recent', 3, '2026-12-07'), // 13日前
-      dish('plain', 0, '2026-09-01'), // 反応はあるが、また食べたい・お気に入りが無い
+      dish('ok', 1, '2026-12-06'),
+      dish('recent', 3, '2026-12-07'),
+      dish('plain', 0, '2026-09-01'),
       dish('disliked', 2, '2026-10-01', true),
       dish('never', 0, null),
     ]
@@ -33,9 +33,9 @@ describe('献立に追加するシートのおすすめ', () => {
   test('その日の前後7日に予定のある料理は出さない', () => {
     const dishes = [dish('before', 1, '2026-10-01'), dish('after', 1, '2026-10-01'), dish('far', 1, '2026-10-01')]
     const plans = [
-      { dishId: 'before', plannedOn: '2026-12-13' }, // 7日前
-      { dishId: 'after', plannedOn: '2026-12-27' }, // 7日後
-      { dishId: 'far', plannedOn: '2026-12-28' }, // 8日後
+      { dishId: 'before', plannedOn: '2026-12-13' },
+      { dishId: 'after', plannedOn: '2026-12-27' },
+      { dishId: 'far', plannedOn: '2026-12-28' },
     ]
     expect(suggestDishes(dishes, plans, date).map((d) => d.id)).toEqual(['far'])
   })

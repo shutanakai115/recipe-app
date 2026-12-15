@@ -14,16 +14,13 @@ import { SortTabs } from '../components/SortTabs'
 import { LikedCount, TagChip } from '../components/Tags'
 import { reducedMotion, vtName, waitFor, withViewTransition } from '../motion'
 
-// ご無沙汰の埃。最後に作ってから7日を過ぎると付きはじめ、120日でいちばん濃くなる。文字の後ろの地にだけ付ける
 const dustLevel = (days: number) => Math.max(0, Math.min(1, (days - 7) / 113))
 
-// 一覧のカード → 料理の詳細で、写真と料理名が詳細の上へ移る。詳細の側は同じ名前を付けて待っている
 async function openDishWithMotion(navigate: (to: string) => void, card: HTMLElement, dishId: string) {
   const photo = card.querySelector<HTMLElement>('[data-dish-photo]')
   const name = card.querySelector<HTMLElement>('[data-dish-name]')
   if (photo) photo.style.viewTransitionName = 'dish-photo'
   if (name) name.style.viewTransitionName = 'dish-name'
-  // 読み込みを先に始めて、画面が止まる時間を短くする
   void getDish(dishId).catch(() => undefined)
   await withViewTransition(async () => {
     photo?.style.removeProperty('view-transition-name')
@@ -38,13 +35,11 @@ const chip = (selected: boolean) => [
   selected ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-stone-300 bg-white text-stone-600',
 ]
 
-// 料理の一覧(タブの「料理」)。言葉とタグでさがし、並びを選べる。カードから料理の詳細へ、「献立に追加」で日を選んで献立に置く
 export function DishesPage() {
   const [params, setParams] = useSearchParams()
   const search = createMemo(() =>
     parseDishesSearch({ sort: params.sort, q: params.q, tags: params.tags, cook: params.cook }),
   )
-  // 作った人の絞り込みだけサーバーで行う。言葉・タグ・並びは画面で決める(読み直しを待たずに絞り、並べ替えでカードが新しい位置へ滑る)
   const data = createMemo(() => getDishes(search().cook ? { cook: search().cook } : {}))
   const tags = createMemo(() => getTags())
   const [sort, setSort] = createSignal<SortKey>(() => search().sort ?? 'liked')
@@ -73,7 +68,6 @@ export function DishesPage() {
   const onTags = (ids: string[]) => update({ tags: ids.join(',') })
   const tagOf = (id: string) => tags().tags.find((t) => t.id === id)
 
-  // 並び替え: 切り替えるとカードが新しい位置へ滑る。動かす間だけ各カードに名前を付ける
   const changeSort = async (key: SortKey) => {
     if (key === sort()) return
     setSorting(true)
@@ -174,7 +168,6 @@ export function DishesPage() {
                       )}
                     </Show>
                     <div class="flex items-start gap-3">
-                      {/* 写真の無い料理も同じ幅を空けて、名前の左端をそろえる */}
                       <Show
                         when={dish().photoKey}
                         fallback={

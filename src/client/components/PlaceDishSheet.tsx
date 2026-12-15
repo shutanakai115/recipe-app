@@ -17,9 +17,6 @@ import { LikedCount, TagPicker } from './Tags'
 
 const SUGGEST_SHOWN = 3
 
-// その日の献立に料理を追加するシート。どの日の「献立に追加」からも、空の日を押しても同じこれを開く。
-// 上から時間(初めは夕食)、「おすすめ」、検索(言葉とタグ)、全部の料理(並びを選べる)。
-// 検索した名前が無ければ、新しい料理として追加できる。1回押せば追加する
 export function PlaceDishSheet(props: { date: string; onClose: () => void }) {
   return (
     <Sheet title={`${formatDay(props.date)}の献立に追加`} onClose={props.onClose}>
@@ -55,7 +52,6 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     return Array.from({ length: SUGGEST_SHOWN }, (_, i) => list[(offset() + i) % list.length]!)
   })
 
-  // ほかの候補: カードを裏返すように1枚ずつめくって、次の数品に替える
   const nextSuggestions = async () => {
     const cards = [...(suggestList?.querySelectorAll<HTMLElement>('[data-suggest]') ?? [])]
     const out = cards.map((card, i) =>
@@ -79,7 +75,6 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     )
   }
 
-  // 今ある料理は id で、新しい名前は名前で追加する
   const place = async (dish: { dishId: string } | { name: string }) => {
     if (busy()) return
     setBusy(true)
@@ -204,7 +199,6 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
   )
 }
 
-// 料理の写真(記録の写真、無ければ料理の写真)。無ければ頭文字。行ごと押すと追加するので、写真は押せない飾り
 function ChoiceThumb(props: { dish: DishSummary; class: string }) {
   return (
     <Show

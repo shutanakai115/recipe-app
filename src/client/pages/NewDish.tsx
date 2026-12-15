@@ -8,11 +8,9 @@ import { Icon } from '../components/Icon'
 import { PickDay } from '../components/PickDaySheet'
 import { uploadDishPhoto } from '../photo-upload'
 
-// 料理の登録。?url= で開くとリンクが入っている(共有から来たとき)
 export function NewDishPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  // 共有から来たリンクは開いたときの値だけを使う
   const sharedUrl = untrack(() => (typeof params.url === 'string' ? params.url : ''))
 
   return (
@@ -28,8 +26,6 @@ export function NewDishPage() {
   )
 }
 
-// 登録の入力と、保存したあとの「献立に追加 / あとで」。下のタブの「＋」のシートとこのページで同じものを使う。
-// onFinish は次に開く画面(献立に追加した日のトップか、料理の詳細)
 export function NewDishFlow(props: { sharedUrl: string; onFinish: (to: string) => void }) {
   const [saved, setSaved] = createSignal<{ id: string; name: string; photoError: boolean } | null>(null)
 
@@ -51,7 +47,6 @@ export function NewDishFlow(props: { sharedUrl: string; onFinish: (to: string) =
           submitLabel="登録する"
           onSubmit={async (dish, photo) => {
             const result = await send(() => client.api.dishes.$post({ json: dish }))
-            // 料理はもう保存してあるので、写真を送れなくても登録は済んだことにする(編集から付け直せる)
             const photoError =
               photo.kind === 'new'
                 ? await uploadDishPhoto(result.id, photo.photo, null).then(

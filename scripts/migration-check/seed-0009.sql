@@ -1,4 +1,3 @@
--- 0009 まで流した形のデモの家(pnpm db:seed:local の当時の出力。招待の行は除いた)。日付は書き出した日のまま
 DELETE FROM shopping_item_plans WHERE item_id IN (SELECT id FROM shopping_items WHERE household_id = 'hh_demo');
 DELETE FROM shopping_items WHERE household_id = 'hh_demo';
 DELETE FROM meal_plans WHERE household_id = 'hh_demo';

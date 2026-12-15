@@ -21,7 +21,7 @@
     "break": 100
   },
   "tsconfigFile": "tsconfig.stryker-none.json",
-  "tsconfigFile_comment": "存在しないファイルを指して、tsconfig の書き換えを止める。TypeScript 7 には Stryker が使う API が無いため",
+  "tsconfigFile_comment": "Points at a missing file so Stryker leaves tsconfig alone; TypeScript 7 lacks the API Stryker uses to rewrite it",
   "plugins": [
     "@stryker-mutator/vitest-runner"
   ],
