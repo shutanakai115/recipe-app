@@ -14,6 +14,12 @@ importers:
       '@solidjs/web':
         specifier: 2.0.5
         version: 2.0.5(solid-js@2.0.5)
+      '@ui-sdk/core':
+        specifier: 0.1.0-beta.25
+        version: 0.1.0-beta.25
+      '@ui-sdk/solid':
+        specifier: 0.1.0-beta.25
+        version: 0.1.0-beta.25(@solidjs/web@2.0.5(solid-js@2.0.5))(@ui-sdk/core@0.1.0-beta.25)(solid-js@2.0.5)
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261208.1)(@opentelemetry/api@1.10.0)
@@ -2951,6 +2957,16 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@ui-sdk/core@0.1.0-beta.25':
+    resolution: {integrity: sha512-hKF2mFYdD+nzW8j6M38wXeLPWz/EP1D3DsoXN0XEjnRxTXNgTJvoAiL+MOl7xoqMPqMGQAeKx2shNeRB0xh7yg==}
+
+  '@ui-sdk/solid@0.1.0-beta.25':
+    resolution: {integrity: sha512-i14FCV6qxYTUyC5GJdd32rNYm7ixmPwnq8yM4Ajkt7rc/26/YX0YxuGgqjFc8TGkhoNW55uWp8dUxcVx9nK5jw==}
+    peerDependencies:
+      '@solidjs/web': ^2.0.0
+      '@ui-sdk/core': ^0.1.0-beta.25
+      solid-js: ^2.0.0
 
   '@vitest/expect@5.1.2':
     resolution: {integrity: sha512-wqdz8e2EW1LVMPepdPQBuGz52e25fUgrC9iAA99zuU6yk2tjPfJaFm5aIr8UgGhtyktNdi9W5RLGJRcJYKAGFA==}
@@ -7455,6 +7471,14 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@ui-sdk/core@0.1.0-beta.25': {}
+
+  '@ui-sdk/solid@0.1.0-beta.25(@solidjs/web@2.0.5(solid-js@2.0.5))(@ui-sdk/core@0.1.0-beta.25)(solid-js@2.0.5)':
+    dependencies:
+      '@solidjs/web': 2.0.5(solid-js@2.0.5)
+      '@ui-sdk/core': 0.1.0-beta.25
+      solid-js: 2.0.5
 
   '@vitest/expect@5.1.2':
     dependencies:
