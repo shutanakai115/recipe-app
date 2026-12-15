@@ -103,7 +103,6 @@ export const getPlan = query(
   'plan',
 )
 
-// 上の枠で聞くもの(いただきますを押さなかった食事、自分がごちそうさまを送っていない食事)。date は画面の今日
 export const getMealsToAsk = query(
   (date: string) => call(client.api.meals['to-ask'].$get({ query: { date } })),
   'meals-to-ask',

@@ -1,7 +1,6 @@
 import { appEntryDepth, canGoBack } from '~/lib/back'
 
-// 「戻る」で来たページへ戻れるか。router が履歴の項目ごとに付ける _depth を、このタブでアプリを開いたときの深さと比べる。
-// 共有されたリンクを直接開いたときのように、アプリの中に前のページが無ければ戻らない
+// _depth is an undocumented field @solidjs/router writes into history.state
 const KEY = 'app-entry-depth'
 const depthNow = (): number => (window.history.state?._depth as number | undefined) ?? 0
 

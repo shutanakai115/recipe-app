@@ -111,7 +111,6 @@ export const planRoutes = new Hono<AppEnv>()
     if (updated.length === 0) return fail(c, 404, NOT_FOUND)
     return c.json({ ok: true as const }, 200)
   })
-  // 「作らなかった」で閉じる・取り消す。作った記録はいただきます(/api/meals)で作る
   .post('/:id/outcome', jsonBody<OutcomeRequest, OutcomeRequest>(parseOutcomeInput), async (c) => {
     const input = c.req.valid('json')
     const { householdId } = c.var.auth
@@ -126,7 +125,6 @@ export const planRoutes = new Hono<AppEnv>()
       return c.json({ ok: true as const }, 200)
     }
     if (plan.outcome !== null) return fail(c, 409, 'この予定にはもう状態が付いています')
-    // 作らなかったときは、この予定の分で買ってあった物を「買った物」として残す
     const keepBought = await keepBoughtShares(db, householdId, id)
     await db.batch([db.update(mealPlans).set({ outcome: 'skipped' }).where(and(owned, isNull(mealPlans.outcome))), ...keepBought])
     return c.json({ ok: true as const }, 200)

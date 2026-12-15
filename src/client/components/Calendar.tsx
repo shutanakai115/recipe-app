@@ -34,7 +34,6 @@ export function Calendar(props: {
   onSelect: (day: string, empty: boolean) => void
   onView: (view: CalendarView) => void
   onFlip: (dir: -1 | 1) => void
-  // この日より前は薄くして押せない(予定をずらす日を選ぶとき)
   minDay?: string
 }) {
   // 3枚(前・今・次)の頭。週は日曜の日付、月は 'YYYY-MM'

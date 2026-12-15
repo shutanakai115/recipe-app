@@ -26,9 +26,6 @@ const dayTitle = (day: string, today: string) => {
   return day < today ? agoLabel(day, today) : formatDay(day)
 }
 
-// トップ(予定)。上に週・月のカレンダー、その下に選んだ日の見出しと献立カード(料理ごとに1枚、時間ごとにまとめ、最後に「献立に追加」)。
-// 今日を開いたときは、いただきますを押さなかった前の日の食事と、自分がごちそうさまを送っていない前の日の食事を、献立カードの上で聞く。
-// 日を押すと下のカードがその日に替わる。今日から先の空の日を押したときは、そのまま献立に追加するシートを出す。初めは今日・週の表示
 export function HomePage() {
   const [params, setParams] = useSearchParams()
   const today = localToday()
@@ -91,14 +88,11 @@ export function HomePage() {
 
 const mealLabel = (tags: Tag[], mealTagId: string | null) => tags.find((t) => t.id === mealTagId)?.name ?? '時間なし'
 
-// 上の枠。いただきますを押さなかった前の日の食事を「昨日の夕食はどうだった？」と聞き、
-// この端末の人がごちそうさまを送っていない前の日の食事を出す(自分の分だけ。相手が送ったかどうかは見ない)
 function AskCards(props: { today: string }) {
   const data = createMemo(() => getMealsToAsk(props.today))
   const tags = createMemo(() => getTags())
   const [answering, setAnswering] = createSignal<ReturnType<typeof asks>[number] | null>(null)
   const [finishing, setFinishing] = createSignal<{ id: string; title: string } | null>(null)
-  // 0015 で時間の無い予定は夕食にしたので、ここに来るのは時間のある食事だけ(型を絞るために外す)
   const asks = () => data().ask.flatMap((m) => (m.mealTagId ? [{ ...m, mealTagId: m.mealTagId }] : []))
   const label = (m: { date: string; mealTagId: string | null }) =>
     `${agoLabel(m.date, props.today)}の${mealLabel(tags().tags, m.mealTagId)}`
@@ -171,7 +165,6 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
       .logs.filter((l) => l.cookedOn === props.day)
       .map((log) => ({ kind: 'log' as const, log, mealTagId: log.mealTagId })),
   ]
-  // 時間のタグの順。前の版の、時間の無い記録は最後の「時間なし」に出す(いただきますは出さない)
   const groups = createMemo(() => {
     const known = new Set(meals().map((m) => m.id))
     const all: { key: string; mealTagId: string | null; label: string; items: DayItem[] }[] = [
@@ -243,8 +236,6 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
   )
 }
 
-// 食事の枠の下。いただきますの前は「夕食をいただきます」(明日からの食事には出さない)、
-// いただきますのあとは「ごちそうさま」と、誰が送ったか・あと何人か、料理を足すボタン
 function MealFooter(props: {
   day: string
   today: string
@@ -362,7 +353,6 @@ function DishThumb(props: { photoKey: string | null; name: string; url: string |
 }
 
 // 状態の決まっていない予定のカード
-// 押すと、下からレシピのシートが出る
 function PlanCard(props: { plan: PlanEntry; past: boolean }) {
   const [reading, setReading] = createSignal(false)
   return (
@@ -470,7 +460,6 @@ function LogCard(props: { log: LogEntry; members: Member[]; tags: Tag[] }) {
           </a>
           <LogReactions log={props.log} members={props.members} tags={props.tags} />
           <LogCooks cooks={props.log.cooks} members={props.members} />
-          {/* いただきますで作った記録の反応は、食事のごちそうさまから付ける */}
           <Show when={!props.log.mealId}>
             <div class="-ml-3 flex flex-wrap items-center">
               <button

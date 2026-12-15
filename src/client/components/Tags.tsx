@@ -39,7 +39,6 @@ export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number
   )
 }
 
-// 好評(リピあり・最高)の数(並び替えの「好評」とおすすめに効く数)
 export function LikedCount(props: { liked: number; class?: string }) {
   return (
     <Show when={props.liked > 0} fallback={<span class="text-stone-300">–</span>}>
@@ -88,7 +87,6 @@ export function TagPicker(props: {
   multiple: boolean
   onChange: (ids: string[]) => void
   label: string
-  // 1つ選ぶとき、選んだものを外せない(予定の時間)
   required?: boolean
 }) {
   const tags = createMemo(() => getTags())

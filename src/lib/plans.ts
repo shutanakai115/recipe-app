@@ -5,9 +5,7 @@ export const SUGGEST_MIN_DAYS = 14
 // その日の前後この日数に同じ料理の予定があれば、おすすめに出さない
 export const SUGGEST_PLAN_GAP = 7
 
-// 献立に追加するシートの「おすすめ」。リピありか最高が付いていて、苦手が付いていない、
 // その日までに14日以上作っておらず、その日の前後7日に予定(作らなかった・別の料理を作った予定は除く)の無い料理。
-// 好評(リピあり・最高)の多い順、同じなら長く作っていない順
 export function suggestDishes<
   T extends { id: string; name: string; liked: number; disliked: boolean; lastCookedOn: string | null },
 >(dishes: T[], plans: { dishId: string; plannedOn: string }[], date: string): T[] {
@@ -46,7 +44,6 @@ export const planStatus = (plan: { outcome: Outcome | null }): PlanStatus => pla
 export const canUndoOutcome = (plan: { outcome: Outcome | null; cookLogId: string | null }) =>
   plan.outcome !== null && plan.cookLogId === null
 
-// 前の日の聞き残しはこの日数まで聞く(src/lib/meals.ts)
 export const ASK_DAYS = 7
 
 // 「作らなかった」の「やめる」。今日より先の予定は消し、今日までの予定は「作らなかった」として残す(カレンダーに残る)
@@ -66,7 +63,6 @@ export function parseServings(raw: unknown): Validation<number> {
 }
 
 // 料理は id(今ある料理)か名前(新しい名前なら料理も作る)で指す。servings を省くと、家の外していないメンバーの数になる
-// mealTagId は時間のタグ。省くと家の「夕食」。時間の無い予定は作れない
 export type SavePlanInput = { plannedOn: string; dishId?: string; name?: string; servings?: number; mealTagId?: string }
 
 export type ValidPlan = {
@@ -123,8 +119,6 @@ export function parsePlanPatch(raw: unknown): Validation<PlanPatch> {
   return { ok: true, value: patch }
 }
 
-// 予定の状態を付ける。作った記録はいただきます(src/worker/routes/meals.ts)で作るので、ここは「やめる」と取り消しだけ。
-// outcome: null は取り消し(記録の無い予定だけ)
 export type OutcomeRequest = { outcome: 'skipped' } | { outcome: null }
 
 export function parseOutcomeInput(raw: unknown): Validation<OutcomeRequest> {

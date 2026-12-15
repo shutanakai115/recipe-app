@@ -13,7 +13,6 @@ import { TagPicker } from './Tags'
 
 const smallButton = 'min-h-11 rounded-lg px-3 text-sm active:bg-stone-100'
 
-// 状態の決まっていない予定の操作。人数・時間と、別の日にずらす・やめる。作ったかどうかはここでは聞かない(食事のいただきますで聞く)
 export function PlanActions(props: { plan: PlanEntry }) {
   const [mode, setMode] = createSignal<'idle' | 'servings' | 'meal'>('idle')
   const [moving, setMoving] = createSignal(false)

@@ -11,8 +11,6 @@ import { ReferenceLink } from './LinkBadge'
 import { LogReactions } from './LogReactions'
 import { Sheet } from './Sheet'
 
-// 献立カードから開くレシピ。写真・前回までの感想(新しい2回分、残りは「もっと見る」)・予定の人数に合わせた材料・作り方・元のレシピ。
-// 編集とこれまでの記録は料理のページに置き、一番下から開く
 export function RecipeSheet(props: { dishId: string; dishName: string; servings: number; onClose: () => void }) {
   return (
     <Sheet title={dishLabel(props.dishName)} onClose={props.onClose}>
@@ -32,7 +30,6 @@ function Recipe(props: { dishId: string; servings: number }) {
   const impressions = () => impressionLogs(data().logs)
   const [expanded, setExpanded] = createSignal(false)
   let toggleButton: HTMLButtonElement | undefined
-  // 開け閉めしても「もっと見る・表示を少なくする」のボタンが画面の同じ高さに残るよう、シートの中を動いた分だけずらす
   const toggle = () => {
     const before = toggleButton?.getBoundingClientRect().top ?? 0
     setExpanded((open) => !open)

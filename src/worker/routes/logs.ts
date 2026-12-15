@@ -61,7 +61,6 @@ export const logRoutes = new Hono<AppEnv>()
     ])
     return c.json({ ok: true as const }, 200)
   })
-  // 記録を消すと、結んだ予定はまだ状態の決まっていない予定に戻る。食事の記録が無くなれば、食事(いただきます)も消す
   .delete('/:id', async (c) => {
     const db = getDb()
     const where = logInHousehold(db, c.var.auth.householdId, c.req.param('id'))

@@ -35,9 +35,7 @@ export type LogEntry = {
   // 前の版の記録のコメント(誰が書いたかは持たない)
   comment: string | null
   photoKey: string | null
-  // この記録の時間のタグ(献立カードを時間ごとにまとめる)。食事の時間、無ければ結んだ予定の時間
   mealTagId: string | null
-  // いただきますで作った記録の食事。planned は予定から作った記録か(予定になかった料理は false)
   mealId: string | null
   planned: boolean
   // 一人ずつの反応のタグとコメント。メンバーの足した順
@@ -178,7 +176,6 @@ export type DishSummary = {
   nextPlannedOn: string | null
   // 品目のタグ
   courseTagIds: string[]
-  // 記録に付いた反応(タグごとの数)。liked は好評(リピあり・最高)の数、disliked は苦手が付いているか
   reactions: ReactionCount[]
   liked: number
   disliked: boolean
@@ -379,11 +376,9 @@ export type MealEntry = {
   date: string
   mealTagId: string | null
   startedBy: string | null
-  // ごちそうさまを送った人(送った順)
   finishedBy: string[]
 }
 
-// その家のいただきますを押した食事。where で日付などを足して絞る
 export async function listMeals(db: Db, householdId: string, where?: SQL): Promise<MealEntry[]> {
   const inHousehold = and(eq(meals.householdId, householdId), where)
   const [rows, finishes] = await Promise.all([
@@ -403,9 +398,7 @@ export async function listMeals(db: Db, householdId: string, where?: SQL): Promi
   return rows.map((row) => ({ ...row, finishedBy: byMeal.get(row.id) ?? [] }))
 }
 
-// 記録を消したあとに、記録の残っていない食事を消す文(記録を消す文と同じバッチで流す)。
-// 相関サブクエリなので、drizzle が表名なしで出す外側の meals.id は文字で書く
 export const deleteEmptyMeals = (db: Db, householdId: string) =>
   db
     .delete(meals)
-    .where(and(eq(meals.householdId, householdId), sql`not exists (select 1 from cook_logs l where l.meal_id = meals.id)`))
+    .where(and(eq(meals.householdId, householdId), sql`not exists (select 1 from cook_logs l where l.meal_id = ${meals.id})`))

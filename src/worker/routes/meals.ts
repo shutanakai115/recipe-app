@@ -25,7 +25,6 @@ const CHANGED = '予定が変わりました。開き直してください'
 
 type DishRef = { dishId: string } | { name: string }
 
-// いただきます。食事の予定をどれも「作った」「ずらす」「やめる」に分け、予定にない料理を足し、作った人を食事に1回選ぶ
 export type StartMealRequest = {
   date: string
   mealTagId: string
@@ -37,7 +36,6 @@ type ValidStart = { date: string; mealTagId: string; plans: PlanFate[]; added: D
 
 export type AddDishesRequest = { added: DishRef[]; cooks?: string[] }
 
-// ごちそうさま。食事の料理ごとに、自分の反応のタグとひとこと(どれも空でよい)
 export type FinishMealRequest = { items: (ReactionInput & { logId: string })[] }
 type ValidFinish = { items: (ValidReaction & { logId: string })[] }
 
@@ -101,7 +99,6 @@ const dateQuery = validator('query', (query) => ({ date: isIsoDate(query.date) ?
 
 type Db = ReturnType<typeof getDb>
 
-// 送られてきたメンバーの id のうち、この家の外していないメンバー
 const activeMembersOf = (db: Db, householdId: string, memberIds: string[]) =>
   memberIds.length === 0
     ? Promise.resolve([])
@@ -110,7 +107,6 @@ const activeMembersOf = (db: Db, householdId: string, memberIds: string[]) =>
         .from(members)
         .where(and(eq(members.householdId, householdId), inArray(members.id, memberIds), isNull(members.archivedAt)))
 
-// 送られてきた料理の id が、どれもこの家の料理か
 async function ownsDishes(db: Db, householdId: string, refs: DishRef[]) {
   const wanted = [...new Set(refs.flatMap((r) => ('dishId' in r ? [r.dishId] : [])))]
   if (wanted.length === 0) return true
@@ -121,7 +117,6 @@ async function ownsDishes(db: Db, householdId: string, refs: DishRef[]) {
   return rows.length === wanted.length
 }
 
-// 料理を足す文(記録・作った人。新しい名前なら料理も作る)。logId を返す
 type LogStatements = { logId: string; statements: BatchItem<'sqlite'>[] }
 
 function addDishStatements(
@@ -148,10 +143,8 @@ function addDishStatements(
 
 const isUniqueViolation = (e: unknown) => e instanceof Error && /UNIQUE constraint failed/.test(`${e.message} ${e.cause ?? ''}`)
 
-// いただきます・ごちそうさま。どれも Cookie の端末の家の食事だけを扱う
 export const mealRoutes = new Hono<AppEnv>()
   .use(requireSession)
-  // 上の枠で聞くもの。いただきますを押さなかった前の日の食事と、この端末の人がごちそうさまを送っていない前の日の食事。date は画面の今日
   .get('/to-ask', dateQuery, async (c) => {
     const { date } = c.req.valid('query')
     const { householdId, memberId } = c.var.auth
@@ -175,8 +168,6 @@ export const mealRoutes = new Hono<AppEnv>()
     if (!meal) return fail(c, 404, NOT_FOUND)
     return c.json({ meal, logs, members: memberList }, 200)
   })
-  // いただきます。作った料理が1つも無ければ、予定をずらす・やめるだけで、食事は作らない。
-  // 同じ食事を2人がほぼ同時に押したら、一意の索引で後の1人を断る(先の1人の分だけが残る)
   .post('/', jsonBody<StartMealRequest, ValidStart>(parseStart), async (c) => {
     const input = c.req.valid('json')
     const { householdId, memberId } = c.var.auth
@@ -246,7 +237,6 @@ export const mealRoutes = new Hono<AppEnv>()
     }
     return c.json({ ok: true as const, mealId, logIds: logs.map((l) => l.logId) }, 200)
   })
-  // いただきますのあとに料理を足す。作った人は足す画面で選ぶ(初めはその食事のほかの料理の作った人)
   .post('/:id/dishes', jsonBody<AddDishesRequest, { added: DishRef[]; cooks: string[] }>((raw) => {
     const added = parseDishRefs(isRecord(raw) ? raw.added : undefined)
     if (!added.ok) return added
@@ -269,7 +259,6 @@ export const mealRoutes = new Hono<AppEnv>()
     await db.batch([first!, ...others])
     return c.json({ ok: true as const, logIds: logs.map((l) => l.logId) }, 200)
   })
-  // ごちそうさま。この端末の人の分だけ、料理ごとに反応とひとことを付け直す。送り直すと上書きする
   .put('/:id/finish', jsonBody<FinishMealRequest, ValidFinish>(parseFinish), async (c) => {
     const { items } = c.req.valid('json')
     const { householdId, memberId } = c.var.auth

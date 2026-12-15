@@ -71,7 +71,6 @@ describe('状態を付ける入力', () => {
     expect(parseOutcomeInput({ outcome: 'skipped' })).toEqual({ ok: true, value: { outcome: 'skipped' } })
     expect(parseOutcomeInput({ outcome: null })).toEqual({ ok: true, value: { outcome: null } })
     expect(parseOutcomeInput({ outcome: 'eaten' }).ok).toBe(false)
-    // 作った記録はいただきますで作るので、ここでは受けない
     expect(parseOutcomeInput({ outcome: 'cooked' }).ok).toBe(false)
     expect(parseOutcomeInput({ outcome: 'other' }).ok).toBe(false)
     expect(parseOutcomeInput('skipped').ok).toBe(false)

@@ -29,7 +29,6 @@ type Picked = { key: string; ref: DishRef; label: string }
 type Photo = { resized: ResizedPhoto; preview: string }
 const pickedDishIds = (added: Picked[]) => added.flatMap((a) => ('dishId' in a.ref ? [a.ref.dishId] : []))
 
-// 料理ごとの写真(なしでもよい)。選んだら縮めてプレビューを出す
 function usePhotos() {
   const [photos, setPhotos] = createSignal<Record<string, Photo>>({})
   const [busy, setBusy] = createSignal<string | null>(null)
@@ -52,7 +51,6 @@ function usePhotos() {
     }
   }
   onSettled(() => () => Object.values(photos()).forEach((p) => URL.revokeObjectURL(p.preview)))
-  // 記録を作ったあとに、記録ごとに写真を送る。送れなかった写真は、記録のカードから付け直してもらう
   const upload = async (pairs: { key: string; logId: string }[]) => {
     const failed = (
       await Promise.all(
@@ -90,7 +88,6 @@ function PhotoSlot(props: { photos: ReturnType<typeof usePhotos>; key: string; d
   )
 }
 
-// 予定にない料理を足す。一覧の料理から選ぶか、一覧に無い名前を打って料理として追加する
 function DishPicker(props: { date: string; exclude: string[]; onPick: (picked: Picked) => void }) {
   const data = createMemo(() => getChoices(props.date))
   const [text, setText] = createSignal('')
@@ -155,7 +152,6 @@ function DishPicker(props: { date: string; exclude: string[]; onPick: (picked: P
   )
 }
 
-// 足した料理の並び。写真と、外すボタン
 function AddedList(props: {
   added: Picked[]
   photos: ReturnType<typeof usePhotos>
@@ -187,7 +183,6 @@ function AddedList(props: {
   )
 }
 
-// 作った人。選んだ人は、そのとき送る料理の全部に付く
 function CooksPicker(props: { cooks: string[]; onToggle: (id: string) => void }) {
   const me = createMemo(() => getMe())
   const activeMembers = createMemo(() => me().members.filter((m) => !m.archived))
@@ -218,9 +213,6 @@ function CooksPicker(props: { cooks: string[]; onToggle: (id: string) => void })
 type Unchecked = { fate: 'move'; to: string } | { fate: 'stop' }
 const moveTo = (fate: Unchecked) => (fate.fate === 'move' ? fate.to : null)
 
-// いただきます(食べる前に1人が押す)。作った料理に印を付けて料理ごとに写真を撮る。予定にない料理はここで足し、
-// 印を外した料理は別の日にずらすかやめる。作った人は食事に1回選び、作った料理の全部に付く。
-// 1つも作らなかったときは「決める」になり、予定をずらす・やめるだけ(いただきますにはしない)
 export function StartMealSheet(props: {
   date: string
   mealTagId: string
@@ -291,7 +283,6 @@ function StartMealForm(props: {
       const keys = [...cookedPlans().map((p) => `plan:${p.id}`), ...added().map((a) => a.key)]
       await photos.upload(result.logIds.map((logId, i) => ({ key: keys[i]!, logId })))
       props.onClose()
-      // 写真も送り終えてから読み直す
       revalidate()
     } catch (e) {
       setError(errorMessage(e))
@@ -422,7 +413,6 @@ function StartMealForm(props: {
   )
 }
 
-// いただきますのあとに料理を足す。作った人は、初めはその食事のほかの料理の作った人で、選び直せる
 export function AddDishesSheet(props: {
   mealId: string
   date: string
@@ -486,7 +476,6 @@ export function AddDishesSheet(props: {
   )
 }
 
-// ごちそうさま(それぞれが自分の端末から)。その食事の料理ごとに、反応のタグとひとこと。どれも空のまま送れ、あとから直せる
 export function FinishMealSheet(props: { mealId: string; title: string; onClose: () => void }) {
   return (
     <Sheet title={props.title} onClose={props.onClose}>

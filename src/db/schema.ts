@@ -75,7 +75,6 @@ export const cookLogs = sqliteTable(
     comment: text('comment'),
     // R2 の写真。本体とサムネイルは `<photo_key>/full.jpg` と `<photo_key>/thumb.jpg`
     photoKey: text('photo_key'),
-    // いただきますで作った記録の食事。前の版の記録と、料理のページから作った記録は空
     mealId: text('meal_id').references(() => meals.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
@@ -85,8 +84,6 @@ export const cookLogs = sqliteTable(
   ],
 )
 
-// いただきますを押した食事(その日の、時間のタグ1つ。src/lib/meals.ts)。同じ日の同じ時間は1行だけで、先に押した1人の分を残す。
-// eaten_on は予定の日(日付をまたいだ夜食も予定の日)。作った料理が1つも無ければ作らない。記録を全部消すと食事も消す
 export const meals = sqliteTable(
   'meals',
   {
@@ -95,7 +92,6 @@ export const meals = sqliteTable(
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
     eatenOn: text('eaten_on').notNull(),
-    // 時間のタグ。時間のタグは消せない。空は、0015 で夕食にできなかった前の版の食事だけ
     mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
     startedBy: text('started_by').references(() => members.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
@@ -103,7 +99,6 @@ export const meals = sqliteTable(
   (t) => [uniqueIndex('meals_household_day_meal_unique').on(t.householdId, t.eatenOn, t.mealTagId)],
 )
 
-// ごちそうさまを送った人。反応とひとことは料理の記録ごとに log_reactions・log_comments に持つ
 export const mealFinishes = sqliteTable(
   'meal_finishes',
   {
@@ -163,7 +158,6 @@ export const dishTags = sqliteTable(
   (t) => [primaryKey({ columns: [t.dishId, t.tagId] }), index('dish_tags_tag_idx').on(t.tagId)],
 )
 
-// 記録への反応のタグ。一人ずつ付ける(最高・リピありなど。いくつでも)
 export const logReactions = sqliteTable(
   'log_reactions',
   {
@@ -214,7 +208,6 @@ export const mealPlans = sqliteTable(
     // 何人分作るか。材料の量は 予定の人数 / 料理の人数 倍にする
     servings: integer('servings').notNull().default(2),
     outcome: text('outcome').$type<'cooked' | 'other' | 'skipped'>(),
-    // 時間のタグ(朝食・夕食など。必ず1つ。時間のタグは消せない。0015 より前の予定の空は夕食にした)
     mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
     // 1つの記録に結ぶ予定は1つまで
     cookLogId: text('cook_log_id')

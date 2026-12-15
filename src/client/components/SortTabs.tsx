@@ -7,7 +7,6 @@ const sortTabs: { key: SortKey; label: string }[] = [
   { key: 'count', label: 'よく作る' },
 ]
 
-// 料理の並び(好評(リピあり・最高)が多い順・ご無沙汰・よく作る)。料理の一覧と献立に追加するシートで同じものを使う
 export function SortTabs(props: { value: SortKey; onChange: (key: SortKey) => void }) {
   return (
     <div class="grid grid-cols-3 rounded-xl bg-stone-200 p-1 text-sm" role="group" aria-label="並び">

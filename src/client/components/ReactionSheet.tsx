@@ -17,7 +17,6 @@ export function ReactionFields(props: {
   comment: string
   onComment: (text: string) => void
   who: string
-  // コメント欄の見出し。省くと「<who>のコメント」
   commentLabel?: string
 }) {
   return (
