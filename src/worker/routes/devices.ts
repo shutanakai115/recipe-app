@@ -8,8 +8,6 @@ import { createInvite } from '../invites'
 import { listMembers } from '../queries'
 import { type AppEnv, clearSessionCookie, deny, fail, requireSession } from '../session'
 
-// この端末と家。画面はまずこれを読み、401 なら「招待リンクから開いてください」を出す。
-// 端末を使う人(memberId)は招待で入ったときに決まり、あとから変えられない
 export const meRoutes = new Hono<AppEnv>().use(requireSession).get('/', async (c) => {
   const { householdId, sessionId, memberId } = c.var.auth
   const db = getDb()
@@ -25,7 +23,6 @@ export const meRoutes = new Hono<AppEnv>().use(requireSession).get('/', async (c
 
 export const sessionRoutes = new Hono<AppEnv>()
   .use(requireSession)
-  // ログイン中の端末。ログアウトさせた端末は出さない
   .get('/', async (c) => {
     const { householdId, sessionId } = c.var.auth
     const rows = await getDb()
@@ -43,7 +40,6 @@ export const sessionRoutes = new Hono<AppEnv>()
       .orderBy(desc(sessions.lastUsedAt), asc(sessions.createdAt))
     return c.json(rows.map((row) => ({ ...row, current: row.id === sessionId })), 200)
   })
-  // 1台ずつログアウトさせる。自分の端末は誰でも、ほかの端末は持ち主だけ。自分の端末なら Cookie も消す
   .delete('/:id', async (c) => {
     const { householdId, sessionId } = c.var.auth
     const id = c.req.param('id')
@@ -59,8 +55,6 @@ export const sessionRoutes = new Hono<AppEnv>()
     return c.json({ ok: true as const, self: id === sessionId }, 200)
   })
 
-// 別の端末を招待する(誰でもできる。新しいメンバーは招待で入るときに足す)。
-// リンク(QR)とコードは同じ招待で、どちらかを使えば両方とも使えなくなる
 export const inviteRoutes = new Hono<AppEnv>().use(requireSession).post('/', async (c) => {
   const { householdId, sessionId } = c.var.auth
   const { token, code, expiresAt } = await createInvite(getDb(), householdId, sessionId)

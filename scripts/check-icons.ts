@@ -1,10 +1,6 @@
-// 画面の文字に、絵文字や記号をアイコン代わりに使っていないかを見る。アイコンは src/client/components/Icon.tsx の線の SVG を使う。
-//   node scripts/check-icons.ts
-// 見るのは画面(src/client)だけで、コメントの行は見ない。見つかったら、その行を出して 1 で終わる
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-// 絵文字・矢印・記号の図形・★・チェック・×・全角の＋・‹ ›・縦の三点
 const ICONISH = /[←-⇿☀-➿⬀-⯿\u{1F000}-\u{1FFFF}‹›＋×⋮]/u
 
 function files(dir: string): string[] {

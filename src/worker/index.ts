@@ -12,8 +12,6 @@ import { importRoutes } from './routes/recipe-import'
 import { shoppingRoutes } from './routes/shopping'
 import { tagRoutes } from './routes/tags'
 
-// 静的アセット(SPA)は Workers static assets が出し、/api/* と /photos/* だけがここに来る(wrangler.jsonc の run_worker_first)。
-// 子のアプリの use() は付けた prefix の下にしか効かないので、prefix は重ねない
 const app = new Hono()
   .use('/api/*', async (c, next) => {
     await next()
@@ -36,7 +34,6 @@ const app = new Hono()
 
 app.notFound((c) => c.json({ ok: false as const, error: '見つかりませんでした' }, 404))
 app.onError((error, c) => {
-  // 読めない JSON など、Hono が投げる 4xx はそのまま返す
   if (error instanceof HTTPException) return error.getResponse()
   console.error(error)
   return c.json({ ok: false as const, error: 'サーバーでうまくいきませんでした' }, 500)
