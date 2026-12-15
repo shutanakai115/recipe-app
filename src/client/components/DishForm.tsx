@@ -317,7 +317,7 @@ export function DishForm(props: {
       </div>
 
       <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">メモ</span>
+        <span class="text-sm font-medium text-stone-600">作り方</span>
         <textarea rows={3} class={inputClass} value={memo()} onInput={(e) => setMemo(e.currentTarget.value)} />
       </label>
 

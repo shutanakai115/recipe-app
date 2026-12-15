@@ -5,7 +5,12 @@
     "configFile": "vitest.spec.config.ts"
   },
   "mutate": [
-    "src/lib/members.ts"
+    "src/lib/members.ts",
+    "src/lib/meals.ts",
+    "src/lib/recipe.ts",
+    "src/lib/back.ts",
+    "src/lib/tags.ts",
+    "src/lib/plans.ts"
   ],
   "reporters": [
     "clear-text"

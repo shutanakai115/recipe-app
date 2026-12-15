@@ -75,9 +75,42 @@ export const cookLogs = sqliteTable(
     comment: text('comment'),
     // R2 の写真。本体とサムネイルは `<photo_key>/full.jpg` と `<photo_key>/thumb.jpg`
     photoKey: text('photo_key'),
+    mealId: text('meal_id').references(() => meals.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
-  (t) => [index('cook_logs_dish_cooked_on_idx').on(t.dishId, t.cookedOn)],
+  (t) => [
+    index('cook_logs_dish_cooked_on_idx').on(t.dishId, t.cookedOn),
+    index('cook_logs_meal_idx').on(t.mealId),
+  ],
+)
+
+export const meals = sqliteTable(
+  'meals',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    eatenOn: text('eaten_on').notNull(),
+    mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
+    startedBy: text('started_by').references(() => members.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('meals_household_day_meal_unique').on(t.householdId, t.eatenOn, t.mealTagId)],
+)
+
+export const mealFinishes = sqliteTable(
+  'meal_finishes',
+  {
+    mealId: text('meal_id')
+      .notNull()
+      .references(() => meals.id, { onDelete: 'cascade' }),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    finishedAt: integer('finished_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mealId, t.memberId] })],
 )
 
 // 記録を作った人。0人の記録もある
@@ -125,7 +158,6 @@ export const dishTags = sqliteTable(
   (t) => [primaryKey({ columns: [t.dishId, t.tagId] }), index('dish_tags_tag_idx').on(t.tagId)],
 )
 
-// 記録への反応のタグ。一人ずつ付ける(お気に入り・また食べたいなど。いくつでも)
 export const logReactions = sqliteTable(
   'log_reactions',
   {
@@ -176,7 +208,6 @@ export const mealPlans = sqliteTable(
     // 何人分作るか。材料の量は 予定の人数 / 料理の人数 倍にする
     servings: integer('servings').notNull().default(2),
     outcome: text('outcome').$type<'cooked' | 'other' | 'skipped'>(),
-    // 時間のタグ(朝食・夕食など。1つ)
     mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
     // 1つの記録に結ぶ予定は1つまで
     cookLogId: text('cook_log_id')

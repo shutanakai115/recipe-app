@@ -99,6 +99,27 @@
       "when": 1797265795433,
       "tag": "0013_drop_log_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797347466540,
+      "tag": "0014_meals",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797350721852,
+      "tag": "0015_meal_tags_fixed",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797353813585,
+      "tag": "0016_default_tags",
+      "breakpoints": true
     }
   ]
 }

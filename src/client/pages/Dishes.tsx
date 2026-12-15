@@ -114,7 +114,7 @@ export function DishesPage() {
             onText={onSearchInput}
             tagIds={tagIds()}
             onTags={onTags}
-            placeholder="料理名・材料・メモ・コメントでさがす"
+            placeholder="料理名・材料・作り方・コメントでさがす"
           />
         </div>
       </Boundary>
