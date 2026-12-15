@@ -1,3 +1,4 @@
+import { Calendar as MonthCalendar, CalendarDay, CalendarGrid, CalendarWeekday, CalendarWeekdays, CalendarWeeks } from '@ui-sdk/solid/calendar'
 import { For, Show, createEffect, createMemo } from 'solid-js'
 import { type CalendarView, addMonths, formatMonth, monthGrid, monthOf, weekDates, weekStart } from '~/lib/calendar'
 import { addDays, formatDay } from '~/lib/dates'
@@ -219,20 +220,8 @@ function useDays(months: () => string[]) {
   return { logsByDay, plansByDay }
 }
 
-function Weekdays() {
-  return (
-    <For each={WEEKDAYS}>
-      {(w, i) => (
-        <div
-          role="columnheader"
-          class={['pb-1 font-medium', i() === 0 ? 'text-red-500' : i() === 6 ? 'text-sky-600' : 'text-stone-500']}
-        >
-          {w}
-        </div>
-      )}
-    </For>
-  )
-}
+const weekdayClass = (i: number) =>
+  ['pb-1 font-medium', i === 0 ? 'text-red-500' : i === 6 ? 'text-sky-600' : 'text-stone-500']
 
 type GridProps = { today: string; day: string; minDay?: string; onSelect: (day: string, empty: boolean) => void }
 
@@ -241,19 +230,40 @@ function WeekGrid(props: GridProps & { start: string }) {
   const { logsByDay, plansByDay } = useDays(() => [monthOf(dates()[0]!), monthOf(dates()[6]!)])
   return (
     <div class="grid grid-cols-7 gap-1 text-center text-xs" role="grid" aria-label="週">
-      <Weekdays />
-      <For each={dates()}>
-        {(d) => (
-          <DayCell
-            date={d}
-            logs={logsByDay().get(d) ?? []}
-            plans={plansByDay().get(d) ?? []}
-            today={props.today}
-            selected={props.day === d}
-            disabled={props.minDay !== undefined && d < props.minDay}
-            onSelect={props.onSelect}
-          />
+      <For each={WEEKDAYS}>
+        {(w, i) => (
+          <div role="columnheader" class={weekdayClass(i())}>
+            {w}
+          </div>
         )}
+      </For>
+      <For each={dates()}>
+        {(d) => {
+          const day = () => ({
+            date: d,
+            logs: logsByDay().get(d) ?? [],
+            plans: plansByDay().get(d) ?? [],
+            today: props.today,
+            selected: props.day === d,
+            disabled: props.minDay !== undefined && d < props.minDay,
+          })
+          return (
+            <button
+              type="button"
+              draggable={false}
+              role="gridcell"
+              aria-label={dayLabel(day())}
+              aria-current={d === props.today ? 'date' : undefined}
+              aria-selected={props.day === d ? 'true' : 'false'}
+              data-day={d}
+              disabled={day().disabled}
+              class="rounded-lg"
+              onClick={() => props.onSelect(d, isEmpty(day()))}
+            >
+              <DayFace {...day()} />
+            </button>
+          )
+        }}
       </For>
     </div>
   )
@@ -261,72 +271,100 @@ function WeekGrid(props: GridProps & { start: string }) {
 
 function MonthGrid(props: GridProps & { month: string }) {
   const { logsByDay, plansByDay } = useDays(() => [props.month])
+  const dayOf = (date: string) => ({
+    date,
+    logs: logsByDay().get(date) ?? [],
+    plans: plansByDay().get(date) ?? [],
+    today: props.today,
+    selected: props.day === date,
+    disabled: props.minDay !== undefined && date < props.minDay,
+  })
+  const select = (date: string) => props.onSelect(date, isEmpty(dayOf(date)))
   return (
-    <div class="grid grid-cols-7 gap-1 text-center text-xs" role="grid" aria-label={formatMonth(props.month)}>
-      <Weekdays />
-      <For each={monthGrid(props.month).flat()}>
-        {(date) => (
-          <Show when={date} fallback={<div aria-hidden="true" />}>
-            {(d) => (
-              <DayCell
-                date={d()}
-                logs={logsByDay().get(d()) ?? []}
-                plans={plansByDay().get(d()) ?? []}
-                today={props.today}
-                selected={props.day === d()}
-                disabled={props.minDay !== undefined && d() < props.minDay}
-                onSelect={props.onSelect}
-              />
-            )}
-          </Show>
-        )}
-      </For>
-    </div>
+    <MonthCalendar
+      value={props.day}
+      month={props.month.slice(0, 7)}
+      today={props.today}
+      min={props.minDay}
+      weekStartsOn={0}
+      showOutsideDays={false}
+      locale="ja-JP"
+      onValueChange={(value) => typeof value === 'string' && select(value)}
+    >
+      <CalendarGrid
+        aria-label={formatMonth(props.month)}
+        class="-m-1 w-[calc(100%+0.5rem)] table-fixed border-separate border-spacing-1 text-center text-xs"
+      >
+        <CalendarWeekdays>
+          {(i) => (
+            <CalendarWeekday index={i} class={weekdayClass(i)}>
+              {WEEKDAYS[i]}
+            </CalendarWeekday>
+          )}
+        </CalendarWeekdays>
+        <CalendarWeeks>
+          {(cell) => (
+            <Show when={!cell.hidden}>
+              <CalendarDay
+                value={cell.date}
+                aria-label={dayLabel(dayOf(cell.date))}
+                data-day={cell.date}
+                draggable={false}
+                class="rounded-lg p-0 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                onClick={() => cell.date === props.day && select(cell.date)}
+              >
+                <DayFace {...dayOf(cell.date)} />
+              </CalendarDay>
+            </Show>
+          )}
+        </CalendarWeeks>
+      </CalendarGrid>
+    </MonthCalendar>
   )
 }
 
-function DayCell(props: {
+type Day = {
   date: string
   logs: LogEntry[]
   plans: PlanEntry[]
   today: string
   selected: boolean
   disabled: boolean
-  onSelect: (day: string, empty: boolean) => void
-}) {
+}
+
+const isEmpty = (day: Day) => day.logs.length === 0 && day.plans.length === 0
+const planOnly = (day: Day) => day.logs.length === 0 && day.plans.length > 0
+const isMissed = (day: Day) =>
+  planOnly(day) && (day.date < day.today || day.plans.every((p) => p.outcome !== null))
+
+function dayLabel(day: Day) {
+  return [
+    formatDay(day.date),
+    day.date === day.today ? '今日' : '',
+    day.logs.length > 0 ? `記録${day.logs.length}件` : '',
+    day.plans.length > 0 ? `${isMissed(day) ? '作らなかった予定' : '予定'}${day.plans.length}件` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+function DayFace(props: Day) {
   const photoKey = () => props.logs.find((l) => l.photoKey)?.photoKey ?? null
   const isToday = () => props.date === props.today
   const dayNumber = () => Number(props.date.slice(8))
-  const planOnly = () => props.logs.length === 0 && props.plans.length > 0
-  const missed = () => planOnly() && (props.date < props.today || props.plans.every((p) => p.outcome !== null))
-  const label = () =>
-    [
-      formatDay(props.date),
-      isToday() ? '今日' : '',
-      props.logs.length > 0 ? `記録${props.logs.length}件` : '',
-      props.plans.length > 0 ? `${missed() ? '作らなかった予定' : '予定'}${props.plans.length}件` : '',
-    ]
-      .filter(Boolean)
-      .join(' ')
+  const plan = () => planOnly(props)
+  const missed = () => isMissed(props)
 
   return (
-    <button
-      type="button"
-      draggable={false}
-      role="gridcell"
-      aria-label={label()}
-      aria-current={isToday() ? 'date' : undefined}
-      aria-selected={props.selected ? 'true' : 'false'}
-      data-day={props.date}
-      disabled={props.disabled}
+    <div
       data-has-photo={photoKey() ? '' : undefined}
-      data-plan={planOnly() ? (missed() ? 'missed' : 'planned') : undefined}
+      data-plan={plan() ? (missed() ? 'missed' : 'planned') : undefined}
       class={[
         'relative flex aspect-square min-h-11 flex-col overflow-hidden rounded-lg border',
         props.disabled ? 'opacity-40' : '',
         props.selected
           ? 'border-brand-600 ring-2 ring-brand-500'
-          : planOnly()
+          : plan()
             ? missed()
               ? 'border-dashed border-stone-300 bg-white'
               : isToday()
@@ -336,7 +374,6 @@ function DayCell(props: {
               ? 'border-brand-500 bg-brand-50'
               : 'border-stone-200 bg-white',
       ]}
-      onClick={() => props.onSelect(props.date, props.logs.length === 0 && props.plans.length === 0)}
     >
       <Show when={photoKey()}>
         {(key) => (
@@ -362,7 +399,7 @@ function DayCell(props: {
           {dishInitial(props.logs[0]!.dishName, props.logs[0]!.referenceUrl)}
         </span>
       </Show>
-      <Show when={planOnly()}>
+      <Show when={plan()}>
         <span
           class={[
             'relative flex flex-1 items-center justify-center pb-1 text-sm',
@@ -377,6 +414,6 @@ function DayCell(props: {
           {props.logs.length + props.plans.length}
         </span>
       </Show>
-    </button>
+    </div>
   )
 }
