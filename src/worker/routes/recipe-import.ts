@@ -3,9 +3,10 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { getDb } from '~/db/client'
 import { ingredientReads } from '~/db/schema'
+import { type PageDraft, readLinkPage } from '~/lib/link-draft'
 import { INGREDIENT_TEXT_MAX } from '~/lib/ingredient-reading'
 import { takeRead } from '~/lib/read-quota'
-import { type ImportedRecipe, publicHttpUrl, readRecipePage } from '~/lib/recipe-import'
+import { publicHttpUrl } from '~/lib/recipe-import'
 import { INGREDIENT_MODEL, INGREDIENT_READING_PROMPT, INGREDIENT_READING_SCHEMA } from '../ingredient-model'
 import { type AppEnv, jsonBody, requireSession } from '../session'
 
@@ -60,12 +61,12 @@ async function readLimited(res: Response, maxBytes: number): Promise<ArrayBuffer
   return bytes.buffer
 }
 
-async function fetchRecipe(url: string): Promise<ImportedRecipe | null> {
+async function fetchPage(url: string): Promise<PageDraft | null> {
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const res = await fetchPublic(url, 'text/html,application/xhtml+xml', signal)
   if (!res || !/html/i.test(res.headers.get('Content-Type') ?? '')) return null
   const bytes = await readLimited(res, MAX_PAGE_BYTES)
-  return bytes ? readRecipePage(new TextDecoder().decode(bytes), res.url || url) : null
+  return bytes ? readLinkPage(new TextDecoder().decode(bytes), res.url || url) : null
 }
 
 async function fetchImage(url: string): Promise<{ bytes: ArrayBuffer; type: string } | null> {
@@ -117,8 +118,8 @@ async function askModel(text: string): Promise<string> {
 export const importRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .post('/', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {
-    const recipe = await fetchRecipe(c.req.valid('json').url).catch(() => null)
-    return c.json({ ok: true as const, recipe }, 200)
+    const page = await fetchPage(c.req.valid('json').url).catch(() => null)
+    return c.json({ ok: true as const, page }, 200)
   })
   // Browsers taint a canvas drawn from a cross-origin image, so the client cannot read it
   .post('/image', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {

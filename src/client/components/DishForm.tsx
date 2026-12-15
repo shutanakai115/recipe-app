@@ -2,6 +2,7 @@ import { Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
 import type { DishRequest } from '~/lib/dishes'
 import { type Ingredient, type IngredientRow, ingredientToRow, rowsToIngredients } from '~/lib/ingredients'
 import { linkFromText, normalizeLink } from '~/lib/link'
+import { fillDraft } from '~/lib/link-draft'
 import { photoUrl } from '~/lib/photos'
 import { errorMessage, importImage, importRecipe } from '../api'
 import { type ResizedPhoto, resizePhoto } from '../photo-upload'
@@ -106,24 +107,32 @@ export function DishForm(props: {
     lastTried = target
     setImporting(true)
     setImportNote(null)
-    const recipe = await importRecipe(target)
+    const page = await importRecipe(target)
     if (lastTried !== target) return
     const filled: string[] = []
-    if (recipe) {
-      if (!name().trim() && recipe.name) {
-        setName(recipe.name)
+    if (page) {
+      const fill = fillDraft(
+        { name: name(), method: memo(), ingredientCount: rows().length, servingsTouched, hasPhoto: !photoEmpty() },
+        page,
+      )
+      if (fill.name) {
+        setName(fill.name)
         filled.push('料理名')
       }
-      if (rows().length === 0 && recipe.ingredients.length > 0) {
-        if (!servingsTouched && recipe.servings) {
-          setServings(recipe.servings)
-          filled.push('何人分')
-        }
-        setRows(recipe.ingredients.map(ingredientToRow))
+      if (fill.method) {
+        setMemo(fill.method)
+        filled.push('作り方')
+      }
+      if (fill.servings) {
+        setServings(fill.servings)
+        filled.push('何人分')
+      }
+      if (fill.ingredients) {
+        setRows(fill.ingredients.map(ingredientToRow))
         filled.push('材料')
       }
-      if (recipe.imageUrl && photoEmpty()) {
-        const image = await importImage(recipe.imageUrl)
+      if (fill.imageUrl) {
+        const image = await importImage(fill.imageUrl)
         const resized = image ? await resizePhoto(image).catch(() => null) : null
         if (resized && lastTried === target && photoEmpty()) {
           setNewPhoto(resized)
@@ -133,8 +142,8 @@ export function DishForm(props: {
     }
     if (lastTried !== target) return
     setImporting(false)
-    if (filled.length > 0) setImportNote({ text: `レシピから${filled.join('・')}を入れました`, filled: true })
-    else if (!recipe)
+    if (filled.length > 0) setImportNote({ text: `リンクから${filled.join('・')}を入れました`, filled: true })
+    else if (!page)
       setImportNote({ text: 'このリンクからは料理名や写真を読めませんでした。リンクだけでも登録できます', filled: false })
   }
 

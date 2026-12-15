@@ -1,4 +1,5 @@
 import { DISH_NAME_MAX } from './dishes'
+import { decodeEntities } from './html-text'
 import { INGREDIENTS_MAX, INGREDIENT_NAME_MAX, type Ingredient, parseIngredientLine } from './ingredients'
 import { SERVINGS_MAX } from './plans'
 
@@ -7,18 +8,6 @@ export type ImportedRecipe = {
   servings: number | null
   ingredients: Ingredient[]
   imageUrl: string | null
-}
-
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
-
-function decodeEntities(text: string): string {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => {
-    if (code[0] === '#') {
-      const point = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : Number(code.slice(1))
-      return Number.isFinite(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : whole
-    }
-    return ENTITIES[code.toLowerCase()] ?? whole
-  })
 }
 
 // Recipe sites put HTML tags and entities inside JSON-LD strings.
