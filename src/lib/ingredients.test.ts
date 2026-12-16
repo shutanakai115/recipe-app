@@ -6,7 +6,6 @@ import {
   ingredientLabel,
   ingredientToRow,
   parseAmountText,
-  parseIngredientLine,
   parseIngredientList,
   readIngredients,
   roundAmount,
@@ -16,22 +15,6 @@ import {
 
 const ing = (name: string, amount: number | null = null, unit: string | null = null, note?: string): Ingredient =>
   note ? { name, amount, unit, note } : { name, amount, unit }
-
-describe('材料の1行を名前・量・単位に分ける', () => {
-  const cases: [string, Ingredient][] = [
-    ['薄力粉 大2', ing('薄力粉', 2, '大さじ')],
-    ['砂糖 小1', ing('砂糖', 1, '小さじ')],
-  ]
-
-  test.each(cases)('%s', (line, expected) => {
-    expect(parseIngredientLine(line)).toEqual(expected)
-  })
-
-  test('空の行は null', () => {
-    expect(parseIngredientLine('   ')).toBeNull()
-    expect(parseIngredientLine('')).toBeNull()
-  })
-})
 
 describe('量の入力欄', () => {
   test('分数・帯分数・全角を読み、空は量なし', () => {

@@ -5,11 +5,11 @@ export type Ingredient = { name: string; amount: number | null; unit: string | n
 const NUMBER = String.raw`\d+(?:\.\d+)?(?:\s*と\s*\d+/\d+|\s+\d+/\d+|/\d+)?`
 const AMOUNT = String.raw`${NUMBER}(?:\s*[~〜\-–]\s*${NUMBER})?`
 
-const PREFIX_UNITS = ['計量カップ', '大さじ', '小さじ', '大匙', '小匙', 'カップ', '大', '小']
+const PREFIX_UNITS = ['計量カップ', '大さじ', '小さじ', '大匙', '小匙', 'カップ']
 const SUFFIX_UNITS = [
   'リットル', 'グラム', 'パック', 'ブロック', 'かけら', 'つまみ', 'カップ',
   'kg', 'mg', 'ml', 'cc', 'cm', 'g', 'l',
-  '切れ', 'かけ', '個', '本', '枚', '片', '玉', '束', '袋', '丁', '尾', '匹', '株', '房', '缶', '合', '杯', '粒', '枝', '箱', '膳', '振り', '滴', '節', '把', 'さく', '切',
+  '切れ', 'かけ', '個', '本', '枚', '片', '玉', '束', '袋', '丁', '尾', '匹', '株', '房', '缶', '合', '杯', '粒', '枝', '箱', '膳', '振り', '滴', '節', '把', 'さく', '切', 'コ', 'ヶ', 'ケ', 'こ',
 ]
 const WORD_AMOUNTS: Record<string, { amount: number | null; unit: string }> = {
   少々: { amount: null, unit: '少々' },
@@ -39,6 +39,10 @@ const UNIT_SPELLINGS: Record<string, string> = {
   計量カップ: 'カップ',
   かけら: 'かけ',
   切: '切れ',
+  コ: '個',
+  ヶ: '個',
+  ケ: '個',
+  こ: '個',
 }
 
 export function normalizeUnit(unit: string | null): string | null {
@@ -52,7 +56,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const alternatives = (list: string[]) => list.map(escape).join('|')
 
 const SUFFIX_RE = new RegExp(
-  String.raw`^(.*?)\s*(?:([大中小])\s*)?(${AMOUNT}|半)\s*(${alternatives(SUFFIX_UNITS)})?\s*分?\s*(?:程度|ほど|くらい|ぐらい|位|強|弱)?$`,
+  String.raw`^(.*?)\s*(?:([大中小])\s*)?(${AMOUNT}|半)\s*(?:(${alternatives(SUFFIX_UNITS)})(?:\s*と\s*(\d+/\d+))?)?\s*分?\s*(?:程度|ほど|くらい|ぐらい|位|強|弱)?$`,
   'i',
 )
 const PREFIX_RE = new RegExp(
@@ -118,9 +122,10 @@ function splitAmount(text: string): Split | null {
   const suffix = SUFFIX_RE.exec(text)
   if (suffix && suffix[1]!.trim() && !PREFIX_UNITS.includes(suffix[1]!.trim())) {
     if (suffix[3] === '半' && !suffix[4]) return null
-    const amount = parseAmountRange(suffix[3]!)
+    const amount = parseAmountRange(suffix[5] ? `${suffix[3]}と${suffix[5]}` : suffix[3]!)
     if (amount !== null) {
-      return { name: suffix[1]!, amount, unit: normalizeUnit(suffix[4] ?? null), size: suffix[2] }
+      const unit = normalizeUnit(suffix[4] ?? null) ?? (suffix[2] ? '個' : null)
+      return { name: suffix[1]!, amount, unit, size: suffix[2] }
     }
   }
   return null
@@ -128,35 +133,59 @@ function splitAmount(text: string): Split | null {
 
 const cleanName = (name: string) => name.replace(/[\s・:、,]+$/, '').trim()
 
-export function parseIngredientLine(raw: string): Ingredient | null {
-  const text = normalizeText(raw)
-  if (!text) return null
-  const body = stripMarks(text)
-  if (!body) return { name: text, amount: null, unit: null }
-  const { rest, notes } = takeNotes(body)
-  if (!rest) return { name: body, amount: null, unit: null }
+const EACH_RE = /^(.+?)\s*各$/
+const namesBeforeEach = (name: string) => EACH_RE.exec(name)?.[1]!.split(/[・、,]/)
 
-  let split = splitAmount(rest)
-  if (!split) {
-    const index = notes.findIndex((n) => splitAmount(`x ${n}`)?.amount != null)
-    if (index >= 0) {
-      const inner = splitAmount(`x ${notes[index]}`)!
-      notes.splice(index, 1)
-      split = { name: rest, amount: inner.amount, unit: inner.unit }
+function listedIn(note: string): Split[] | null {
+  const items = note.split(/[、,]/)
+  if (items.length < 2) return null
+  const rows: Split[] = []
+  let waiting: string[] = []
+  for (const item of items) {
+    const split = splitAmount(item.trim())
+    if (!split) {
+      waiting.push(item)
+      continue
     }
+    const shared = namesBeforeEach(split.name)
+    if (!shared && waiting.length > 0) return null
+    for (const name of [...waiting, ...(shared ?? [split.name])]) rows.push({ ...split, name })
+    waiting = []
   }
-  const allNotes = split?.size ? [split.size, ...notes] : notes
-  const ingredient: Ingredient = split
-    ? { name: cleanName(split.name) || rest, amount: split.amount, unit: split.unit }
-    : { name: cleanName(rest) || rest, amount: null, unit: null }
-  return allNotes.length > 0 ? { ...ingredient, note: allNotes.join('・') } : ingredient
+  return waiting.length === 0 ? rows : null
+}
+
+function rowsOf(split: Split, notes: string[], fallbackName: string): Ingredient[] {
+  const allNotes = split.size ? [split.size, ...notes] : notes
+  const names = namesBeforeEach(split.name) ?? [split.name]
+  return names.map((name) => {
+    const ingredient: Ingredient = { name: cleanName(name) || fallbackName, amount: split.amount, unit: split.unit }
+    return allNotes.length > 0 ? { ...ingredient, note: allNotes.join('・') } : ingredient
+  })
+}
+
+export function parseIngredientLine(raw: string): Ingredient[] {
+  const text = normalizeText(raw)
+  if (!text) return []
+  const body = stripMarks(text)
+  if (!body) return [{ name: text, amount: null, unit: null }]
+  const { rest, notes } = takeNotes(body)
+  if (!rest) return [{ name: body, amount: null, unit: null }]
+
+  const split = splitAmount(rest)
+  if (split) return rowsOf(split, notes, rest)
+  const listed = notes.length === 1 ? listedIn(notes[0]!) : null
+  if (listed) return listed.flatMap((row) => rowsOf(row, [cleanName(rest)], rest))
+  const index = notes.findIndex((n) => splitAmount(`x ${n}`)?.amount != null)
+  if (index >= 0) {
+    const inner = splitAmount(`x ${notes[index]}`)!
+    return rowsOf({ name: rest, amount: inner.amount, unit: inner.unit }, notes.toSpliced(index, 1), rest)
+  }
+  return rowsOf({ name: rest, amount: null, unit: null }, notes, rest)
 }
 
 export function parseIngredientText(text: string): Ingredient[] {
-  return text
-    .split(/\r?\n/)
-    .map(parseIngredientLine)
-    .filter((i): i is Ingredient => i !== null)
+  return text.split(/\r?\n/).flatMap(parseIngredientLine)
 }
 
 export function parseAmountText(text: string): Validation<number | null> {
@@ -225,23 +254,23 @@ export const INGREDIENT_UNIT_MAX = 10
 export const INGREDIENTS_MAX = 60
 const AMOUNT_MAX = 100_000
 
-function toIngredient(value: unknown): Ingredient | null {
+function toIngredients(value: unknown): Ingredient[] {
   if (typeof value === 'string') return parseIngredientLine(value)
-  if (!isRecord(value) || typeof value.name !== 'string') return null
+  if (!isRecord(value) || typeof value.name !== 'string') return []
   const name = value.name.replace(/\s+/g, ' ').trim()
-  if (!name) return null
+  if (!name) return []
   const amount =
     typeof value.amount === 'number' && Number.isFinite(value.amount) && value.amount > 0 ? value.amount : null
   const unit = typeof value.unit === 'string' ? normalizeUnit(value.unit) : null
   const note = typeof value.note === 'string' ? value.note.trim() : ''
-  return note ? { name, amount, unit, note } : { name, amount, unit }
+  return [note ? { name, amount, unit, note } : { name, amount, unit }]
 }
 
 export function readIngredients(json: string): Ingredient[] {
   try {
     const value: unknown = JSON.parse(json)
     if (!Array.isArray(value)) return []
-    return value.map(toIngredient).filter((i): i is Ingredient => i !== null)
+    return value.flatMap(toIngredients)
   } catch {
     return []
   }
@@ -254,9 +283,7 @@ export function parseIngredientList(raw: unknown): Validation<Ingredient[]> {
   if (raw === undefined) return { ok: true, value: [] }
   if (!Array.isArray(raw)) return { ok: false, error: '材料が読めませんでした' }
   const list: Ingredient[] = []
-  for (const value of raw) {
-    const ingredient = toIngredient(value)
-    if (!ingredient) continue
+  for (const ingredient of raw.flatMap(toIngredients)) {
     if (ingredient.name.length > INGREDIENT_NAME_MAX) {
       return { ok: false, error: `材料の名前は${INGREDIENT_NAME_MAX}文字までです` }
     }
