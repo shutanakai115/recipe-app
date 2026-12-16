@@ -37,7 +37,9 @@ describe('振る舞い(B)', () => {
       '三温糖 大さじ2',
       'サラダ油 適量',
     ])
-    expect(draft?.imageUrl).toMatch(/^https:\/\/video\.kurashiru\.com\/.+\.jpg/)
+    expect(draft?.imageUrl).toBe(
+      'https://video.kurashiru.com/production/videos/82b3201b-29f4-4db9-9fbb-82a1ce16d247/compressed_thumbnail_square_large.jpg?1797094023',
+    )
   })
 
   test('B-002: Recipe の無いページ(白ごはん.com の保存した実物)は何も読まない', () => {
@@ -345,6 +347,22 @@ describe('振る舞い(B)', () => {
     expect(steps(inArrays(7))).toBeNull()
     expect(steps(inSections(6))).toBe('1. 切る')
     expect(steps(inSections(7))).toBeNull()
+  })
+
+  test('B-026: クラシルのページは大きい版の og:image(800px)を使い、無ければ image(400px)。ほかのサイトは image を先に使う', () => {
+    const page = (image: string, og: string | null) =>
+      `${og ? `<meta property="og:image" content="${og}">` : ''}${recipe({ name: 'x', image })}`
+    const kurashiru = 'https://video.kurashiru.com/production/videos/f7d9/compressed_thumbnail_square_'
+    const normal = `${kurashiru}normal.jpg?1796921226`
+    const large = `${kurashiru}large.jpg?1796921226`
+    expect(readRecipePage(page(normal, large), 'https://www.kurashiru.com/recipes/f7d9')?.imageUrl).toBe(large)
+    expect(readRecipePage(page(normal, large), 'https://kurashiru.com/recipes/f7d9')?.imageUrl).toBe(large)
+    expect(readRecipePage(page(normal, null), 'https://www.kurashiru.com/recipes/f7d9')?.imageUrl).toBe(normal)
+
+    const delish = 'https://image.delishkitchen.tv/recipe/1188/1.jpg?version=1721849822'
+    expect(readRecipePage(page(`${delish}&w=920`, delish), 'https://delishkitchen.tv/recipes/1188')?.imageUrl).toBe(`${delish}&w=920`)
+    expect(readRecipePage(page(normal, large), 'https://notkurashiru.com/recipes/f7d9')?.imageUrl).toBe(normal)
+    expect(readRecipePage(page(normal, large), 'https://kurashiru.com.example.net/recipes/f7d9')?.imageUrl).toBe(normal)
   })
 })
 

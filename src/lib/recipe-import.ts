@@ -121,6 +121,10 @@ function ogImage(html: string, base: string): string | null {
   return null
 }
 
+// Kurashiru keeps an 800px rendition of its 400px Recipe image in the same folder and names that one in og:image
+// Kurashiru's Recipe JSON-LD image is a 400px `_square_normal` thumbnail; its og:image is the 800px `_square_large`
+const prefersOgImage = (pageUrl: string) => /(^|\.)kurashiru\.com$/.test(new URL(pageUrl).hostname)
+
 export function readRecipePage(html: string, pageUrl: string): PageDraft | null {
   for (const block of jsonLdBlocks(html)) {
     const recipe = findRecipeNode(block)
@@ -133,7 +137,9 @@ export function readRecipePage(html: string, pageUrl: string): PageDraft | null 
       servings: readYield(recipe.recipeYield ?? recipe.yield),
       ingredientSource: readIngredientLines(recipe.recipeIngredient ?? recipe.ingredients),
       memo: readSteps(recipe.recipeInstructions),
-      imageUrl: readImage(recipe.image, pageUrl) ?? ogImage(html, pageUrl),
+      imageUrl: prefersOgImage(pageUrl)
+        ? (ogImage(html, pageUrl) ?? readImage(recipe.image, pageUrl))
+        : (readImage(recipe.image, pageUrl) ?? ogImage(html, pageUrl)),
       missingReason: null,
     }
   }
