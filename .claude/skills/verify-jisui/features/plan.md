@@ -21,7 +21,7 @@
 Preconditions: seed 直後。今日には朝食(親子丼 1人分)と夕食(豚の生姜焼き 2人分)の予定がある。昨日の夕食(カレーライス)は答えていないので、「前の日の食事」に「答える」が出る。
 
 - **日を見る**: `screen.getByRole('region', 'カレンダー')` の `gridcell` は名前が `12/16(水) 今日 予定2件` の形。今日の gridcell は `[selected]`。見出し「今日<日付>」の下に region「<日付>の献立」があり、その中に時間の名前の region(「朝食」「夕食」)がある。
-- **週を動かす**: `screen.getByRole('button', '次の週').tap()`。見出し(`12/13(日)〜12/19(土)` の形)が7日進む。
+- **週を動かす**: `screen.getByRole('button', '次の週').tap()`。見出し(`12/13(日)〜12/19(土)` の形)が7日進み、選んでいる日も7日進む。「月」で見出しは `2026年12月` の形になり、矢印は「前の月」「次の月」に変わる。押すたびに、次の見出しが出るのを `expect(screen.getByRole('heading', '<見出し>')).toBeVisible()` で待ってから次を押す(待たずに続けて押すと、選んでいる日が思わぬ月に飛んだ)。
 - **いただきます**: `screen.getByRole('button', '夕食をいただきます').tap()` で dialog「<M/D(曜)> 夕食をいただきます」が開く。region「作ったもの」に料理ごとの `[pressed]` のボタンがある。`dialog.getByRole('button', 'いただきます').last()` を押す(`last()` が無いと「夕食をいただきます」にも当たる)。dialog が閉じ、region「夕食」に「作った」のカード、「ごちそうさま」、「ごちそうさま：まだ誰も ・ あと3人」、「料理を足す」が出る。今日の gridcell は `… 今日 記録1件 予定1件` に、買い物のタブの品数も減る。
 - **時間を変える**: `screen.getByRole('button', '時間を変える(今は朝食)').tap()` → `screen.getByRole('group', '時間')` に5つのボタン。戻すなら `getByRole('button', 'やめる')`。
 - **献立に追加**: `screen.getByRole('button', '献立に追加').last().tap()` で dialog「<M/D(曜)>の献立に追加」が開く。閉じるのは `getByRole('button', '閉じる').last()`。
