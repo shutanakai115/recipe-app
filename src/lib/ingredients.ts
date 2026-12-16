@@ -5,7 +5,7 @@ export type Ingredient = { name: string; amount: number | null; unit: string | n
 const NUMBER = String.raw`\d+(?:\.\d+)?(?:\s*と\s*\d+/\d+|\s+\d+/\d+|/\d+)?`
 const AMOUNT = String.raw`${NUMBER}(?:\s*[~〜\-–]\s*${NUMBER})?`
 
-const PREFIX_UNITS = ['計量カップ', '大さじ', '小さじ', '大匙', '小匙', 'カップ']
+const PREFIX_UNITS = ['計量カップ', '大さじ', '小さじ', '大匙', '小匙', 'カップ', '大', '小']
 const SUFFIX_UNITS = [
   'リットル', 'グラム', 'パック', 'ブロック', 'かけら', 'つまみ', 'カップ',
   'kg', 'mg', 'ml', 'cc', 'cm', 'g', 'l',
