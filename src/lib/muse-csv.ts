@@ -49,7 +49,7 @@ const REASON_TEXTS: [reason: string, text: string][] = [
 
 function reasonText(reason: string): string {
   const known = REASON_TEXTS.find(([r]) => reason.startsWith(r))
-  let text = known ? known[1] + reason.slice(known[0].length) : reason
+  let text = (known ? known[1] + reason.slice(known[0].length) : reason).replaceAll('要確認のため', 'はっきりしないため')
   while (text.includes('要確認')) text = text.replaceAll('要確認', '')
   return text
 }
