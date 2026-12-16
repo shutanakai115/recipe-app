@@ -27,11 +27,6 @@ export function daysInMonth(month: string): number {
   return m === 2 && isLeapYear(year) ? 29 : DAYS[m - 1]!
 }
 
-export function firstWeekday(month: string): number {
-  const { year, month: m } = parts(month)
-  return new Date(Date.UTC(year, m - 1, 1)).getUTCDay()
-}
-
 export function addMonths(month: string, delta: number): string {
   const { year, month: m } = parts(month)
   const index = year * 12 + (m - 1) + delta
@@ -40,15 +35,6 @@ export function addMonths(month: string, delta: number): string {
 
 export function monthRange(month: string) {
   return { from: `${month}-01`, to: `${addMonths(month, 1)}-01` }
-}
-
-export function monthGrid(month: string): (string | null)[][] {
-  const cells: (string | null)[] = Array.from({ length: firstWeekday(month) }, () => null)
-  for (let day = 1; day <= daysInMonth(month); day++) cells.push(`${month}-${pad(day)}`)
-  while (cells.length % 7 !== 0) cells.push(null)
-  const weeks: (string | null)[][] = []
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
-  return weeks
 }
 
 export function formatMonth(month: string): string {

@@ -2,24 +2,14 @@ import { describe, expect, test } from 'vitest'
 import {
   addMonths,
   daysInMonth,
-  firstWeekday,
   formatMonth,
   isMonth,
-  monthGrid,
   monthRange,
   parseHomeSearch,
   shiftMonth,
   weekDates,
   weekStart,
 } from './calendar'
-
-describe('月初の曜日', () => {
-  test('日曜を0として数える', () => {
-    expect(firstWeekday('2026-12')).toBe(2)
-    expect(firstWeekday('2026-02')).toBe(0)
-    expect(firstWeekday('2026-08')).toBe(6)
-  })
-})
 
 describe('月末', () => {
   test('30日と31日の月', () => {
@@ -32,30 +22,6 @@ describe('月末', () => {
     expect(daysInMonth('2028-02')).toBe(29)
     expect(daysInMonth('2100-02')).toBe(28)
     expect(daysInMonth('2000-02')).toBe(29)
-  })
-})
-
-describe('monthGrid', () => {
-  test('2026年12月は火曜始まりの5週', () => {
-    const weeks = monthGrid('2026-12')
-    expect(weeks).toHaveLength(5)
-    expect(weeks[0]).toEqual([null, null, '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'])
-    expect(weeks[4]).toEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', null, null])
-  })
-
-  test('日曜始まりの28日の2月はちょうど4週', () => {
-    const weeks = monthGrid('2026-02')
-    expect(weeks).toHaveLength(4)
-    expect(weeks[0]![0]).toBe('2026-02-01')
-    expect(weeks[3]![6]).toBe('2026-02-28')
-  })
-
-  test('うるう年の2月は29日まで並ぶ', () => {
-    expect(monthGrid('2028-02').flat().filter(Boolean).at(-1)).toBe('2028-02-29')
-  })
-
-  test('土曜始まりの31日の月は6週', () => {
-    expect(monthGrid('2026-08')).toHaveLength(6)
   })
 })
 

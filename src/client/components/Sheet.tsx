@@ -1,57 +1,35 @@
-import { type JSX, Portal } from '@solidjs/web'
-import { onSettled } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/solid/drawer'
+import { createSignal, onSettled } from 'solid-js'
 import { Icon } from './Icon'
 
-// Portaled to body: cards with view-transition-name form their own stacking context
-export function Sheet(props: {
-  title: string
-  onClose: () => void
-  panelRef?: (el: HTMLDivElement) => void
-  children: JSX.Element
-}) {
-  let panel: HTMLDivElement | undefined
+export function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
+  const [open, setOpen] = createSignal(false)
 
+  // A drawer that is open when it mounts skips its entrance animation.
   onSettled(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && props.onClose()
-    addEventListener('keydown', onKey)
-    panel?.focus()
-    return () => removeEventListener('keydown', onKey)
+    const frame = requestAnimationFrame(() => setOpen(true))
+    return () => cancelAnimationFrame(frame)
   })
 
   return (
-    <Portal>
-      <div class="fixed inset-0 z-40 flex items-end justify-center">
-        <button
-          type="button"
-          aria-label="閉じる"
-          class="absolute inset-0 bg-stone-900/40"
-          onClick={() => props.onClose()}
-        />
-        <div
-          ref={(el) => {
-            panel = el
-            props.panelRef?.(el)
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={props.title}
-          tabindex="-1"
-          class="relative max-h-[88dvh] w-full max-w-xl overflow-y-auto overflow-x-hidden rounded-t-2xl bg-stone-50 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 outline-none"
-        >
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <h2 class="min-w-0 truncate text-lg font-bold">{props.title}</h2>
-            <button
-              type="button"
-              class="min-h-11 shrink-0 rounded-lg px-3 text-sm text-stone-500 active:bg-stone-100"
-              onClick={() => props.onClose()}
-            >
-              閉じる
-            </button>
-          </div>
+    <Drawer open={open()} onOpenChange={setOpen} onOpenChangeComplete={(isOpen) => isOpen || props.onClose()}>
+      <DrawerBackdrop class="bg-stone-900/40" />
+      <DrawerContent
+        initialFocus="content"
+        class="mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-2xl bg-stone-50 outline-none"
+      >
+        <div class="mb-2 flex items-center justify-between gap-2 px-4 pt-2">
+          <DrawerTitle class="min-w-0 truncate text-lg font-bold">{props.title}</DrawerTitle>
+          <DrawerClose class="min-h-11 shrink-0 rounded-lg px-3 text-sm text-stone-500 active:bg-stone-100">
+            閉じる
+          </DrawerClose>
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {props.children}
         </div>
-      </div>
-    </Portal>
+      </DrawerContent>
+    </Drawer>
   )
 }
 
