@@ -22,6 +22,12 @@ export type PhotoChange = FormPhotoChange<ResizedPhoto>
 
 type PhotoState = PhotoChange & { preview?: string }
 
+const newPhotoState = (photo: ResizedPhoto): PhotoState => ({
+  kind: 'new',
+  photo,
+  preview: URL.createObjectURL(photo.thumb),
+})
+
 const IMPORT_DELAY_MS = 600
 
 export function DishForm(props: {
@@ -44,10 +50,7 @@ export function DishForm(props: {
   const [memo, setMemo] = createSignal(() => props.initial.memo)
   const [tagIds, setTagIds] = createSignal<string[]>(() => props.initial.tagIds)
   const [photo, setPhoto] = createSignal<PhotoState>(
-    untrack((): PhotoState => {
-      const restored = props.initialPhoto
-      return restored ? { kind: 'new', photo: restored, preview: URL.createObjectURL(restored.thumb) } : { kind: 'keep' }
-    }),
+    untrack(() => (props.initialPhoto ? newPhotoState(props.initialPhoto) : { kind: 'keep' })),
   )
   const [photoBusy, setPhotoBusy] = createSignal(false)
   const [pasteNote, setPasteNote] = createSignal<string | null>(null)
@@ -84,8 +87,7 @@ export function DishForm(props: {
     if (current.preview) URL.revokeObjectURL(current.preview)
     setPhoto(next)
   }
-  const setNewPhoto = (resized: ResizedPhoto) =>
-    replacePhoto({ kind: 'new', photo: resized, preview: URL.createObjectURL(resized.thumb) })
+  const setNewPhoto = (resized: ResizedPhoto) => replacePhoto(newPhotoState(resized))
 
   const pickPhoto = async (file: File) => {
     setPhotoBusy(true)
@@ -210,7 +212,6 @@ export function DishForm(props: {
     if (!ingredients.ok) return setError(ingredients.error)
     setSaving(true)
     setError(null)
-    const change = photoChange()
     try {
       await props.onSubmit(
         {
@@ -221,7 +222,7 @@ export function DishForm(props: {
           memo: memo(),
           tagIds: tagIds(),
         },
-        change,
+        photoChange(),
       )
     } catch (e) {
       setError(errorMessage(e))
