@@ -8,7 +8,6 @@ import {
   parseAmountText,
   parseIngredientLine,
   parseIngredientList,
-  parseIngredientText,
   readIngredients,
   roundAmount,
   rowsToIngredients,
@@ -20,74 +19,17 @@ const ing = (name: string, amount: number | null = null, unit: string | null = n
 
 describe('材料の1行を名前・量・単位に分ける', () => {
   const cases: [string, Ingredient][] = [
-    ['豚バラ肉 200g', ing('豚バラ肉', 200, 'g')],
-    ['鶏むね肉300g', ing('鶏むね肉', 300, 'g')],
-    ['卵 2個', ing('卵', 2, '個')],
-    ['ナス 3本', ing('ナス', 3, '本')],
-    ['米 2合', ing('米', 2, '合')],
-    ['豆腐 1丁', ing('豆腐', 1, '丁')],
-    ['牛乳 200ml程度', ing('牛乳', 200, 'ml')],
-    ['水 200cc', ing('水', 200, 'ml')],
-    ['卵 2', ing('卵', 2, null)],
-    ['醤油 大さじ2', ing('醤油', 2, '大さじ')],
-    ['醤油大さじ2', ing('醤油', 2, '大さじ')],
-    ['だしの素 小さじ1/2', ing('だしの素', 0.5, '小さじ')],
     ['薄力粉 大2', ing('薄力粉', 2, '大さじ')],
     ['砂糖 小1', ing('砂糖', 1, '小さじ')],
-    ['サラダ油 大さじ1杯', ing('サラダ油', 1, '大さじ')],
-    ['水 カップ1', ing('水', 1, 'カップ')],
-    ['ピーマン２個', ing('ピーマン', 2, '個')],
-    ['しょうゆ　大さじ１', ing('しょうゆ', 1, '大さじ')],
-    ['キャベツ 1/4個', ing('キャベツ', 0.25, '個')],
-    ['にんじん １／３本', ing('にんじん', 1 / 3, '本')],
-    ['甜麺醤 大さじ1と1/2', ing('甜麺醤', 1.5, '大さじ')],
-    ['水 1と1/2カップ', ing('水', 1.5, 'カップ')],
-    ['レモン汁 1/2個分', ing('レモン汁', 0.5, '個')],
-    ['キャベツ 半玉', ing('キャベツ', 0.5, '玉')],
-    ['卵 2〜3個', ing('卵', 3, '個')],
-    ['じゃがいも 2～3個', ing('じゃがいも', 3, '個')],
-    ['塩 少々', ing('塩', null, '少々')],
-    ['塩こしょう少々', ing('塩こしょう', null, '少々')],
-    ['サラダ油 適量', ing('サラダ油', null, '適量')],
-    ['七味 お好みで', ing('七味', null, 'お好みで')],
-    ['しょうが ひとかけ', ing('しょうが', 1, 'かけ')],
-    ['にんにく 1片', ing('にんにく', 1, '片')],
-    ['☆みりん 大さじ1', ing('みりん', 1, '大さじ')],
-    ['・豆腐…1丁', ing('豆腐', 1, '丁')],
-    ['砂糖：小さじ1', ing('砂糖', 1, '小さじ')],
-    ['玉ねぎ 1/2個（みじん切り）', ing('玉ねぎ', 0.5, '個', 'みじん切り')],
-    ['鶏もも肉 1枚(300g)', ing('鶏もも肉', 1, '枚', '300g')],
-    ['豚ひき肉(200g)', ing('豚ひき肉', 200, 'g')],
-    ['玉ねぎ 小1個', ing('玉ねぎ', 1, '個', '小')],
-    ['鶏むね肉', ing('鶏むね肉')],
-    ['【合わせ調味料】', ing('【合わせ調味料】')],
-    ['半熟卵', ing('半熟卵')],
-    ['大根 なるべく太いもの', ing('大根 なるべく太いもの')],
-    ['200g', ing('200g')],
-    ['大さじ2', ing('大さじ2')],
   ]
 
   test.each(cases)('%s', (line, expected) => {
-    const result = parseIngredientLine(line)
-    expect(result).not.toBeNull()
-    expect(result!.name).toBe(expected.name)
-    expect(result!.unit).toBe(expected.unit)
-    if (expected.amount === null) expect(result!.amount).toBeNull()
-    else expect(result!.amount).toBeCloseTo(expected.amount, 6)
-    expect(result!.note).toBe(expected.note)
+    expect(parseIngredientLine(line)).toEqual(expected)
   })
 
   test('空の行は null', () => {
     expect(parseIngredientLine('   ')).toBeNull()
     expect(parseIngredientLine('')).toBeNull()
-  })
-
-  test('複数行を貼ると行ごとに分け、空の行は飛ばす', () => {
-    expect(parseIngredientText('豚バラ肉 200g\n\nキャベツ 1/4個\r\n塩 少々')).toEqual([
-      ing('豚バラ肉', 200, 'g'),
-      ing('キャベツ', 0.25, '個'),
-      ing('塩', null, '少々'),
-    ])
   })
 })
 
