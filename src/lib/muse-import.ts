@@ -42,13 +42,12 @@ function isRegistered(groups: Map<string, RegisteredDish[]>, draft: DishDraft): 
   return sameLink.some((dish) => !name || isSameName(sameText(dish.name), name))
 }
 
-// Instagram user names are at most 30 characters
-const HANDLE_MAX = 30
+const INSTAGRAM_HANDLE_MAX = 30
 
 const withSuffix = (name: string, suffix: string) => `${name.slice(0, DISH_NAME_MAX - suffix.length)}${suffix}`
 
 function freeName(name: string, author: string | null, taken: Set<string>): string {
-  const tries = [withSuffix(name, ''), ...(author ? [withSuffix(name, `（@${author.slice(0, HANDLE_MAX)}）`)] : [])]
+  const tries = [withSuffix(name, ''), ...(author ? [withSuffix(name, `（@${author.slice(0, INSTAGRAM_HANDLE_MAX)}）`)] : [])]
   const free = tries.find((t) => !taken.has(t))
   if (free !== undefined) return free
   for (let n = 2; ; n++) {

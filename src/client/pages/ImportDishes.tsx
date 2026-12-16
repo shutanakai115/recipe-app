@@ -179,12 +179,7 @@ function ImportList(props: { rows: MuseRow[]; onBack: () => void; onDone: () => 
 
   const courseName = (tagId: string | null) => courses().find((t) => t.id === tagId)?.name ?? '品目なし'
 
-  const toggle = (item: ImportItem, on: boolean) => {
-    const next = new Set(checked())
-    if (on) next.add(item.at)
-    else next.delete(item.at)
-    setPicked(next)
-  }
+  const toggle = (item: ImportItem, on: boolean) => setPicked(setChecks([item], checked(), on))
 
   const run = async () => {
     const requests = chosen().map(importRequest)
