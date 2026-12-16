@@ -1,8 +1,8 @@
 import { Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
+import { type DishDraft, EMPTY_DRAFT, fillDraft } from '~/lib/dish-draft'
 import type { DishRequest } from '~/lib/dishes'
 import { type Ingredient, type IngredientRow, ingredientToRow, rowsToIngredients } from '~/lib/ingredients'
 import { linkFromText, normalizeLink } from '~/lib/link'
-import { fillDraft } from '~/lib/link-draft'
 import { photoUrl } from '~/lib/photos'
 import { errorMessage, importImage, importRecipe } from '../api'
 import { type ResizedPhoto, resizePhoto } from '../photo-upload'
@@ -99,6 +99,44 @@ export function DishForm(props: {
 
   const removePhoto = () => replacePhoto(props.initial.ownPhotoKey ? { kind: 'remove' } : { kind: 'keep' })
 
+  const applyDraft = (draft: DishDraft) => {
+    const fill = fillDraft(
+      {
+        referenceUrl: url(),
+        name: name(),
+        memo: memo(),
+        tagCount: tagIds().length,
+        ingredientCount: rows().length,
+        servingsTouched,
+        hasPhoto: !photoEmpty(),
+      },
+      draft,
+    )
+    const filled: string[] = []
+    if (fill.referenceUrl) setUrl(fill.referenceUrl)
+    if (fill.name) {
+      setName(fill.name)
+      filled.push('料理名')
+    }
+    if (fill.memo) {
+      setMemo(fill.memo)
+      filled.push('作り方')
+    }
+    if (fill.tagIds) {
+      setTagIds(fill.tagIds)
+      filled.push('品目')
+    }
+    if (fill.servings) {
+      setServings(fill.servings)
+      filled.push('何人分')
+    }
+    if (fill.ingredients) {
+      setRows(fill.ingredients.map(ingredientToRow))
+      filled.push('材料')
+    }
+    return { filled, imageUrl: fill.imageUrl }
+  }
+
   const importFrom = async (raw: string) => {
     clearTimeout(importTimer)
     const l = normalizeLink(raw)
@@ -107,43 +145,21 @@ export function DishForm(props: {
     lastTried = target
     setImporting(true)
     setImportNote(null)
-    const page = await importRecipe(target)
+    const draft = await importRecipe(target)
     if (lastTried !== target) return
-    const filled: string[] = []
-    if (page) {
-      const fill = fillDraft(
-        { name: name(), method: memo(), ingredientCount: rows().length, servingsTouched, hasPhoto: !photoEmpty() },
-        page,
-      )
-      if (fill.name) {
-        setName(fill.name)
-        filled.push('料理名')
-      }
-      if (fill.method) {
-        setMemo(fill.method)
-        filled.push('作り方')
-      }
-      if (fill.servings) {
-        setServings(fill.servings)
-        filled.push('何人分')
-      }
-      if (fill.ingredients) {
-        setRows(fill.ingredients.map(ingredientToRow))
-        filled.push('材料')
-      }
-      if (fill.imageUrl) {
-        const image = await importImage(fill.imageUrl)
-        const resized = image ? await resizePhoto(image).catch(() => null) : null
-        if (resized && lastTried === target && photoEmpty()) {
-          setNewPhoto(resized)
-          filled.push('写真')
-        }
+    const { filled, imageUrl } = draft ? applyDraft(draft) : { filled: [], imageUrl: undefined }
+    if (imageUrl) {
+      const image = await importImage(imageUrl)
+      const resized = image ? await resizePhoto(image).catch(() => null) : null
+      if (resized && lastTried === target && photoEmpty()) {
+        setNewPhoto(resized)
+        filled.push('写真')
       }
     }
     if (lastTried !== target) return
     setImporting(false)
     if (filled.length > 0) setImportNote({ text: `リンクから${filled.join('・')}を入れました`, filled: true })
-    else if (!page)
+    else if (!draft)
       setImportNote({ text: 'このリンクからは料理名や写真を読めませんでした。リンクだけでも登録できます', filled: false })
   }
 
@@ -177,7 +193,7 @@ export function DishForm(props: {
       return
     }
     setUrl(found.url)
-    if (!name().trim() && found.title) setName(found.title)
+    applyDraft({ ...EMPTY_DRAFT, referenceUrl: found.url, name: found.title })
     void importFrom(found.url)
   }
 

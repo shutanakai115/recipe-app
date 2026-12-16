@@ -1,14 +1,8 @@
+import type { PageDraft } from './dish-draft'
 import { DISH_NAME_MAX } from './dishes'
 import { decodeEntities } from './html-text'
-import { INGREDIENTS_MAX, INGREDIENT_NAME_MAX, type Ingredient, parseIngredientLine } from './ingredients'
+import { normalizeLink } from './link'
 import { SERVINGS_MAX } from './plans'
-
-export type ImportedRecipe = {
-  name: string | null
-  servings: number | null
-  ingredients: Ingredient[]
-  imageUrl: string | null
-}
 
 // Recipe sites put HTML tags and entities inside JSON-LD strings.
 const plainText = (text: string) =>
@@ -19,7 +13,7 @@ const plainText = (text: string) =>
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 function* jsonLdBlocks(html: string): Generator<unknown> {
-  const re = /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi
+  const re = /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json[^>]*>([\s\S]*?)<\/script\s*>/gi
   for (const match of html.matchAll(re)) {
     const body = match[1]!.replace(/^\s*(?:<!--|<!\[CDATA\[)/, '').replace(/(?:-->|\]\]>)\s*$/, '')
     try {
@@ -32,22 +26,13 @@ function* jsonLdBlocks(html: string): Generator<unknown> {
 // @type may be a string, an array, or a full schema.org URL.
 function isRecipe(node: Record<string, unknown>): boolean {
   const types = Array.isArray(node['@type']) ? node['@type'] : [node['@type']]
-  return types.some((t) => typeof t === 'string' && t.replace(/^.*[/:]/, '') === 'Recipe')
+  return types.some((t) => /(?:^|[/:])Recipe$/.test(String(t)))
 }
 
 function findRecipeNode(value: unknown, depth = 0): Record<string, unknown> | null {
-  if (depth > 6) return null
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findRecipeNode(item, depth + 1)
-      if (found) return found
-    }
-    return null
-  }
-  if (!isRecord(value)) return null
+  if (depth > 6 || !isRecord(value)) return null
   if (isRecipe(value)) return value
   for (const child of Object.values(value)) {
-    if (typeof child !== 'object') continue
     const found = findRecipeNode(child, depth + 1)
     if (found) return found
   }
@@ -73,23 +58,25 @@ function readName(value: unknown): string | null {
   return name || null
 }
 
-function readIngredientLines(value: unknown): Ingredient[] {
-  const lines = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/\r?\n/) : []
-  return lines
+function readIngredientText(value: unknown): string | null {
+  const lines = Array.isArray(value) ? value : typeof value === 'string' ? value.split('\n') : []
+  const text = lines
     .filter((line): line is string => typeof line === 'string')
-    .map((line) => parseIngredientLine(plainText(line)))
-    .filter((i): i is Ingredient => i !== null)
-    .map((i) => ({ ...i, name: i.name.slice(0, INGREDIENT_NAME_MAX) }))
-    .slice(0, INGREDIENTS_MAX)
+    .map(plainText)
+    .filter(Boolean)
+    .join('\n')
+  return text || null
 }
 
 function absoluteHttpUrl(raw: string, base: string): string | null {
+  const text = decodeEntities(raw)
+  let url: URL
   try {
-    const url = new URL(decodeEntities(raw.trim()), base)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null
+    url = new URL(text, base)
   } catch {
     return null
   }
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null
 }
 
 function readImage(value: unknown, base: string): string | null {
@@ -111,14 +98,18 @@ function ogImage(html: string, base: string): string | null {
   return null
 }
 
-export function readRecipePage(html: string, pageUrl: string): ImportedRecipe | null {
+export function readRecipePage(html: string, pageUrl: string): PageDraft | null {
   for (const block of jsonLdBlocks(html)) {
     const recipe = findRecipeNode(block)
     if (!recipe) continue
+    const link = normalizeLink(pageUrl)
     return {
       name: readName(recipe.name),
+      referenceUrl: link.ok ? link.url : null,
+      tagIds: [],
       servings: readYield(recipe.recipeYield ?? recipe.yield),
-      ingredients: readIngredientLines(recipe.recipeIngredient ?? recipe.ingredients),
+      ingredientText: readIngredientText(recipe.recipeIngredient ?? recipe.ingredients),
+      memo: null,
       imageUrl: readImage(recipe.image, pageUrl) ?? ogImage(html, pageUrl),
     }
   }
@@ -136,8 +127,8 @@ export function publicHttpUrl(raw: string): URL | null {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
   if (url.username || url.password || url.port) return null
-  const host = url.hostname.toLowerCase().replace(/\.$/, '')
-  if (!host.includes('.') || host.startsWith('[')) return null
+  const host = url.hostname.replace(/\.$/, '')
+  if (!host.includes('.')) return null
   if (/^[\d.]+$/.test(host)) return null
   if (PRIVATE_SUFFIXES.some((suffix) => host.endsWith(suffix))) return null
   return url

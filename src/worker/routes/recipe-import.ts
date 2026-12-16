@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { getDb } from '~/db/client'
 import { ingredientReads } from '~/db/schema'
-import { type PageDraft, readLinkPage } from '~/lib/link-draft'
+import { type PageDraft, completeDraft, readLinkPage } from '~/lib/dish-draft'
 import { INGREDIENT_TEXT_MAX } from '~/lib/ingredient-reading'
 import { ReadLimitError, takeRead } from '~/lib/read-quota'
 import { publicHttpUrl } from '~/lib/recipe-import'
@@ -131,7 +131,8 @@ export const importRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .post('/', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {
     const page = await fetchPage(c.req.valid('json').url).catch(() => null)
-    return c.json({ ok: true as const, page }, 200)
+    const draft = page && (await completeDraft(page, askWithinQuota(c.var.auth.householdId)))
+    return c.json({ ok: true as const, draft }, 200)
   })
   // Browsers taint a canvas drawn from a cross-origin image, so the client cannot read it
   .post('/image', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {

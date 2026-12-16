@@ -6,15 +6,16 @@
   },
   "mutate": [
     "src/lib/back.ts",
+    "src/lib/dish-draft.ts",
     "src/lib/html-text.ts",
     "src/lib/ingredient-reading.ts",
-    "src/lib/link-draft.ts",
     "src/lib/link.ts",
     "src/lib/meal-slots.ts",
     "src/lib/meals.ts",
     "src/lib/members.ts",
     "src/lib/plans.ts",
     "src/lib/read-quota.ts",
+    "src/lib/recipe-import.ts",
     "src/lib/recipe.ts",
     "src/lib/tags.ts"
   ],

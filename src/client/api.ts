@@ -118,7 +118,7 @@ export const getIngredientCatalog = query(() => call(client.api.dishes.ingredien
 export async function importRecipe(url: string) {
   if (!navigator.onLine) return null
   const result = await call(client.api.import.$post({ json: { url } })).catch(() => null)
-  return result?.page ?? null
+  return result?.draft ?? null
 }
 
 export async function askIngredientModel(text: string): Promise<string> {
