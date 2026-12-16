@@ -68,6 +68,29 @@ function readIngredientLines(value: unknown): IngredientSource | null {
   return text ? { from: 'lines', text } : null
 }
 
+export const RECIPE_STEPS_MAX = 3000
+
+function* stepTexts(value: unknown, depth = 0): Generator<string> {
+  if (depth > 6) return
+  if (typeof value === 'string') yield* value.split(/\n|<br\s*\/?>/i)
+  if (Array.isArray(value)) for (const item of value) yield* stepTexts(item, depth + 1)
+  if (!isRecord(value)) return
+  if (typeof value.text === 'string') yield value.text
+  else if (value.itemListElement !== undefined) yield* stepTexts(value.itemListElement, depth + 1)
+  else if (typeof value.name === 'string') yield value.name
+}
+
+function readSteps(value: unknown): string | null {
+  const steps = [...stepTexts(value)].map(plainText).filter(Boolean)
+  let memo = ''
+  for (const [i, step] of steps.entries()) {
+    const next = `${memo}${memo && '\n'}${i + 1}. ${step}`
+    if (next.length > RECIPE_STEPS_MAX) return memo || next.slice(0, RECIPE_STEPS_MAX)
+    memo = next
+  }
+  return memo || null
+}
+
 function absoluteHttpUrl(raw: string, base: string): string | null {
   const text = decodeEntities(raw)
   let url: URL
@@ -109,7 +132,7 @@ export function readRecipePage(html: string, pageUrl: string): PageDraft | null 
       tagIds: [],
       servings: readYield(recipe.recipeYield ?? recipe.yield),
       ingredientSource: readIngredientLines(recipe.recipeIngredient ?? recipe.ingredients),
-      memo: null,
+      memo: readSteps(recipe.recipeInstructions),
       imageUrl: readImage(recipe.image, pageUrl) ?? ogImage(html, pageUrl),
     }
   }

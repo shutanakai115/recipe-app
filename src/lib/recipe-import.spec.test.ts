@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { publicHttpUrl, readRecipePage, readYield } from './recipe-import'
+import { RECIPE_STEPS_MAX, publicHttpUrl, readRecipePage, readYield } from './recipe-import'
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')
 
@@ -11,10 +11,18 @@ const recipe = (fields: Record<string, unknown>) => page(JSON.stringify({ '@type
 const BASE = 'https://example.com/recipes/1'
 
 describe('振る舞い(B)', () => {
-  test('B-001: クラシルのページ(保存した実物)から料理名・何人分・材料の文・画像を読む', () => {
+  test('B-001: クラシルのページ(保存した実物)から料理名・何人分・材料の文・作り方・画像を読む', () => {
     const url = 'https://www.kurashiru.com/recipes/82b3201b-29f4-4db9-9fbb-82a1ce16d247'
     const draft = readRecipePage(fixture('kurashiru-nikujaga.html'), url)
-    expect(draft).toMatchObject({ name: '基本の肉じゃが', referenceUrl: url, servings: 2, memo: null, tagIds: [] })
+    expect(draft).toMatchObject({ name: '基本の肉じゃが', referenceUrl: url, servings: 2, tagIds: [] })
+    const steps = draft?.memo?.split('\n')
+    expect(steps).toHaveLength(7)
+    expect(steps?.slice(0, 3)).toEqual([
+      '1. じゃがいもは皮をむいて芽を取り除いておきます。にんじんはヘタを切り落として皮をむいておきます。玉ねぎは根元を切り落としておきます。',
+      '2. じゃがいも、にんじんは乱切りにします。玉ねぎは1cm幅のくし切りにします。',
+      '3. 豚こま切れ肉は一口大に切ります。',
+    ])
+    expect(steps?.at(-1)).toBe('7. 器に盛り付けて完成です。')
     expect(draft?.ingredientSource?.from).toBe('lines')
     expect(draft?.ingredientSource?.text.split('\n')).toEqual([
       '豚こま切れ肉 200g',
@@ -36,7 +44,7 @@ describe('振る舞い(B)', () => {
     expect(readRecipePage(fixture('sirogohan-renkon.html'), 'https://www.sirogohan.com/recipe/renkonts/')).toBeNull()
   })
 
-  test('B-003: @graph の中の Recipe を読む。品目と作り方は入れない', () => {
+  test('B-003: @graph の中の Recipe を読む。品目は入れない。手順(recipeInstructions)が無ければ作り方も入れない', () => {
     const html = page(
       JSON.stringify({
         '@context': 'https://schema.org',
@@ -250,6 +258,93 @@ describe('振る舞い(B)', () => {
       expect(publicHttpUrl(url), url).toBeNull()
     }
   })
+
+  test('B-020: クックパッドのページ(保存した JSON-LD)から作り方を読む。手順ごとに番号をふった1行にし、手順の中の改行は空白にする', () => {
+    const draft = readRecipePage(fixture('cookpad-nikujaga-jsonld.html'), 'https://cookpad.com/jp/recipes/22453438')
+    expect(draft).toMatchObject({ name: '肉じゃが', servings: 4 })
+    expect(draft?.ingredientSource?.text.split('\n')).toHaveLength(10)
+    expect(draft?.memo).toBe(
+      [
+        '1. じゃがいも、にんじんを一口大に切る。(じゃがいもは水にさらす)玉ねぎはくし切りに。 お肉もお好きな大きさに切る。 。',
+        '2. しらたきはさっと茹でて切る。 お鍋にサラダ油を入れて、にんじん、玉ねぎを炒める。',
+        '3. お肉とじゃがいも、砂糖、醤油、みりんの順に入れてざっと混ぜる。 (具材に色がつくように)',
+        '4. 出汁を入れて落し蓋をする。(強火)',
+        '5. 白滝入れて10分したら混ぜて、さらに10分煮込む',
+      ].join('\n'),
+    )
+  })
+
+  test('B-021: 手順は文字か HowToStep。HowToStep は text、無ければ name を読む。空の手順と文字でない値は落とす', () => {
+    const steps = (recipeInstructions: unknown) => readRecipePage(recipe({ recipeInstructions }), BASE)?.memo
+    expect(steps(['切る', '煮る'])).toBe('1. 切る\n2. 煮る')
+    expect(
+      steps([
+        { '@type': 'HowToStep', text: '切る', name: '下ごしらえ' },
+        { '@type': 'HowToStep', name: '煮る' },
+        { '@type': 'HowToStep', text: ' <p></p> ' },
+        { '@type': 'HowToStep', name: 3 },
+        { '@type': 'HowToStep', text: 4 },
+        null,
+        5,
+        ' ',
+        '盛る',
+      ]),
+    ).toBe('1. 切る\n2. 煮る\n3. 盛る')
+    expect(steps([])).toBeNull()
+    expect(steps([{ '@type': 'HowToStep' }, ''])).toBeNull()
+    expect(steps(3)).toBeNull()
+  })
+
+  test('B-022: 見出しつきの手順(HowToSection)は、中の手順に続けて番号をふる。見出しは手順にしない', () => {
+    const memo = readRecipePage(
+      recipe({
+        recipeInstructions: [
+          { '@type': 'HowToSection', name: 'たれ', itemListElement: [{ '@type': 'HowToStep', text: '混ぜる' }, { '@type': 'HowToStep', text: '置く' }] },
+          { '@type': 'HowToSection', name: '仕上げ', itemListElement: { '@type': 'HowToStep', text: '焼く' } },
+          { '@type': 'HowToStep', name: '盛る', itemListElement: [{ '@type': 'HowToDirection', text: '皿に盛る' }] },
+        ],
+      }),
+      BASE,
+    )?.memo
+    expect(memo).toBe('1. 混ぜる\n2. 置く\n3. 焼く\n4. 皿に盛る')
+  })
+
+  test('B-023: 1つの文で書いた作り方は、改行と <br> ごとに手順に分ける。タグと文字参照はほどき、空の行は落とす', () => {
+    const memo = readRecipePage(
+      recipe({ recipeInstructions: '<b>卵</b>を割る\r\n\n塩&amp;こしょう<br>焼く<br />返す<BR/>  <br>&nbsp;\n盛る' }),
+      BASE,
+    )?.memo
+    expect(memo).toBe('1. 卵 を割る\n2. 塩&こしょう\n3. 焼く\n4. 返す\n5. 盛る')
+    expect(readRecipePage(recipe({ recipeInstructions: [' <br> \n '] }), BASE)?.memo).toBeNull()
+  })
+
+  test('B-024: 作り方は3000文字まで。入りきらない手順とそれより後の手順は入れない。最初の手順が入りきらなければ3000文字で切る', () => {
+    const steps = (...recipeInstructions: string[]) => readRecipePage(recipe({ recipeInstructions }), BASE)?.memo
+    const first = 'あ'.repeat(10)
+    const fits = steps(first, 'い'.repeat(RECIPE_STEPS_MAX - 17))
+    expect(fits).toHaveLength(RECIPE_STEPS_MAX)
+    expect(fits?.split('\n')).toHaveLength(2)
+    expect(steps(first, 'い'.repeat(RECIPE_STEPS_MAX - 16), 'う')).toBe(`1. ${first}`)
+    expect(steps('あ'.repeat(RECIPE_STEPS_MAX), 'う')).toBe(`1. ${'あ'.repeat(RECIPE_STEPS_MAX - 3)}`)
+  })
+
+  test('B-025: 7段より深くに入れ子の手順は読まない', () => {
+    const steps = (recipeInstructions: unknown) => readRecipePage(recipe({ recipeInstructions }), BASE)?.memo
+    const inArrays = (depth: number) => {
+      let node: unknown = '切る'
+      for (let i = 0; i < depth; i++) node = [node]
+      return node
+    }
+    const inSections = (depth: number) => {
+      let node: unknown = { text: '切る' }
+      for (let i = 0; i < depth; i++) node = { name: '見出し', itemListElement: node }
+      return node
+    }
+    expect(steps(inArrays(6))).toBe('1. 切る')
+    expect(steps(inArrays(7))).toBeNull()
+    expect(steps(inSections(6))).toBe('1. 切る')
+    expect(steps(inSections(7))).toBeNull()
+  })
 })
 
 const run = { seed: 20261216, numRuns: 300 }
@@ -277,6 +372,24 @@ describe('プロパティ(P)', () => {
           expect(line).toBe(line.trim())
           expect(line).not.toBe('')
         }
+      }),
+      run,
+    )
+  })
+
+  test('P-003: 作り方は3000文字まで、どの行も「番号. 」で始まり、番号は1から1つずつ増える', () => {
+    const step = fc.oneof(
+      fc.string({ maxLength: 40 }),
+      fc.record({ text: fc.string({ maxLength: 40 }) }),
+      fc.record({ name: fc.string({ maxLength: 40 }) }),
+      fc.record({ name: fc.string(), itemListElement: fc.array(fc.record({ text: fc.string({ maxLength: 40 }) }), { maxLength: 3 }) }),
+    )
+    fc.assert(
+      fc.property(fc.oneof(fc.string({ maxLength: 200 }), fc.array(step, { maxLength: 120 })), (recipeInstructions) => {
+        const memo = readRecipePage(recipe({ recipeInstructions }), BASE)?.memo
+        if (memo === null || memo === undefined) return
+        expect(memo.length).toBeLessThanOrEqual(RECIPE_STEPS_MAX)
+        memo.split('\n').forEach((line, i) => expect(line.startsWith(`${i + 1}. `)).toBe(true))
       }),
       run,
     )

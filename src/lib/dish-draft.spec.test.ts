@@ -131,9 +131,15 @@ describe('振る舞い(B)', () => {
     expect(insta('<meta name="og:image" content="https://i.example/b.jpg">')).toBeNull()
   })
 
-  test('B-009: Recipe のあるページは Recipe を読み、作り方は入れない', () => {
-    const html = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: '回鍋肉' })}</script>${instagramHtml}`
-    expect(readLinkPage(html, POST)).toMatchObject({ name: '回鍋肉', memo: null, ingredientSource: null })
+  test('B-009: Recipe のあるページは Recipe を読む。作り方は Recipe の手順から入れ、手順が無ければキャプションでも埋めない', () => {
+    const withRecipe = (fields: Record<string, unknown>) =>
+      `<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: '回鍋肉', ...fields })}</script>${instagramHtml}`
+    expect(readLinkPage(withRecipe({ recipeInstructions: ['キャベツを切る', '炒める'] }), POST)).toMatchObject({
+      name: '回鍋肉',
+      memo: '1. キャベツを切る\n2. 炒める',
+      ingredientSource: null,
+    })
+    expect(readLinkPage(withRecipe({}), POST)).toMatchObject({ name: '回鍋肉', memo: null, ingredientSource: null })
   })
 
   test('B-010: Recipe の無いページは、インスタの投稿・リールのときだけ og から読む', () => {
