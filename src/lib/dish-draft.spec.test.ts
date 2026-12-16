@@ -33,6 +33,16 @@ const REEL = 'https://www.instagram.com/reel/C1abc/'
 const POST = 'https://www.instagram.com/p/C1abc/'
 const insta = (html: string) => readInstagramPage(html, POST)
 
+const COOKPAD = 'https://cookpad.com/jp/recipes/25653415'
+const COOKPAD_CARD = 'https://og-image.cookpad.com/global/jp/recipe/25653415?t=1795233187'
+const PREMIUM_NAME = 'レンジで簡単！プロ級白だしカルボナーラ'
+const premiumHtml = og({
+  'og:title': `${PREMIUM_NAME} by アイミ｜ラクうま幸せごはん`,
+  'og:description': `「${PREMIUM_NAME}」の作り方。レンジだけで簡単に作れる絶品カルボナーラです。`,
+  'og:image': COOKPAD_CARD,
+  'og:url': COOKPAD,
+})
+
 const row = (name: string, amount: number | null, unit: string | null): Ingredient => ({ name, amount, unit })
 const answer = (ingredients: unknown) => async () => JSON.stringify({ ingredients })
 const pageDraft = (fields: Partial<PageDraft>): PageDraft => {
@@ -63,6 +73,7 @@ const recipeDraft: DishDraft = {
   ingredients: [row('キャベツ', 0.25, '個')],
   memo: '炒める',
   imageUrl: 'https://img.example/a.jpg',
+  missingReason: null,
 }
 
 const MAKE = 'https://www.instagram.com/p/MAKE/'
@@ -84,6 +95,7 @@ describe('振る舞い(B)', () => {
       ingredientSource: { from: 'caption', text: CAPTION },
       memo: CAPTION,
       imageUrl: 'https://scontent.cdninstagram.com/v/t51/a.jpg?stp=x&_nc_ht=y',
+      missingReason: null,
     })
     expect(insta(og({ 'og:description': ': &quot;  親子丼\n &quot;' }))?.memo).toBe('親子丼')
   })
@@ -143,11 +155,17 @@ describe('振る舞い(B)', () => {
     expect(readLinkPage(withRecipe({}), POST)).toMatchObject({ name: '回鍋肉', memo: null, ingredientSource: null })
   })
 
-  test('B-010: Recipe の無いページは、インスタの投稿・リールのときだけ og から読む', () => {
+  test('B-010: Recipe の無いページは、インスタの投稿・リールと、クックパッドのレシピ(/jp/recipes/番号)のときだけ og から読む', () => {
     expect(readLinkPage(instagramHtml, REEL)?.name).toBe('【やみつき豚こま】')
     expect(readLinkPage(instagramHtml, POST)?.name).toBe('【やみつき豚こま】')
     expect(readLinkPage(instagramHtml, 'https://www.instagram.com/someone/')).toBeNull()
     expect(readLinkPage(instagramHtml, 'https://www.sirogohan.com/recipe/x/')).toBeNull()
+    expect(readLinkPage(premiumHtml, COOKPAD)?.name).toBe(PREMIUM_NAME)
+    expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/recipes/25653415-renji')?.name).toBe(PREMIUM_NAME)
+    expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/rl/%E8%82%89')).toBeNull()
+    expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/recipes/new')).toBeNull()
+    expect(readLinkPage(premiumHtml, 'https://cookpad.com/uk/jp/recipes/1')).toBeNull()
+    expect(readLinkPage(premiumHtml, 'https://example.com/jp/recipes/25653415')).toBeNull()
   })
 
   test('B-011: 下書きのリンクは、貼ったリンクから追跡用の値(igsh など)を消したもの', () => {
@@ -344,6 +362,57 @@ describe('振る舞い(B)', () => {
     expect(photoCrop('https://img.og-image.cookpad.com/x', 1200, 628)).toBeNull()
     expect(photoCrop('og-image.cookpad.com', 1200, 628)).toBeNull()
   })
+
+  test('B-034: クックパッドのレシピで Recipe の無いページ(プレミアム限定など)は、og のタイトルと画像から料理名と写真だけ読み、材料と作り方は空のまま理由を付ける', async () => {
+    const page = readLinkPage(premiumHtml, `${COOKPAD}?utm_source=share`)
+    expect(page).toEqual({
+      name: PREMIUM_NAME,
+      referenceUrl: COOKPAD,
+      tagIds: [],
+      servings: null,
+      ingredientSource: null,
+      memo: null,
+      imageUrl: COOKPAD_CARD,
+      missingReason: 'cookpad-without-recipe',
+    })
+    expect(await completeDraft(page!, neverAsked())).toEqual({
+      ...EMPTY_DRAFT,
+      name: PREMIUM_NAME,
+      referenceUrl: COOKPAD,
+      imageUrl: COOKPAD_CARD,
+      missingReason: 'cookpad-without-recipe',
+    })
+  })
+
+  test('B-035: クックパッドのタイトルは最後の「 by 」の前を料理名にする。「 by 」が無ければ「｜」の前。文字参照は戻し、100文字まで', () => {
+    const named = (title: string) => readLinkPage(og({ 'og:title': title }), COOKPAD)?.name
+    expect(named('Stand by me カレー by たろう｜ブログ')).toBe('Stand by me カレー')
+    expect(named(' 肉じゃが ｜クックパッド')).toBe('肉じゃが')
+    expect(named('肉じゃが')).toBe('肉じゃが')
+    expect(named('鮭&amp;きのこ by a')).toBe('鮭&きのこ')
+    expect(named(`${'あ'.repeat(99)} い by a`)).toBe('あ'.repeat(99))
+    expect(named(`  ${'あ'.repeat(101)} by a`)).toBe('あ'.repeat(100))
+  })
+
+  test('B-036: クックパッドのタイトルから料理名が取れなければ名前は空。公開のアドレスでない画像は使わない。名前も写真も無ければ何も入れない', () => {
+    expect(readLinkPage(og({ 'og:title': ' by アイミ', 'og:image': COOKPAD_CARD }), COOKPAD)).toMatchObject({
+      name: null,
+      imageUrl: COOKPAD_CARD,
+    })
+    expect(readLinkPage(og({ 'og:title': '肉じゃが', 'og:image': 'http://127.0.0.1/a.jpg' }), COOKPAD)?.imageUrl).toBeNull()
+    expect(readLinkPage(og({ 'og:title': '｜クックパッド', 'og:image': 'javascript:alert(1)' }), COOKPAD)).toBeNull()
+    expect(readLinkPage('<html><head><title>Cookpad</title></head></html>', COOKPAD)).toBeNull()
+  })
+
+  test('B-037: クックパッドでも Recipe のあるページは Recipe を読み、理由は付けない', () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: '肉じゃが', recipeIngredient: ['豚バラ肉 200g'] })}</script>${premiumHtml}`
+    expect(readLinkPage(html, COOKPAD)).toMatchObject({
+      name: '肉じゃが',
+      ingredientSource: { from: 'lines', text: '豚バラ肉 200g' },
+      imageUrl: COOKPAD_CARD,
+      missingReason: null,
+    })
+  })
 })
 
 const run = { seed: 20261216, numRuns: 500 }
@@ -367,6 +436,7 @@ const draft: fc.Arbitrary<DishDraft> = fc.record({
   }),
   memo: fc.option(fc.string({ minLength: 1, maxLength: 8 })),
   imageUrl: fc.option(fc.constant('https://img.example/a.jpg')),
+  missingReason: fc.constantFrom(null, 'cookpad-without-recipe' as const),
 })
 const links = ['https://www.instagram.com/p/A/', 'https://www.instagram.com/p/A/?igsh=x', 'https://www.instagram.com/p/B/', null]
 const names = ['', '親子丼', ' 親子丼 ', 'カレー']

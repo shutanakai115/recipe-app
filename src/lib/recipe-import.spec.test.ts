@@ -62,6 +62,7 @@ describe('振る舞い(B)', () => {
       ingredientSource: { from: 'lines', text: 'キャベツ 1/4個' },
       memo: null,
       imageUrl: null,
+      missingReason: null,
     })
   })
 

@@ -5,6 +5,8 @@ import { INGREDIENTS_MAX, INGREDIENT_NAME_MAX, type Ingredient, parseIngredientT
 import { classifyLink, normalizeLink } from './link'
 import { publicHttpUrl, readRecipePage } from './recipe-import'
 
+export type MissingReason = 'cookpad-without-recipe'
+
 export type DishDraft = {
   name: string | null
   referenceUrl: string | null
@@ -13,6 +15,7 @@ export type DishDraft = {
   ingredients: Ingredient[]
   memo: string | null
   imageUrl: string | null
+  missingReason: MissingReason | null
 }
 
 export type IngredientSource = { from: 'lines' | 'caption'; text: string }
@@ -27,6 +30,7 @@ export const EMPTY_DRAFT: DishDraft = {
   ingredients: [],
   memo: null,
   imageUrl: null,
+  missingReason: null,
 }
 
 function ogContent(html: string, property: string): string | null {
@@ -44,14 +48,20 @@ function caption(text: string | null): string | null {
   return start < 0 ? null : text!.slice(start + 3, text!.lastIndexOf('"')).trim() || null
 }
 
+const cappedName = (text: string) => text.trim().slice(0, DISH_NAME_MAX).trim() || null
+
 function nameFrom(text: string): string | null {
-  return text.split('\n')[0]!.replace(/#\S+/g, '').trim().slice(0, DISH_NAME_MAX).trim() || null
+  return cappedName(text.split('\n')[0]!.replace(/#\S+/g, ''))
+}
+
+function ogImageUrl(html: string): string | null {
+  const image = ogContent(html, 'og:image')
+  return image ? (publicHttpUrl(image)?.toString() ?? null) : null
 }
 
 export function readInstagramPage(html: string, pageUrl: string): PageDraft | null {
   const text = caption(ogContent(html, 'og:description')) ?? caption(ogContent(html, 'og:title'))
-  const image = ogContent(html, 'og:image')
-  const imageUrl = image ? (publicHttpUrl(image)?.toString() ?? null) : null
+  const imageUrl = ogImageUrl(html)
   if (!text && !imageUrl) return null
   const link = normalizeLink(pageUrl)
   return {
@@ -62,13 +72,43 @@ export function readInstagramPage(html: string, pageUrl: string): PageDraft | nu
     ingredientSource: text ? { from: 'caption', text } : null,
     memo: text,
     imageUrl,
+    missingReason: null,
   }
 }
+
+// Cookpad's og:title reads `<dish> by <author>`; the author's part may hold `｜<blog name>`.
+function cookpadName(title: string): string {
+  const by = title.lastIndexOf(' by ')
+  return by >= 0 ? title.slice(0, by) : title.split('｜')[0]!
+}
+
+function readCookpadPage(html: string, pageUrl: string): PageDraft | null {
+  const title = ogContent(html, 'og:title')
+  const name = title && cappedName(cookpadName(title))
+  const imageUrl = ogImageUrl(html)
+  if (!name && !imageUrl) return null
+  const link = normalizeLink(pageUrl)
+  return {
+    name,
+    referenceUrl: link.ok ? link.url : null,
+    tagIds: [],
+    servings: null,
+    ingredientSource: null,
+    memo: null,
+    imageUrl,
+    missingReason: 'cookpad-without-recipe',
+  }
+}
+
+const COOKPAD_RECIPE_PATH = /^\/jp\/recipes\/\d/
 
 export function readLinkPage(html: string, pageUrl: string): PageDraft | null {
   const recipe = readRecipePage(html, pageUrl)
   if (recipe) return recipe
-  return classifyLink(pageUrl).kind.startsWith('instagram-') ? readInstagramPage(html, pageUrl) : null
+  const { kind } = classifyLink(pageUrl)
+  if (kind.startsWith('instagram-')) return readInstagramPage(html, pageUrl)
+  if (kind === 'cookpad' && COOKPAD_RECIPE_PATH.test(new URL(pageUrl).pathname)) return readCookpadPage(html, pageUrl)
+  return null
 }
 
 async function ingredientsFrom(source: IngredientSource | null, ask: Ask | null): Promise<Ingredient[]> {

@@ -134,6 +134,7 @@ export function readRecipePage(html: string, pageUrl: string): PageDraft | null 
       ingredientSource: readIngredientLines(recipe.recipeIngredient ?? recipe.ingredients),
       memo: readSteps(recipe.recipeInstructions),
       imageUrl: readImage(recipe.image, pageUrl) ?? ogImage(html, pageUrl),
+      missingReason: null,
     }
   }
   return null
