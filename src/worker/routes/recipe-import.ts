@@ -3,9 +3,10 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { getDb } from '~/db/client'
 import { ingredientReads } from '~/db/schema'
+import { type PageDraft, completeDraft, readLinkPage } from '~/lib/dish-draft'
 import { INGREDIENT_TEXT_MAX } from '~/lib/ingredient-reading'
-import { takeRead } from '~/lib/read-quota'
-import { type ImportedRecipe, publicHttpUrl, readRecipePage } from '~/lib/recipe-import'
+import { ReadLimitError, takeRead } from '~/lib/read-quota'
+import { publicHttpUrl } from '~/lib/recipe-import'
 import { INGREDIENT_MODEL, INGREDIENT_READING_PROMPT, INGREDIENT_READING_SCHEMA } from '../ingredient-model'
 import { type AppEnv, jsonBody, requireSession } from '../session'
 
@@ -60,12 +61,12 @@ async function readLimited(res: Response, maxBytes: number): Promise<ArrayBuffer
   return bytes.buffer
 }
 
-async function fetchRecipe(url: string): Promise<ImportedRecipe | null> {
+async function fetchPage(url: string): Promise<PageDraft | null> {
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const res = await fetchPublic(url, 'text/html,application/xhtml+xml', signal)
   if (!res || !/html/i.test(res.headers.get('Content-Type') ?? '')) return null
   const bytes = await readLimited(res, MAX_PAGE_BYTES)
-  return bytes ? readRecipePage(new TextDecoder().decode(bytes), res.url || url) : null
+  return bytes ? readLinkPage(new TextDecoder().decode(bytes), res.url || url) : null
 }
 
 async function fetchImage(url: string): Promise<{ bytes: ArrayBuffer; type: string } | null> {
@@ -114,11 +115,24 @@ async function askModel(text: string): Promise<string> {
   return typeof content === 'string' ? content : JSON.stringify(content ?? null)
 }
 
+const askWithinQuota = (householdId: string) => async (text: string) => {
+  const db = getDb()
+  const [usage] = await db.select().from(ingredientReads).where(eq(ingredientReads.householdId, householdId))
+  const quota = takeRead(usage, Date.now())
+  if (!quota.ok) throw new ReadLimitError(quota.limit)
+  await db
+    .insert(ingredientReads)
+    .values({ householdId, ...quota.next })
+    .onConflictDoUpdate({ target: ingredientReads.householdId, set: quota.next })
+  return askModel(text)
+}
+
 export const importRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .post('/', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {
-    const recipe = await fetchRecipe(c.req.valid('json').url).catch(() => null)
-    return c.json({ ok: true as const, recipe }, 200)
+    const page = await fetchPage(c.req.valid('json').url).catch(() => null)
+    const draft = page && (await completeDraft(page, askWithinQuota(c.var.auth.householdId)))
+    return c.json({ ok: true as const, draft }, 200)
   })
   // Browsers taint a canvas drawn from a cross-origin image, so the client cannot read it
   .post('/image', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {
@@ -127,19 +141,14 @@ export const importRoutes = new Hono<AppEnv>()
     return c.body(image.bytes, 200, { 'Content-Type': image.type })
   })
   .post('/ingredients', jsonBody<TextInput, TextInput>(parseTextInput), async (c) => {
-    const db = getDb()
-    const { householdId } = c.var.auth
-    const [usage] = await db.select().from(ingredientReads).where(eq(ingredientReads.householdId, householdId))
-    const quota = takeRead(usage, Date.now())
-    if (!quota.ok) return c.json({ ok: false as const, error: '材料を読む回数の上限です', limit: quota.limit }, 429)
-    await db
-      .insert(ingredientReads)
-      .values({ householdId, ...quota.next })
-      .onConflictDoUpdate({ target: ingredientReads.householdId, set: quota.next })
-    const content = await askModel(c.req.valid('json').text).catch((error: unknown) => {
+    const content = await askWithinQuota(c.var.auth.householdId)(c.req.valid('json').text).catch((error: unknown) => {
+      if (error instanceof ReadLimitError) return error
       console.warn('ingredient reading failed', error)
       return null
     })
+    if (content instanceof ReadLimitError) {
+      return c.json({ ok: false as const, error: '材料を読む回数の上限です', limit: content.limit }, 429)
+    }
     if (content === null) return c.json({ ok: false as const, error: '材料を読めませんでした' }, 503)
     return c.json({ ok: true as const, content }, 200)
   })

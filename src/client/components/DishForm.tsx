@@ -1,9 +1,11 @@
-import { Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
-import type { DishRequest } from '~/lib/dishes'
+import { Errored, For, Loading, Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
+import { type DishDraft, type DraftState, EMPTY_DRAFT, fillDraft, findRegistered, photoCrop } from '~/lib/dish-draft'
+import { type DishRequest, dishLabel } from '~/lib/dishes'
+import { type ImportNote, importNote as noteFor } from '~/lib/import-note'
 import { type Ingredient, type IngredientRow, ingredientToRow, rowsToIngredients } from '~/lib/ingredients'
 import { linkFromText, normalizeLink } from '~/lib/link'
 import { photoUrl } from '~/lib/photos'
-import { errorMessage, importImage, importRecipe } from '../api'
+import { errorMessage, getDishes, importImage, importRecipe } from '../api'
 import { type ResizedPhoto, resizePhoto } from '../photo-upload'
 import { Boundary } from './Boundary'
 import { IngredientEditor } from './IngredientEditor'
@@ -35,6 +37,8 @@ export function DishForm(props: {
   initial: DishFormValues
   submitLabel: string
   importInitialLink?: boolean
+  pasteLabel?: string
+  onOpenRegistered?: (id: string) => void
   onSubmit: (dish: DishRequest, photo: PhotoChange) => Promise<unknown>
 }) {
   const [url, setUrl] = createSignal(() => props.initial.referenceUrl ?? '')
@@ -47,7 +51,7 @@ export function DishForm(props: {
   const [photoBusy, setPhotoBusy] = createSignal(false)
   const [pasteNote, setPasteNote] = createSignal<string | null>(null)
   const [importing, setImporting] = createSignal(false)
-  const [importNote, setImportNote] = createSignal<string | null>(null)
+  const [importNote, setImportNote] = createSignal<ImportNote | null>(null)
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
   let servingsTouched = false
@@ -97,6 +101,27 @@ export function DishForm(props: {
 
   const removePhoto = () => replacePhoto(props.initial.ownPhotoKey ? { kind: 'remove' } : { kind: 'keep' })
 
+  const formState = (): DraftState => ({
+    referenceUrl: url(),
+    name: name(),
+    memo: memo(),
+    tagCount: tagIds().length,
+    ingredientCount: rows().length,
+    servingsTouched,
+    hasPhoto: !photoEmpty(),
+  })
+
+  const applyDraft = (draft: DishDraft, before: DraftState) => {
+    const fill = fillDraft(before, draft)
+    if (fill.referenceUrl) setUrl(fill.referenceUrl)
+    if (fill.name) setName(fill.name)
+    if (fill.memo) setMemo(fill.memo)
+    if (fill.tagIds) setTagIds(fill.tagIds)
+    if (fill.servings) setServings(fill.servings)
+    if (fill.ingredients) setRows(fill.ingredients.map(ingredientToRow))
+    return fill.imageUrl
+  }
+
   const importFrom = async (raw: string) => {
     clearTimeout(importTimer)
     const l = normalizeLink(raw)
@@ -105,34 +130,24 @@ export function DishForm(props: {
     lastTried = target
     setImporting(true)
     setImportNote(null)
-    const recipe = await importRecipe(target)
+    const draft = await importRecipe(target)
     if (lastTried !== target) return
-    const filled: string[] = []
-    if (recipe) {
-      if (!name().trim() && recipe.name) {
-        setName(recipe.name)
-        filled.push('料理名')
-      }
-      if (rows().length === 0 && recipe.ingredients.length > 0) {
-        if (!servingsTouched && recipe.servings) {
-          setServings(recipe.servings)
-          filled.push('何人分')
-        }
-        setRows(recipe.ingredients.map(ingredientToRow))
-        filled.push('材料')
-      }
-      if (recipe.imageUrl && photoEmpty()) {
-        const image = await importImage(recipe.imageUrl)
-        const resized = image ? await resizePhoto(image).catch(() => null) : null
-        if (resized && lastTried === target && photoEmpty()) {
-          setNewPhoto(resized)
-          filled.push('写真')
-        }
+    const before = formState()
+    const imageUrl = draft ? applyDraft(draft, before) : undefined
+    let photoFetched = false
+    if (imageUrl) {
+      const image = await importImage(imageUrl)
+      const resized = image
+        ? await resizePhoto(image, (width, height) => photoCrop(imageUrl, width, height)).catch(() => null)
+        : null
+      if (resized && lastTried === target && photoEmpty()) {
+        setNewPhoto(resized)
+        photoFetched = true
       }
     }
     if (lastTried !== target) return
     setImporting(false)
-    if (filled.length > 0) setImportNote(`レシピから${filled.join('・')}を入れました`)
+    setImportNote(noteFor(draft, before, photoFetched))
   }
 
   onSettled(() => {
@@ -165,7 +180,7 @@ export function DishForm(props: {
       return
     }
     setUrl(found.url)
-    if (!name().trim() && found.title) setName(found.title)
+    applyDraft({ ...EMPTY_DRAFT, referenceUrl: found.url, name: found.title }, formState())
     void importFrom(found.url)
   }
 
@@ -205,7 +220,7 @@ export function DishForm(props: {
           class="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-brand-500 bg-brand-50 font-semibold text-brand-700 active:bg-brand-100"
           onClick={() => void pasteLink()}
         >
-          コピーしたリンクを貼る
+          {props.pasteLabel ?? 'コピーしたリンクを貼る'}
         </button>
         <Show when={pasteNote()}>{(note) => <p class="text-xs text-amber-800">{note()}</p>}</Show>
         <input
@@ -225,6 +240,15 @@ export function DishForm(props: {
           )}
         </Show>
         <Show when={linkError()}>{(message) => <p class="text-xs text-red-600">{message()}</p>}</Show>
+        <Show when={props.onOpenRegistered && !saving() && linkUrl()}>
+          {(link) => (
+            <Errored fallback={null}>
+              <Loading fallback={null}>
+                <RegisteredDishes link={link()} name={name()} onOpen={(id) => props.onOpenRegistered?.(id)} />
+              </Loading>
+            </Errored>
+          )}
+        </Show>
         <Show when={importing()}>
           <p class="text-xs text-stone-500" role="status">
             レシピを読んでいます…
@@ -232,8 +256,12 @@ export function DishForm(props: {
         </Show>
         <Show when={importNote()}>
           {(note) => (
-            <p class="text-xs font-medium text-emerald-700" role="status" data-imported>
-              {note()}
+            <p
+              class={['text-xs font-medium', note().filled ? 'text-emerald-700' : 'text-stone-500']}
+              role="status"
+              data-imported
+            >
+              {note().text}
             </p>
           )}
         </Show>
@@ -323,5 +351,27 @@ export function DishForm(props: {
         {saving() ? '保存中…' : props.submitLabel}
       </button>
     </form>
+  )
+}
+
+function RegisteredDishes(props: { link: string; name: string; onOpen: (id: string) => void }) {
+  const data = createMemo(() => getDishes({}))
+  const found = createMemo(() => findRegistered(data().dishes, props.link, props.name))
+  return (
+    <For each={found()} keyed={(dish) => dish.id}>
+      {(dish) => (
+        <a
+          href={`/dishes/${encodeURIComponent(dish().id)}`}
+          class="text-xs font-medium text-amber-800 underline"
+          data-registered
+          onClick={(event) => {
+            event.preventDefault()
+            props.onOpen(dish().id)
+          }}
+        >
+          もう登録してあります: {dishLabel(dish().name)}
+        </a>
+      )}
+    </For>
   )
 }

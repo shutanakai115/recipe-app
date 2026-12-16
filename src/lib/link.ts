@@ -8,8 +8,8 @@ type LinkRule = {
 }
 
 const registry: readonly LinkRule[] = [
-  { kind: 'instagram-reel', label: 'Instagram リール', hosts: ['instagram.com'], path: /^\/reels?\// },
-  { kind: 'instagram-post', label: 'Instagram 投稿', hosts: ['instagram.com'], path: /^\/p\// },
+  { kind: 'instagram-reel', label: 'Instagram リール', hosts: ['instagram.com'], path: /^\/(?:[\w.]+\/)?reels?\// },
+  { kind: 'instagram-post', label: 'Instagram 投稿', hosts: ['instagram.com'], path: /^\/(?:[\w.]+\/)?p\// },
   { kind: 'cookpad', label: 'Cookpad', hosts: ['cookpad.com'] },
   { kind: 'youtube', label: 'YouTube', hosts: ['youtube.com', 'youtu.be'] },
 ]
