@@ -185,7 +185,7 @@ const fields: fc.Arbitrary<FormFields> = fc.record({
   rows: fc.array(row, { maxLength: 4 }),
   memo: fc.string({ maxLength: 20 }),
 })
-const photo: fc.Arbitrary<PhotoChange<typeof PHOTO>> = fc.constantFrom(keep, { kind: 'remove' }, { kind: 'new', photo: PHOTO })
+const photo = fc.constantFrom<PhotoChange<typeof PHOTO>>(keep, { kind: 'remove' }, { kind: 'new', photo: PHOTO })
 
 const sameLink = (a: string, b: string) => {
   const x = normalizeLink(a)

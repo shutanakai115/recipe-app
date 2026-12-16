@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from '@solidjs/router'
 import { createMemo } from 'solid-js'
+import { fieldsFromDish } from '~/lib/form-draft'
 import { client, getDish, send } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
@@ -34,7 +35,8 @@ export function EditDishPage() {
         <h1 class="mb-4 mt-1 text-xl font-bold">料理を編集</h1>
 
         <DishForm
-          initial={dish()}
+          initial={fieldsFromDish(dish())}
+          ownPhotoKey={dish().ownPhotoKey}
           submitLabel="保存する"
           onSubmit={async (input, photo) => {
             const id = dish().id
