@@ -1,8 +1,9 @@
-import { Errored, For, Loading, Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
+import { Errored, For, Loading, Show, createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js'
 import { type DishDraft, type DraftState, EMPTY_DRAFT, fillDraft, findRegistered, photoCrop } from '~/lib/dish-draft'
 import { type DishRequest, dishLabel } from '~/lib/dishes'
+import type { FormFields, FormSnapshot, PhotoChange as FormPhotoChange } from '~/lib/form-draft'
 import { type ImportNote, importNote as noteFor } from '~/lib/import-note'
-import { type Ingredient, type IngredientRow, ingredientToRow, rowsToIngredients } from '~/lib/ingredients'
+import { type IngredientRow, ingredientToRow, rowsToIngredients } from '~/lib/ingredients'
 import { linkFromText, normalizeLink } from '~/lib/link'
 import { photoUrl } from '~/lib/photos'
 import { errorMessage, getDishes, importImage, importRecipe } from '../api'
@@ -17,46 +18,48 @@ import { TagPicker } from './Tags'
 const inputClass =
   'w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500'
 
-export type DishFormValues = {
-  name: string
-  referenceUrl: string | null
-  servings: number
-  ingredients: Ingredient[]
-  memo: string | null
-  ownPhotoKey: string | null
-  tagIds: string[]
-}
-
-export type PhotoChange = { kind: 'keep' } | { kind: 'remove' } | { kind: 'new'; photo: ResizedPhoto }
+export type PhotoChange = FormPhotoChange<ResizedPhoto>
 
 type PhotoState = PhotoChange & { preview?: string }
+
+const newPhotoState = (photo: ResizedPhoto): PhotoState => ({
+  kind: 'new',
+  photo,
+  preview: URL.createObjectURL(photo.thumb),
+})
 
 const IMPORT_DELAY_MS = 600
 
 export function DishForm(props: {
-  initial: DishFormValues
+  initial: FormFields
+  ownPhotoKey?: string | null
+  initialPhoto?: ResizedPhoto | null
   submitLabel: string
   importInitialLink?: boolean
   pasteLabel?: string
   onOpenRegistered?: (id: string) => void
   onSubmit: (dish: DishRequest, photo: PhotoChange) => Promise<unknown>
+  onChange?: (snapshot: FormSnapshot<ResizedPhoto>) => void
+  onClear?: () => void
 }) {
-  const [url, setUrl] = createSignal(() => props.initial.referenceUrl ?? '')
+  const [url, setUrl] = createSignal(() => props.initial.referenceUrl)
   const [name, setName] = createSignal(() => props.initial.name)
   const [servings, setServings] = createSignal(() => props.initial.servings)
-  const [rows, setRows] = createSignal<IngredientRow[]>(() => props.initial.ingredients.map(ingredientToRow))
-  const [memo, setMemo] = createSignal(() => props.initial.memo ?? '')
+  const [servingsTouched, setServingsTouched] = createSignal(() => props.initial.servingsTouched)
+  const [rows, setRows] = createSignal<IngredientRow[]>(() => props.initial.rows)
+  const [memo, setMemo] = createSignal(() => props.initial.memo)
   const [tagIds, setTagIds] = createSignal<string[]>(() => props.initial.tagIds)
-  const [photo, setPhoto] = createSignal<PhotoState>({ kind: 'keep' })
+  const [photo, setPhoto] = createSignal<PhotoState>(
+    untrack(() => (props.initialPhoto ? newPhotoState(props.initialPhoto) : { kind: 'keep' })),
+  )
   const [photoBusy, setPhotoBusy] = createSignal(false)
   const [pasteNote, setPasteNote] = createSignal<string | null>(null)
   const [importing, setImporting] = createSignal(false)
   const [importNote, setImportNote] = createSignal<ImportNote | null>(null)
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
-  let servingsTouched = false
   let lastTried = untrack(() => {
-    const initial = normalizeLink(props.initial.referenceUrl ?? '')
+    const initial = normalizeLink(props.initial.referenceUrl)
     return !props.importInitialLink && initial.ok ? initial.url : ''
   })
   let importTimer: ReturnType<typeof setTimeout> | undefined
@@ -74,18 +77,17 @@ export function DishForm(props: {
   const shownPhoto = () => {
     const p = photo()
     if (p.kind === 'new') return p.preview ?? null
-    if (p.kind === 'remove' || !props.initial.ownPhotoKey) return null
-    return photoUrl(props.initial.ownPhotoKey, 'thumb')
+    if (p.kind === 'remove' || !props.ownPhotoKey) return null
+    return photoUrl(props.ownPhotoKey, 'thumb')
   }
-  const photoEmpty = () => photo().kind === 'keep' && !props.initial.ownPhotoKey
+  const photoEmpty = () => photo().kind === 'keep' && !props.ownPhotoKey
 
   const replacePhoto = (next: PhotoState) => {
     const current = photo()
     if (current.preview) URL.revokeObjectURL(current.preview)
     setPhoto(next)
   }
-  const setNewPhoto = (resized: ResizedPhoto) =>
-    replacePhoto({ kind: 'new', photo: resized, preview: URL.createObjectURL(resized.thumb) })
+  const setNewPhoto = (resized: ResizedPhoto) => replacePhoto(newPhotoState(resized))
 
   const pickPhoto = async (file: File) => {
     setPhotoBusy(true)
@@ -99,7 +101,26 @@ export function DishForm(props: {
     }
   }
 
-  const removePhoto = () => replacePhoto(props.initial.ownPhotoKey ? { kind: 'remove' } : { kind: 'keep' })
+  const removePhoto = () => replacePhoto(props.ownPhotoKey ? { kind: 'remove' } : { kind: 'keep' })
+
+  const photoChange = (): PhotoChange => {
+    const { preview: _preview, ...change } = photo()
+    return change
+  }
+
+  createEffect(
+    (): FormSnapshot<ResizedPhoto> => ({
+      referenceUrl: url(),
+      name: name(),
+      tagIds: tagIds(),
+      servings: servings(),
+      servingsTouched: servingsTouched(),
+      rows: rows(),
+      memo: memo(),
+      photo: photoChange(),
+    }),
+    (snapshot) => props.onChange?.(snapshot),
+  )
 
   const formState = (): DraftState => ({
     referenceUrl: url(),
@@ -107,7 +128,7 @@ export function DishForm(props: {
     memo: memo(),
     tagCount: tagIds().length,
     ingredientCount: rows().length,
-    servingsTouched,
+    servingsTouched: servingsTouched(),
     hasPhoto: !photoEmpty(),
   })
 
@@ -191,7 +212,6 @@ export function DishForm(props: {
     if (!ingredients.ok) return setError(ingredients.error)
     setSaving(true)
     setError(null)
-    const { preview: _preview, ...change } = photo()
     try {
       await props.onSubmit(
         {
@@ -202,7 +222,7 @@ export function DishForm(props: {
           memo: memo(),
           tagIds: tagIds(),
         },
-        change,
+        photoChange(),
       )
     } catch (e) {
       setError(errorMessage(e))
@@ -213,6 +233,19 @@ export function DishForm(props: {
 
   return (
     <form class="flex flex-col gap-5" onSubmit={submit}>
+      <Show when={props.onClear}>
+        <div class="flex items-center justify-between gap-2 rounded-xl bg-brand-50 py-1 pl-3 pr-1 text-sm text-brand-700">
+          <span class="font-medium">前の続きです</span>
+          <button
+            type="button"
+            class="min-h-11 rounded-lg px-3 font-semibold active:bg-brand-100"
+            onClick={() => props.onClear?.()}
+          >
+            クリア
+          </button>
+        </div>
+      </Show>
+
       <div class="flex flex-col gap-1">
         <span class="text-sm font-medium text-stone-600">参考リンク</span>
         <button
@@ -324,7 +357,7 @@ export function DishForm(props: {
         <ServingsStepper
           value={servings()}
           onChange={(value) => {
-            servingsTouched = true
+            setServingsTouched(true)
             setServings(value)
           }}
           label="何人分のレシピ"

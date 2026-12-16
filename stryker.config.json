@@ -7,6 +7,7 @@
   "mutate": [
     "src/lib/back.ts",
     "src/lib/dish-draft.ts",
+    "src/lib/form-draft.ts",
     "src/lib/html-text.ts",
     "src/lib/import-note.ts",
     "src/lib/ingredient-reading.ts",
