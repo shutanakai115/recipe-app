@@ -15,9 +15,10 @@ export function Sheet(props: { title: string; onClose: () => void; children: JSX
   return (
     <Drawer open={open()} onOpenChange={setOpen} onOpenChangeComplete={(isOpen) => isOpen || props.onClose()}>
       <DrawerBackdrop class="bg-stone-900/40" />
+      {/* iOS keeps dvh at full height under the keyboard; the drawer sets --available-height to the room above it. */}
       <DrawerContent
         initialFocus="content"
-        class="mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-2xl bg-stone-50 outline-none"
+        class="mx-auto flex max-h-[min(88dvh,calc(var(--available-height,100dvh)-env(safe-area-inset-top)))] w-full max-w-xl flex-col rounded-t-2xl bg-stone-50 outline-none"
       >
         <div class="mb-2 flex items-center justify-between gap-2 px-4 pt-2">
           <DrawerTitle class="min-w-0 truncate text-lg font-bold">{props.title}</DrawerTitle>
