@@ -1,10 +1,10 @@
-import { Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
-import { type DishDraft, EMPTY_DRAFT, fillDraft } from '~/lib/dish-draft'
-import type { DishRequest } from '~/lib/dishes'
+import { Errored, For, Loading, Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
+import { type DishDraft, EMPTY_DRAFT, fillDraft, findRegistered } from '~/lib/dish-draft'
+import { type DishRequest, dishLabel } from '~/lib/dishes'
 import { type Ingredient, type IngredientRow, ingredientToRow, rowsToIngredients } from '~/lib/ingredients'
 import { linkFromText, normalizeLink } from '~/lib/link'
 import { photoUrl } from '~/lib/photos'
-import { errorMessage, importImage, importRecipe } from '../api'
+import { errorMessage, getDishes, importImage, importRecipe } from '../api'
 import { type ResizedPhoto, resizePhoto } from '../photo-upload'
 import { Boundary } from './Boundary'
 import { IngredientEditor } from './IngredientEditor'
@@ -37,6 +37,7 @@ export function DishForm(props: {
   submitLabel: string
   importInitialLink?: boolean
   pasteLabel?: string
+  onOpenRegistered?: (id: string) => void
   onSubmit: (dish: DishRequest, photo: PhotoChange) => Promise<unknown>
 }) {
   const [url, setUrl] = createSignal(() => props.initial.referenceUrl ?? '')
@@ -253,6 +254,15 @@ export function DishForm(props: {
           )}
         </Show>
         <Show when={linkError()}>{(message) => <p class="text-xs text-red-600">{message()}</p>}</Show>
+        <Show when={props.onOpenRegistered && !saving() && linkUrl()}>
+          {(link) => (
+            <Errored fallback={null}>
+              <Loading fallback={null}>
+                <RegisteredDishes link={link()} name={name()} onOpen={(id) => props.onOpenRegistered?.(id)} />
+              </Loading>
+            </Errored>
+          )}
+        </Show>
         <Show when={importing()}>
           <p class="text-xs text-stone-500" role="status">
             レシピを読んでいます…
@@ -355,5 +365,27 @@ export function DishForm(props: {
         {saving() ? '保存中…' : props.submitLabel}
       </button>
     </form>
+  )
+}
+
+function RegisteredDishes(props: { link: string; name: string; onOpen: (id: string) => void }) {
+  const data = createMemo(() => getDishes({}))
+  const found = createMemo(() => findRegistered(data().dishes, props.link, props.name))
+  return (
+    <For each={found()} keyed={(dish) => dish.id}>
+      {(dish) => (
+        <a
+          href={`/dishes/${encodeURIComponent(dish().id)}`}
+          class="text-xs font-medium text-amber-800 underline"
+          data-registered
+          onClick={(event) => {
+            event.preventDefault()
+            props.onOpen(dish().id)
+          }}
+        >
+          もう登録してあります: {dishLabel(dish().name)}
+        </a>
+      )}
+    </For>
   )
 }
