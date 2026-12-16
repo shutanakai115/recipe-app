@@ -5,7 +5,7 @@ import { getDb } from '~/db/client'
 import { ingredientReads } from '~/db/schema'
 import { type PageDraft, readLinkPage } from '~/lib/link-draft'
 import { INGREDIENT_TEXT_MAX } from '~/lib/ingredient-reading'
-import { takeRead } from '~/lib/read-quota'
+import { ReadLimitError, takeRead } from '~/lib/read-quota'
 import { publicHttpUrl } from '~/lib/recipe-import'
 import { INGREDIENT_MODEL, INGREDIENT_READING_PROMPT, INGREDIENT_READING_SCHEMA } from '../ingredient-model'
 import { type AppEnv, jsonBody, requireSession } from '../session'
@@ -115,6 +115,18 @@ async function askModel(text: string): Promise<string> {
   return typeof content === 'string' ? content : JSON.stringify(content ?? null)
 }
 
+const askWithinQuota = (householdId: string) => async (text: string) => {
+  const db = getDb()
+  const [usage] = await db.select().from(ingredientReads).where(eq(ingredientReads.householdId, householdId))
+  const quota = takeRead(usage, Date.now())
+  if (!quota.ok) throw new ReadLimitError(quota.limit)
+  await db
+    .insert(ingredientReads)
+    .values({ householdId, ...quota.next })
+    .onConflictDoUpdate({ target: ingredientReads.householdId, set: quota.next })
+  return askModel(text)
+}
+
 export const importRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .post('/', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {
@@ -128,19 +140,14 @@ export const importRoutes = new Hono<AppEnv>()
     return c.body(image.bytes, 200, { 'Content-Type': image.type })
   })
   .post('/ingredients', jsonBody<TextInput, TextInput>(parseTextInput), async (c) => {
-    const db = getDb()
-    const { householdId } = c.var.auth
-    const [usage] = await db.select().from(ingredientReads).where(eq(ingredientReads.householdId, householdId))
-    const quota = takeRead(usage, Date.now())
-    if (!quota.ok) return c.json({ ok: false as const, error: '材料を読む回数の上限です', limit: quota.limit }, 429)
-    await db
-      .insert(ingredientReads)
-      .values({ householdId, ...quota.next })
-      .onConflictDoUpdate({ target: ingredientReads.householdId, set: quota.next })
-    const content = await askModel(c.req.valid('json').text).catch((error: unknown) => {
+    const content = await askWithinQuota(c.var.auth.householdId)(c.req.valid('json').text).catch((error: unknown) => {
+      if (error instanceof ReadLimitError) return error
       console.warn('ingredient reading failed', error)
       return null
     })
+    if (content instanceof ReadLimitError) {
+      return c.json({ ok: false as const, error: '材料を読む回数の上限です', limit: content.limit }, 429)
+    }
     if (content === null) return c.json({ ok: false as const, error: '材料を読めませんでした' }, 503)
     return c.json({ ok: true as const, content }, 200)
   })
