@@ -8,6 +8,8 @@ test('コピーしたインスタのリンクで登録し、同じリンクを�
   const clip = (text: string) =>
     browser.evaluate((t: string) => {
       Object.defineProperty(navigator.clipboard, 'readText', { configurable: true, value: async () => t })
+      return null
+    return null
     }, text)
 
   await browser.route({ method: 'POST', url: '**/api/import' }, async (route) => {
@@ -59,6 +61,7 @@ test('読めた下書きは空の欄にだけ入る', { session: 'owner' }, asyn
   await app.open('/dishes')
   await browser.evaluate((t: string) => {
     Object.defineProperty(navigator.clipboard, 'readText', { configurable: true, value: async () => t })
+    return null
   }, `${POST}?igsh=abc`)
   await screen.getByRole('button', '料理を登録').tap()
   await screen.getByRole('textbox', '料理名(リンクがあれば、あとでもよい)').fill('わたしの豚こま')
