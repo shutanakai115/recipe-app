@@ -1,6 +1,7 @@
 import { Errored, For, Loading, Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
-import { type DishDraft, EMPTY_DRAFT, fillDraft, findRegistered, photoCrop } from '~/lib/dish-draft'
+import { type DishDraft, type DraftState, EMPTY_DRAFT, fillDraft, findRegistered, photoCrop } from '~/lib/dish-draft'
 import { type DishRequest, dishLabel } from '~/lib/dishes'
+import { type ImportNote, importNote as noteFor } from '~/lib/import-note'
 import { type Ingredient, type IngredientRow, ingredientToRow, rowsToIngredients } from '~/lib/ingredients'
 import { linkFromText, normalizeLink } from '~/lib/link'
 import { photoUrl } from '~/lib/photos'
@@ -50,7 +51,7 @@ export function DishForm(props: {
   const [photoBusy, setPhotoBusy] = createSignal(false)
   const [pasteNote, setPasteNote] = createSignal<string | null>(null)
   const [importing, setImporting] = createSignal(false)
-  const [importNote, setImportNote] = createSignal<{ text: string; filled: boolean } | null>(null)
+  const [importNote, setImportNote] = createSignal<ImportNote | null>(null)
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
   let servingsTouched = false
@@ -100,42 +101,25 @@ export function DishForm(props: {
 
   const removePhoto = () => replacePhoto(props.initial.ownPhotoKey ? { kind: 'remove' } : { kind: 'keep' })
 
-  const applyDraft = (draft: DishDraft) => {
-    const fill = fillDraft(
-      {
-        referenceUrl: url(),
-        name: name(),
-        memo: memo(),
-        tagCount: tagIds().length,
-        ingredientCount: rows().length,
-        servingsTouched,
-        hasPhoto: !photoEmpty(),
-      },
-      draft,
-    )
-    const filled: string[] = []
+  const formState = (): DraftState => ({
+    referenceUrl: url(),
+    name: name(),
+    memo: memo(),
+    tagCount: tagIds().length,
+    ingredientCount: rows().length,
+    servingsTouched,
+    hasPhoto: !photoEmpty(),
+  })
+
+  const applyDraft = (draft: DishDraft, before: DraftState) => {
+    const fill = fillDraft(before, draft)
     if (fill.referenceUrl) setUrl(fill.referenceUrl)
-    if (fill.name) {
-      setName(fill.name)
-      filled.push('料理名')
-    }
-    if (fill.memo) {
-      setMemo(fill.memo)
-      filled.push('作り方')
-    }
-    if (fill.tagIds) {
-      setTagIds(fill.tagIds)
-      filled.push('品目')
-    }
-    if (fill.servings) {
-      setServings(fill.servings)
-      filled.push('何人分')
-    }
-    if (fill.ingredients) {
-      setRows(fill.ingredients.map(ingredientToRow))
-      filled.push('材料')
-    }
-    return { filled, imageUrl: fill.imageUrl }
+    if (fill.name) setName(fill.name)
+    if (fill.memo) setMemo(fill.memo)
+    if (fill.tagIds) setTagIds(fill.tagIds)
+    if (fill.servings) setServings(fill.servings)
+    if (fill.ingredients) setRows(fill.ingredients.map(ingredientToRow))
+    return fill.imageUrl
   }
 
   const importFrom = async (raw: string) => {
@@ -148,7 +132,9 @@ export function DishForm(props: {
     setImportNote(null)
     const draft = await importRecipe(target)
     if (lastTried !== target) return
-    const { filled, imageUrl } = draft ? applyDraft(draft) : { filled: [], imageUrl: undefined }
+    const before = formState()
+    const imageUrl = draft ? applyDraft(draft, before) : undefined
+    let photoFetched = false
     if (imageUrl) {
       const image = await importImage(imageUrl)
       const resized = image
@@ -156,14 +142,12 @@ export function DishForm(props: {
         : null
       if (resized && lastTried === target && photoEmpty()) {
         setNewPhoto(resized)
-        filled.push('写真')
+        photoFetched = true
       }
     }
     if (lastTried !== target) return
     setImporting(false)
-    if (filled.length > 0) setImportNote({ text: `リンクから${filled.join('・')}を入れました`, filled: true })
-    else if (!draft)
-      setImportNote({ text: 'このリンクからは料理名や写真を読めませんでした。リンクだけでも登録できます', filled: false })
+    setImportNote(noteFor(draft, before, photoFetched))
   }
 
   onSettled(() => {
@@ -196,7 +180,7 @@ export function DishForm(props: {
       return
     }
     setUrl(found.url)
-    applyDraft({ ...EMPTY_DRAFT, referenceUrl: found.url, name: found.title })
+    applyDraft({ ...EMPTY_DRAFT, referenceUrl: found.url, name: found.title }, formState())
     void importFrom(found.url)
   }
 
