@@ -1,6 +1,6 @@
 import { DISH_NAME_MAX } from './dishes'
 import { decodeEntities } from './html-text'
-import { type Ask, splitIngredientText } from './ingredient-reading'
+import { type Ask, INGREDIENT_TEXT_MAX, readIngredientText } from './ingredient-reading'
 import { INGREDIENTS_MAX, INGREDIENT_NAME_MAX, type Ingredient, parseIngredientText } from './ingredients'
 import { classifyLink, normalizeLink } from './link'
 import { publicHttpUrl, readRecipePage } from './recipe-import'
@@ -15,7 +15,9 @@ export type DishDraft = {
   imageUrl: string | null
 }
 
-export type PageDraft = Omit<DishDraft, 'ingredients'> & { ingredientText: string | null }
+export type IngredientSource = { from: 'lines' | 'caption'; text: string }
+
+export type PageDraft = Omit<DishDraft, 'ingredients'> & { ingredientSource: IngredientSource | null }
 
 export const EMPTY_DRAFT: DishDraft = {
   name: null,
@@ -57,7 +59,7 @@ export function readInstagramPage(html: string, pageUrl: string): PageDraft | nu
     referenceUrl: link.ok ? link.url : null,
     tagIds: [],
     servings: null,
-    ingredientText: text,
+    ingredientSource: text ? { from: 'caption', text } : null,
     memo: text,
     imageUrl,
   }
@@ -69,10 +71,16 @@ export function readLinkPage(html: string, pageUrl: string): PageDraft | null {
   return classifyLink(pageUrl).kind.startsWith('instagram-') ? readInstagramPage(html, pageUrl) : null
 }
 
-export async function completeDraft({ ingredientText, ...page }: PageDraft, ask: Ask | null): Promise<DishDraft> {
-  if (ingredientText === null) return { ...page, ingredients: [] }
-  const read = await splitIngredientText(ingredientText, ask)
-  const ingredients = read.ok ? read.ingredients : parseIngredientText(ingredientText)
+async function ingredientsFrom(source: IngredientSource | null, ask: Ask | null): Promise<Ingredient[]> {
+  if (source === null) return []
+  if (source.from === 'lines') return parseIngredientText(source.text)
+  if (!ask || source.text.length > INGREDIENT_TEXT_MAX) return []
+  const read = await readIngredientText(source.text, ask)
+  return read.ok ? read.ingredients : []
+}
+
+export async function completeDraft({ ingredientSource, ...page }: PageDraft, ask: Ask | null): Promise<DishDraft> {
+  const ingredients = await ingredientsFrom(ingredientSource, ask)
   return {
     ...page,
     ingredients: ingredients.slice(0, INGREDIENTS_MAX).map((i) => ({ ...i, name: i.name.slice(0, INGREDIENT_NAME_MAX) })),

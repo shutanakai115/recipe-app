@@ -15,7 +15,8 @@ describe('振る舞い(B)', () => {
     const url = 'https://www.kurashiru.com/recipes/82b3201b-29f4-4db9-9fbb-82a1ce16d247'
     const draft = readRecipePage(fixture('kurashiru-nikujaga.html'), url)
     expect(draft).toMatchObject({ name: '基本の肉じゃが', referenceUrl: url, servings: 2, memo: null, tagIds: [] })
-    expect(draft?.ingredientText?.split('\n')).toEqual([
+    expect(draft?.ingredientSource?.from).toBe('lines')
+    expect(draft?.ingredientSource?.text.split('\n')).toEqual([
       '豚こま切れ肉 200g',
       'じゃがいも 3個',
       'にんじん 1本',
@@ -50,7 +51,7 @@ describe('振る舞い(B)', () => {
       referenceUrl: 'https://example.com/r/1',
       tagIds: [],
       servings: 2,
-      ingredientText: 'キャベツ 1/4個',
+      ingredientSource: { from: 'lines', text: 'キャベツ 1/4個' },
       memo: null,
       imageUrl: null,
     })
@@ -116,7 +117,7 @@ describe('振る舞い(B)', () => {
   test('B-010: 文字参照とタグをほどく', () => {
     const draft = readRecipePage(recipe({ name: 'トマト&amp;卵炒め', recipeIngredient: ['<b>卵</b> 2個', '塩&nbsp;少々'] }), BASE)
     expect(draft?.name).toBe('トマト&卵炒め')
-    expect(draft?.ingredientText).toBe('卵 2個\n塩 少々')
+    expect(draft?.ingredientSource?.text).toBe('卵 2個\n塩 少々')
   })
 
   test('B-011: 料理名は100文字まで。文字でない・空の料理名は読まない', () => {
@@ -127,10 +128,10 @@ describe('振る舞い(B)', () => {
   })
 
   test('B-012: 材料の文は1行に1つ。改行で区切った文字の材料欄も、ingredients の欄も読む。空の行と文字でない値は落とす', () => {
-    expect(readRecipePage(recipe({ recipeIngredient: '卵 2個\r\n\n 塩 少々 ' }), BASE)?.ingredientText).toBe('卵 2個\n塩 少々')
-    expect(readRecipePage(recipe({ ingredients: ['卵 2個', 3, null, ' '] }), BASE)?.ingredientText).toBe('卵 2個')
-    expect(readRecipePage(recipe({ recipeIngredient: [] }), BASE)?.ingredientText).toBeNull()
-    expect(readRecipePage(recipe({ recipeIngredient: 3 }), BASE)?.ingredientText).toBeNull()
+    expect(readRecipePage(recipe({ recipeIngredient: '卵 2個\r\n\n 塩 少々 ' }), BASE)?.ingredientSource?.text).toBe('卵 2個\n塩 少々')
+    expect(readRecipePage(recipe({ ingredients: ['卵 2個', 3, null, ' '] }), BASE)?.ingredientSource?.text).toBe('卵 2個')
+    expect(readRecipePage(recipe({ recipeIngredient: [] }), BASE)?.ingredientSource).toBeNull()
+    expect(readRecipePage(recipe({ recipeIngredient: 3 }), BASE)?.ingredientSource).toBeNull()
   })
 
   test('B-013: 何人分は recipeYield、無ければ yield から読む', () => {
@@ -263,7 +264,7 @@ describe('プロパティ(P)', () => {
   test('P-002: 材料の文のどの行も、前後に空白の無い1行の文', () => {
     fc.assert(
       fc.property(fc.array(fc.string({ maxLength: 12 }), { maxLength: 6 }), (lines) => {
-        const text = readRecipePage(recipe({ recipeIngredient: lines }), BASE)?.ingredientText
+        const text = readRecipePage(recipe({ recipeIngredient: lines }), BASE)?.ingredientSource?.text
         for (const line of text?.split('\n') ?? []) {
           expect(line).toBe(line.trim())
           expect(line).not.toBe('')

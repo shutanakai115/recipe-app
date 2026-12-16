@@ -1,4 +1,4 @@
-import type { PageDraft } from './dish-draft'
+import type { IngredientSource, PageDraft } from './dish-draft'
 import { DISH_NAME_MAX } from './dishes'
 import { decodeEntities } from './html-text'
 import { normalizeLink } from './link'
@@ -58,14 +58,14 @@ function readName(value: unknown): string | null {
   return name || null
 }
 
-function readIngredientText(value: unknown): string | null {
+function readIngredientLines(value: unknown): IngredientSource | null {
   const lines = Array.isArray(value) ? value : typeof value === 'string' ? value.split('\n') : []
   const text = lines
     .filter((line): line is string => typeof line === 'string')
     .map(plainText)
     .filter(Boolean)
     .join('\n')
-  return text || null
+  return text ? { from: 'lines', text } : null
 }
 
 function absoluteHttpUrl(raw: string, base: string): string | null {
@@ -108,7 +108,7 @@ export function readRecipePage(html: string, pageUrl: string): PageDraft | null 
       referenceUrl: link.ok ? link.url : null,
       tagIds: [],
       servings: readYield(recipe.recipeYield ?? recipe.yield),
-      ingredientText: readIngredientText(recipe.recipeIngredient ?? recipe.ingredients),
+      ingredientSource: readIngredientLines(recipe.recipeIngredient ?? recipe.ingredients),
       memo: null,
       imageUrl: readImage(recipe.image, pageUrl) ?? ogImage(html, pageUrl),
     }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import fc from 'fast-check'
 import { describe, expect, test, vi } from 'vitest'
 import {
@@ -11,8 +12,10 @@ import {
   readInstagramPage,
   readLinkPage,
 } from './dish-draft'
+import { INGREDIENT_TEXT_MAX } from './ingredient-reading'
 import { INGREDIENTS_MAX, INGREDIENT_NAME_MAX, type Ingredient } from './ingredients'
 import { ReadLimitError } from './read-quota'
+import { readRecipePage } from './recipe-import'
 
 const og = (tags: Record<string, string>) =>
   `<html><head>${Object.entries(tags)
@@ -33,8 +36,14 @@ const row = (name: string, amount: number | null, unit: string | null): Ingredie
 const answer = (ingredients: unknown) => async () => JSON.stringify({ ingredients })
 const pageDraft = (fields: Partial<PageDraft>): PageDraft => {
   const { ingredients: _ingredients, ...rest } = EMPTY_DRAFT
-  return { ...rest, ingredientText: null, ...fields }
+  return { ...rest, ingredientSource: null, ...fields }
 }
+const caption = (text: string) => pageDraft({ ingredientSource: { from: 'caption', text }, memo: text })
+const lines = (text: string) => pageDraft({ ingredientSource: { from: 'lines', text } })
+const neverAsked = () =>
+  vi.fn(async (): Promise<unknown> => {
+    throw new Error('the model must not be asked')
+  })
 
 const empty: DraftState = {
   referenceUrl: '',
@@ -71,7 +80,7 @@ describe('振る舞い(B)', () => {
       referenceUrl: POST,
       tagIds: [],
       servings: null,
-      ingredientText: CAPTION,
+      ingredientSource: { from: 'caption', text: CAPTION },
       memo: CAPTION,
       imageUrl: 'https://scontent.cdninstagram.com/v/t51/a.jpg?stp=x&_nc_ht=y',
     })
@@ -91,7 +100,7 @@ describe('振る舞い(B)', () => {
 
   test('B-004: 説明文にキャプションが無ければ、タイトルの引用符の中を使う', () => {
     const html = og({ 'og:description': '12 likes', 'og:title': 'たろう on Instagram: &quot;親子丼&quot;' })
-    expect(insta(html)).toMatchObject({ name: '親子丼', memo: '親子丼', ingredientText: '親子丼' })
+    expect(insta(html)).toMatchObject({ name: '親子丼', memo: '親子丼', ingredientSource: { from: 'caption', text: '親子丼' } })
   })
 
   test('B-005: og:image を写真の下書きにする(文字参照は戻す)。公開のアドレスでなければ使わない', () => {
@@ -110,7 +119,7 @@ describe('振る舞い(B)', () => {
     expect(insta(og({ 'og:description': 'a: &quot;b', 'og:image': 'https://i.example/a.jpg' }))).toMatchObject({
       name: null,
       memo: null,
-      ingredientText: null,
+      ingredientSource: null,
     })
     expect(insta(og({ 'og:description': 'a &quot;b&quot;', 'og:image': 'https://i.example/a.jpg' }))?.memo).toBeNull()
   })
@@ -124,7 +133,7 @@ describe('振る舞い(B)', () => {
 
   test('B-009: Recipe のあるページは Recipe を読み、作り方は入れない', () => {
     const html = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', name: '回鍋肉' })}</script>${instagramHtml}`
-    expect(readLinkPage(html, POST)).toMatchObject({ name: '回鍋肉', memo: null, ingredientText: null })
+    expect(readLinkPage(html, POST)).toMatchObject({ name: '回鍋肉', memo: null, ingredientSource: null })
   })
 
   test('B-010: Recipe の無いページは、インスタの投稿・リールのときだけ og から読む', () => {
@@ -139,21 +148,21 @@ describe('振る舞い(B)', () => {
     expect(readInstagramPage(instagramHtml, 'not a url')?.referenceUrl).toBeNull()
   })
 
-  test('B-012: 材料の文は LLM に読ませ、貼った文と合う行を材料の下書きにする', async () => {
+  test('B-012: キャプションの材料は LLM に読ませ、キャプションと合う行を材料の下書きにする', async () => {
     const text = '豚こま 200g\nしょうゆ・みりん 各大さじ2'
     const ask = vi.fn(answer([row('豚こま', 200, 'g'), row('しょうゆ', 2, '大さじ'), row('みりん', 2, '大さじ')]))
-    expect(await completeDraft(pageDraft({ name: '豚こま炒め', ingredientText: text, servings: 2 }), ask)).toEqual({
+    expect(await completeDraft({ ...caption(text), name: '豚こま炒め', servings: 2 }, ask)).toEqual({
       ...EMPTY_DRAFT,
       name: '豚こま炒め',
       servings: 2,
+      memo: text,
       ingredients: [row('豚こま', 200, 'g'), row('しょうゆ', 2, '大さじ'), row('みりん', 2, '大さじ')],
     })
     expect(ask).toHaveBeenCalledWith(text)
   })
 
-  test('B-013: LLM が読めなかったとき(失敗・回数の上限・読めない返事)は、ルールのパーサーで1行ずつ分けて入れる', async () => {
-    const text = '豚こま 200g\nしょうゆ 大さじ2'
-    const expected = [row('豚こま', 200, 'g'), row('しょうゆ', 2, '大さじ')]
+  test('B-013: キャプションを LLM が読めなかったとき(失敗・回数の上限・読めない返事・キャプションに無い材料だけの返事)は、材料を空にし、キャプションは作り方に残す', async () => {
+    const page = insta(instagramHtml)!
     const failing = [
       async () => {
         throw new Error('network')
@@ -161,22 +170,47 @@ describe('振る舞い(B)', () => {
       async () => {
         throw new ReadLimitError('day')
       },
+      async () => {
+        throw new ReadLimitError('minute')
+      },
       async () => 'not json',
+      answer([row('牛肉', 300, 'g')]),
     ]
     for (const ask of failing) {
-      expect((await completeDraft(pageDraft({ ingredientText: text }), ask)).ingredients).toEqual(expected)
+      expect(await completeDraft(page, ask)).toMatchObject({ name: '【やみつき豚こま】', memo: CAPTION, ingredients: [] })
     }
   })
 
-  test('B-014: LLM を使わない呼び方では、材料の文をルールのパーサーで1行ずつ分ける', async () => {
-    expect((await completeDraft(pageDraft({ ingredientText: '豚こま 200g\n塩 少々' }), null)).ingredients).toEqual([
+  test('B-014: LLM を使わない呼び方では、キャプションから材料を入れない(作り方には残す)', async () => {
+    expect(await completeDraft(insta(instagramHtml)!, null)).toMatchObject({ memo: CAPTION, ingredients: [] })
+  })
+
+  test('B-015: 4000文字を超えるキャプションは LLM に読ませず、材料は空', async () => {
+    const ask = vi.fn(answer([row('卵', 2, '個')]))
+    const over = `卵 2個\n${'あ'.repeat(INGREDIENT_TEXT_MAX - 4)}`
+    expect((await completeDraft(caption(over), ask)).ingredients).toEqual([])
+    expect(ask).not.toHaveBeenCalled()
+    expect((await completeDraft(caption(over.slice(0, INGREDIENT_TEXT_MAX)), ask)).ingredients).toEqual([row('卵', 2, '個')])
+    expect(ask).toHaveBeenCalledOnce()
+  })
+
+  test('B-016: レシピのページの材料(1行に1つ)は LLM を呼ばず、ルールのパーサーで1行ずつ分ける', async () => {
+    const url = 'https://www.kurashiru.com/recipes/82b3201b-29f4-4db9-9fbb-82a1ce16d247'
+    const html = readFileSync(new URL('./fixtures/kurashiru-nikujaga.html', import.meta.url), 'utf8')
+    const ask = neverAsked()
+    const draft = await completeDraft(readRecipePage(html, url)!, ask)
+    expect(draft.ingredients).toHaveLength(11)
+    expect(draft.ingredients.slice(0, 2)).toEqual([row('豚こま切れ肉', 200, 'g'), row('じゃがいも', 3, '個')])
+    expect(draft.ingredients.at(-1)).toEqual({ name: 'サラダ油', amount: null, unit: '適量' })
+    expect(ask).not.toHaveBeenCalled()
+    expect((await completeDraft(lines('豚こま 200g\n塩 少々'), null)).ingredients).toEqual([
       row('豚こま', 200, 'g'),
       { name: '塩', amount: null, unit: '少々' },
     ])
   })
 
-  test('B-015: 材料の文が無ければ、LLM を呼ばず材料は空', async () => {
-    const ask = vi.fn(answer([row('卵', 2, '個')]))
+  test('B-017: 材料の文が無ければ、LLM を呼ばず材料は空', async () => {
+    const ask = neverAsked()
     expect(await completeDraft(pageDraft({ name: '親子丼', imageUrl: 'https://i.example/a.jpg' }), ask)).toEqual({
       ...EMPTY_DRAFT,
       name: '親子丼',
@@ -185,16 +219,16 @@ describe('振る舞い(B)', () => {
     expect(ask).not.toHaveBeenCalled()
   })
 
-  test('B-016: 材料は60行まで、材料名は50文字まで', async () => {
-    const lines = Array.from({ length: INGREDIENTS_MAX + 5 }, (_, i) => `材料${i} ${i + 1}g`)
-    const many = await completeDraft(pageDraft({ ingredientText: lines.join('\n') }), null)
-    expect(many.ingredients).toHaveLength(INGREDIENTS_MAX)
-    expect(many.ingredients.at(-1)).toEqual(row(`材料${INGREDIENTS_MAX - 1}`, INGREDIENTS_MAX, 'g'))
-    const long = await completeDraft(pageDraft({ ingredientText: `${'あ'.repeat(INGREDIENT_NAME_MAX + 5)} 1個` }), null)
+  test('B-018: 材料は60行まで、材料名は50文字まで', async () => {
+    const many = Array.from({ length: INGREDIENTS_MAX + 5 }, (_, i) => `材料${i} ${i + 1}g`)
+    const fromLines = await completeDraft(lines(many.join('\n')), null)
+    expect(fromLines.ingredients).toHaveLength(INGREDIENTS_MAX)
+    expect(fromLines.ingredients.at(-1)).toEqual(row(`材料${INGREDIENTS_MAX - 1}`, INGREDIENTS_MAX, 'g'))
+    const long = await completeDraft(lines(`${'あ'.repeat(INGREDIENT_NAME_MAX + 5)} 1個`), null)
     expect(long.ingredients).toEqual([row('あ'.repeat(INGREDIENT_NAME_MAX), 1, '個')])
   })
 
-  test('B-017: 空の欄にだけ入れる(リンク・料理名・作り方・品目・材料・写真)', () => {
+  test('B-019: 空の欄にだけ入れる(リンク・料理名・作り方・品目・材料・写真)', () => {
     expect(fillDraft(empty, recipeDraft)).toEqual({
       referenceUrl: 'https://example.com/r/1',
       name: '回鍋肉',
@@ -216,13 +250,13 @@ describe('振る舞い(B)', () => {
     expect(fillDraft(written, recipeDraft)).toEqual({})
   })
 
-  test('B-018: 品目は、まだ1つも選んでいないときだけ入れる', () => {
+  test('B-020: 品目は、まだ1つも選んでいないときだけ入れる', () => {
     expect(fillDraft({ ...empty, tagCount: 1 }, recipeDraft)).not.toHaveProperty('tagIds')
     expect(fillDraft(empty, { ...recipeDraft, tagIds: [] })).not.toHaveProperty('tagIds')
     expect(fillDraft(empty, { ...recipeDraft, tagIds: ['a', 'b'] }).tagIds).toEqual(['a', 'b'])
   })
 
-  test('B-019: 空白だけの欄は空とみなし、下書きの空白だけの値は入れない', () => {
+  test('B-021: 空白だけの欄は空とみなし、下書きの空白だけの値は入れない', () => {
     expect(fillDraft({ ...empty, referenceUrl: ' ', name: '  ', memo: '\n' }, recipeDraft)).toMatchObject({
       referenceUrl: 'https://example.com/r/1',
       name: '回鍋肉',
@@ -239,49 +273,49 @@ describe('振る舞い(B)', () => {
     expect(blank).not.toHaveProperty('memo')
   })
 
-  test('B-020: 何人分は、材料を入れるときだけ、まだ人数を触っていなければ合わせる', () => {
+  test('B-022: 何人分は、材料を入れるときだけ、まだ人数を触っていなければ合わせる', () => {
     expect(fillDraft({ ...empty, servingsTouched: true }, recipeDraft).servings).toBeUndefined()
     expect(fillDraft({ ...empty, ingredientCount: 2 }, recipeDraft).servings).toBeUndefined()
     expect(fillDraft(empty, { ...recipeDraft, ingredients: [] })).not.toHaveProperty('servings')
     expect(fillDraft(empty, { ...recipeDraft, servings: null })).not.toHaveProperty('servings')
   })
 
-  test('B-021: 下書きに無い値は入れない(貼ったリンクの前の文は料理名だけ入る)', () => {
+  test('B-023: 下書きに無い値は入れない(貼ったリンクの前の文は料理名だけ入る)', () => {
     expect(fillDraft(empty, EMPTY_DRAFT)).toEqual({})
     expect(fillDraft({ ...empty, referenceUrl: REEL }, { ...EMPTY_DRAFT, referenceUrl: REEL, name: '豚こま炒め' })).toEqual({
       name: '豚こま炒め',
     })
   })
 
-  test('B-022: 同じリンクで同じ名前の料理は、もう登録してあるとみなす', () => {
+  test('B-024: 同じリンクで同じ名前の料理は、もう登録してあるとみなす', () => {
     expect(findRegistered(dishes, MAKE, '鶏むねのレモン蒸し')).toEqual([{ id: 'd1', name: '鶏むねのレモン蒸し' }])
   })
 
-  test('B-023: 1つの投稿から名前の違う料理を2つ登録してあれば、それぞれ自分の名前でだけ見つかる', () => {
+  test('B-025: 1つの投稿から名前の違う料理を2つ登録してあれば、それぞれ自分の名前でだけ見つかる', () => {
     expect(findRegistered(dishes, MAKE, 'ねぎ塩だれ')).toEqual([{ id: 'd2', name: 'ねぎ塩だれ' }])
     expect(findRegistered(dishes, MAKE, '鶏むねの塩麹焼き')).toEqual([])
   })
 
-  test('B-024: 料理名がまだ空なら、リンクだけで探す', () => {
+  test('B-026: 料理名がまだ空なら、リンクだけで探す', () => {
     expect(findRegistered(dishes, MAKE, ' ').map((d) => d.id)).toEqual(['d1', 'd2'])
   })
 
-  test('B-025: リンクだけで登録した料理(名前なし)は、リンクだけで見つかる', () => {
+  test('B-027: リンクだけで登録した料理(名前なし)は、リンクだけで見つかる', () => {
     expect(findRegistered(dishes, 'https://www.instagram.com/reel/ONLY/', 'ガパオ')).toEqual([{ id: 'd3', name: '' }])
   })
 
-  test('B-026: 追跡用の値はどちらのリンクからも消してから比べる(前に保存した ?igsh= つきのリンクも見つかる)', () => {
+  test('B-028: 追跡用の値はどちらのリンクからも消してから比べる(前に保存した ?igsh= つきのリンクも見つかる)', () => {
     expect(findRegistered(dishes, `${MAKE}?utm_source=ig`, 'ねぎ塩だれ')).toEqual([{ id: 'd2', name: 'ねぎ塩だれ' }])
   })
 
-  test('B-027: 名前は前後の空白を落とし、続いた空白を1つにしてから比べる', () => {
+  test('B-029: 名前は前後の空白を落とし、続いた空白を1つにしてから比べる', () => {
     expect(findRegistered(dishes, MAKE, ' 鶏むねの レモン蒸し ')).toEqual([])
     expect(
       findRegistered([{ id: 'x', name: '鶏むねの  レモン蒸し', referenceUrl: MAKE }], MAKE, ' 鶏むねの レモン蒸し\n'),
     ).toEqual([{ id: 'x', name: '鶏むねの  レモン蒸し' }])
   })
 
-  test('B-028: リンクの無い料理・リンクの形でない欄では何も見つからない', () => {
+  test('B-030: リンクの無い料理・リンクの形でない欄では何も見つからない', () => {
     expect(findRegistered(dishes, 'MAKE', '鶏むねのレモン蒸し')).toEqual([])
     expect(findRegistered(dishes, '', '')).toEqual([])
     expect(findRegistered([{ id: 'x', name: 'a', referenceUrl: 'https://a.example/' }], 'https://b.example/', 'a')).toEqual([])
