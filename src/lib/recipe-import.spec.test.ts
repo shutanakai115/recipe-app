@@ -11,38 +11,38 @@ const recipe = (fields: Record<string, unknown>) => page(JSON.stringify({ '@type
 const BASE = 'https://example.com/recipes/1'
 
 describe('振る舞い(B)', () => {
-  test('B-001: クラシルのページ(保存した実物)から料理名・何人分・材料の文・作り方・画像を読む', () => {
-    const url = 'https://www.kurashiru.com/recipes/82b3201b-29f4-4db9-9fbb-82a1ce16d247'
-    const draft = readRecipePage(fixture('kurashiru-nikujaga.html'), url)
-    expect(draft).toMatchObject({ name: '基本の肉じゃが', referenceUrl: url, servings: 2, tagIds: [] })
+  test('B-001: クラシルのページ(実物と同じ形の作りもの)から料理名・何人分・材料の文・作り方・画像を読む', () => {
+    const url = 'https://www.kurashiru.com/recipes/00000000-0000-4000-8000-000000000001'
+    const draft = readRecipePage(fixture('kurashiru-recipe.html'), url)
+    expect(draft).toMatchObject({ name: '鶏とかぶの甘辛煮', referenceUrl: url, servings: 2, tagIds: [] })
     const steps = draft?.memo?.split('\n')
     expect(steps).toHaveLength(7)
     expect(steps?.slice(0, 3)).toEqual([
-      '1. じゃがいもは皮をむいて芽を取り除いておきます。にんじんはヘタを切り落として皮をむいておきます。玉ねぎは根元を切り落としておきます。',
-      '2. じゃがいも、にんじんは乱切りにします。玉ねぎは1cm幅のくし切りにします。',
-      '3. 豚こま切れ肉は一口大に切ります。',
+      '1. かぶは葉を切り落として皮をむいておきます。長ねぎは根元を切り落としておきます。しめじは石づきを切り落としてほぐしておきます。',
+      '2. かぶは4等分のくし切りにします。長ねぎは3cm幅の斜め切りにします。',
+      '3. 鶏もも肉は一口大に切ります。',
     ])
     expect(steps?.at(-1)).toBe('7. 器に盛り付けて完成です。')
     expect(draft?.ingredientLines?.split('\n')).toEqual([
-      '豚こま切れ肉 200g',
-      'じゃがいも 3個',
-      'にんじん 1本',
-      '玉ねぎ 1個',
-      '水 200ml',
+      '鶏もも肉 250g',
+      'かぶ 3個',
+      'しめじ 1パック',
+      '長ねぎ 1本',
+      '水 150ml',
       'しょうゆ 大さじ2',
-      '料理酒 大さじ2',
+      '料理酒 大さじ1',
       'みりん 大さじ2',
-      '顆粒和風だし 大さじ1/2',
-      '三温糖 大さじ2',
-      'サラダ油 適量',
+      '顆粒鶏ガラだし 小さじ1',
+      'きび砂糖 大さじ1',
+      'ごま油 適量',
     ])
     expect(draft?.imageUrl).toBe(
-      'https://video.kurashiru.com/production/videos/82b3201b-29f4-4db9-9fbb-82a1ce16d247/compressed_thumbnail_square_large.jpg?1797094023',
+      'https://video.kurashiru.com/production/videos/00000000-0000-4000-8000-000000000001/compressed_thumbnail_square_large.jpg?1700000000',
     )
   })
 
-  test('B-002: Recipe の無いページ(白ごはん.com の保存した実物)は何も読まない', () => {
-    expect(readRecipePage(fixture('sirogohan-renkon.html'), 'https://www.sirogohan.com/recipe/renkonts/')).toBeNull()
+  test('B-002: Recipe の無いページ(白ごはん.com と同じ形の作りもの)は何も読まない', () => {
+    expect(readRecipePage(fixture('sirogohan-microdata.html'), 'https://www.sirogohan.com/recipe/example-gobou/')).toBeNull()
   })
 
   test('B-003: @graph の中の Recipe を読む。品目は入れない。手順(recipeInstructions)が無ければ作り方も入れない', () => {
@@ -261,17 +261,17 @@ describe('振る舞い(B)', () => {
     }
   })
 
-  test('B-020: クックパッドのページ(保存した JSON-LD)から作り方を読む。手順ごとに番号をふった1行にし、手順の中の改行は空白にする', () => {
-    const draft = readRecipePage(fixture('cookpad-nikujaga-jsonld.html'), 'https://cookpad.com/jp/recipes/22453438')
-    expect(draft).toMatchObject({ name: '肉じゃが', servings: 4 })
+  test('B-020: クックパッドのページ(実物と同じ形の JSON-LD)から作り方を読む。手順ごとに番号をふった1行にし、手順の中の改行は空白にする', () => {
+    const draft = readRecipePage(fixture('cookpad-recipe-jsonld.html'), 'https://cookpad.com/jp/recipes/00000001')
+    expect(draft).toMatchObject({ name: '豆腐とひき肉のうま煮', servings: 4 })
     expect(draft?.ingredientLines?.split('\n')).toHaveLength(10)
     expect(draft?.memo).toBe(
       [
-        '1. じゃがいも、にんじんを一口大に切る。(じゃがいもは水にさらす)玉ねぎはくし切りに。 お肉もお好きな大きさに切る。 。',
-        '2. しらたきはさっと茹でて切る。 お鍋にサラダ油を入れて、にんじん、玉ねぎを炒める。',
-        '3. お肉とじゃがいも、砂糖、醤油、みりんの順に入れてざっと混ぜる。 (具材に色がつくように)',
-        '4. 出汁を入れて落し蓋をする。(強火)',
-        '5. 白滝入れて10分したら混ぜて、さらに10分煮込む',
+        '1. 豆腐は水切りして2cm角に切る。(キッチンペーパーで包む)長ねぎは斜め切りに。 しいたけも薄切りにする。 。',
+        '2. 春雨はさっと戻して切る。 お鍋にごま油を入れて、ひき肉、長ねぎを炒める。',
+        '3. しいたけと豆腐、砂糖、醤油、酒の順に入れてそっと混ぜる。 (豆腐が崩れないように)',
+        '4. 水を入れて蓋をする。(中火)',
+        '5. 春雨入れて5分したら混ぜて、さらに5分煮る',
       ].join('\n'),
     )
   })

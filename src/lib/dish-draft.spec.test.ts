@@ -106,12 +106,12 @@ describe('振る舞い(B)', () => {
   })
 
   test('B-016: レシピのページの材料(1行に1つ)は、ルールのパーサーで1行ずつ分ける', () => {
-    const url = 'https://www.kurashiru.com/recipes/82b3201b-29f4-4db9-9fbb-82a1ce16d247'
-    const html = readFileSync(new URL('./fixtures/kurashiru-nikujaga.html', import.meta.url), 'utf8')
+    const url = 'https://www.kurashiru.com/recipes/00000000-0000-4000-8000-000000000001'
+    const html = readFileSync(new URL('./fixtures/kurashiru-recipe.html', import.meta.url), 'utf8')
     const draft = completeDraft(readRecipePage(html, url)!)
     expect(draft.ingredients).toHaveLength(11)
-    expect(draft.ingredients.slice(0, 2)).toEqual([row('豚こま切れ肉', 200, 'g'), row('じゃがいも', 3, '個')])
-    expect(draft.ingredients.at(-1)).toEqual({ name: 'サラダ油', amount: null, unit: '適量' })
+    expect(draft.ingredients.slice(0, 2)).toEqual([row('鶏もも肉', 250, 'g'), row('かぶ', 3, '個')])
+    expect(draft.ingredients.at(-1)).toEqual({ name: 'ごま油', amount: null, unit: '適量' })
     expect(completeDraft(lines('豚こま 200g\n塩 少々')).ingredients).toEqual([
       row('豚こま', 200, 'g'),
       { name: '塩', amount: null, unit: '少々' },
@@ -229,7 +229,7 @@ describe('振る舞い(B)', () => {
   })
 
   test('B-031: クックパッドの共有カード(横長)は、料理の写真がある左の正方形だけを使う', () => {
-    const card = 'https://og-image.cookpad.com/global/jp/recipe/22453438?t=1796480621'
+    const card = 'https://og-image.cookpad.com/global/jp/recipe/00000001?t=1700000000'
     expect(photoCrop(card, 1200, 628)).toEqual({ x: 31, y: 31, size: 566 })
     expect(photoCrop(card, 943, 628)).toEqual({ x: 31, y: 31, size: 566 })
   })
