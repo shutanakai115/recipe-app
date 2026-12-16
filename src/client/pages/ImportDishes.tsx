@@ -135,16 +135,8 @@ function AskMuse(props: {
         <p class="text-sm text-stone-600">Muse のアプリか、インスタの DM の Muse に貼って送ってください。</p>
       </Step>
 
-      <Step number={2} title="Muse の答えを貼る">
-        <textarea
-          rows={6}
-          aria-label="Muse の答え"
-          placeholder="Muse の答えを、そのまま全部貼ってください"
-          class={inputClass}
-          value={props.answer}
-          onInput={(e) => props.onAnswer(e.currentTarget.value)}
-        />
-        <label class="flex min-h-11 items-center justify-center rounded-xl border border-stone-300 bg-white text-sm font-medium text-stone-700 active:bg-stone-100">
+      <Step number={2} title="Muse の答えを入れる">
+        <label class="flex min-h-12 items-center justify-center rounded-xl border border-stone-300 bg-white font-semibold text-stone-700 active:bg-stone-100">
           CSV のファイルを選ぶ
           <input
             type="file"
@@ -157,6 +149,16 @@ function AskMuse(props: {
             }}
           />
         </label>
+        <p class="text-center text-sm text-stone-500">または、答えをそのまま貼る</p>
+        <textarea
+          rows={5}
+          aria-label="Muse の答え"
+          placeholder="Muse の答えを、そのまま全部貼ってください"
+          class={inputClass}
+          value={props.answer}
+          onInput={(e) => props.onAnswer(e.currentTarget.value)}
+        />
+
         <Show when={error()}>
           {(message) => (
             <p class="text-sm text-red-600" role="alert">
@@ -177,7 +179,7 @@ function AskMuse(props: {
   )
 }
 
-const FLOW = ['Muse で CSV を作る', '貼る', '選んで取り込む']
+const FLOW = ['Muse で CSV を作る', '答えを入れる', '選んで取り込む']
 
 function Step(props: { number: number; title: string; children: JSX.Element }) {
   return (
