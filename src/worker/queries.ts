@@ -192,7 +192,7 @@ export async function listDishSummaries(db: Db, householdId: string, today: stri
       .innerJoin(dishes, eq(dishes.id, dishTags.dishId))
       .where(inHousehold),
     db
-      .select({ dishId: cookLogs.dishId, tagId: logReactions.tagId, name: tags.name })
+      .select({ dishId: cookLogs.dishId, tagId: logReactions.tagId, name: tags.name, key: tags.key })
       .from(logReactions)
       .innerJoin(cookLogs, eq(cookLogs.id, logReactions.logId))
       .innerJoin(tags, eq(tags.id, logReactions.tagId))
@@ -206,7 +206,7 @@ export async function listDishSummaries(db: Db, householdId: string, today: stri
   ])
   const byDish = (row: { dishId: string }) => row.dishId
   const coursesByDish = groupBy(courses, byDish, (r) => r.tagId)
-  const reactionsByDish = groupBy(reactions, byDish, ({ tagId, name }) => ({ tagId, name }))
+  const reactionsByDish = groupBy(reactions, byDish, ({ tagId, name, key }) => ({ tagId, name, key }))
   const commentsByDish = groupBy(comments, byDish, (r) => [r.comment, r.legacy])
   return rows.map(({ ingredients, memo, ...row }) => {
     const courseTagIds = coursesByDish.get(row.id) ?? []
@@ -245,6 +245,7 @@ export async function listTags(db: Db, householdId: string): Promise<TagEntry[]>
       id: tags.id,
       kind: tags.kind,
       name: tags.name,
+      key: tags.key,
       createdAt: tags.createdAt,
       uses: sql<number>`(select count(*) from dish_tags d where d.tag_id = tags.id) + (select count(*) from log_reactions r where r.tag_id = tags.id)`,
     })

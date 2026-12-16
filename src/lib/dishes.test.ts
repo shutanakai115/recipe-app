@@ -43,10 +43,10 @@ describe('料理の並び', () => {
 describe('反応の数', () => {
   test('タグごとに数え、好評(リピあり・最高)の数と、苦手が付いているかを出す', () => {
     const summary = summarizeReactions([
-      { tagId: 'again', name: 'リピあり' },
-      { tagId: 'fav', name: '最高' },
-      { tagId: 'again', name: 'リピあり' },
-      { tagId: 'fail', name: '失敗' },
+      { tagId: 'again', name: 'リピあり', key: 'repeat' as const },
+      { tagId: 'fav', name: '最高', key: 'best' as const },
+      { tagId: 'again', name: 'リピあり', key: 'repeat' as const },
+      { tagId: 'fail', name: '失敗', key: 'failed' as const },
     ])
     expect(summary).toEqual({
       reactions: [
@@ -57,7 +57,7 @@ describe('反応の数', () => {
       liked: 3,
       disliked: false,
     })
-    expect(summarizeReactions([{ tagId: 'no', name: '苦手' }]).disliked).toBe(true)
+    expect(summarizeReactions([{ tagId: 'no', name: '苦手', key: 'dislike' as const }]).disliked).toBe(true)
   })
 })
 

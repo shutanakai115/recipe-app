@@ -1,7 +1,7 @@
 import { type Ingredient, parseIngredientList } from './ingredients'
 import { type Validation, parseReferenceUrl } from './log-input'
 import { parseServings } from './plans'
-import { DISLIKED_TAG_NAME, LIKED_TAG_NAMES, parseTagIds } from './tags'
+import { type Tag, isDislikedTag, isLikedTag, parseTagIds } from './tags'
 
 export const SORT_KEYS = ['liked', 'stale', 'count'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
@@ -31,18 +31,17 @@ export type ReactionSummary = {
   disliked: boolean
 }
 
-export function summarizeReactions(rows: { tagId: string; name: string }[]): ReactionSummary {
+export function summarizeReactions(rows: ({ tagId: string } & Pick<Tag, 'name' | 'key'>)[]): ReactionSummary {
   const counts = new Map<string, ReactionCount>()
   for (const { tagId, name } of rows) {
     const current = counts.get(tagId) ?? { tagId, name, count: 0 }
     current.count++
     counts.set(tagId, current)
   }
-  const reactions = [...counts.values()]
   return {
-    reactions,
-    liked: reactions.filter((r) => LIKED_TAG_NAMES.includes(r.name)).reduce((n, r) => n + r.count, 0),
-    disliked: reactions.some((r) => r.name === DISLIKED_TAG_NAME),
+    reactions: [...counts.values()],
+    liked: rows.filter(isLikedTag).length,
+    disliked: rows.some(isDislikedTag),
   }
 }
 

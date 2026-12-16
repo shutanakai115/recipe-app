@@ -24,9 +24,9 @@ export function householdSql(name: string, memberNames: string[], now = Date.now
 }
 
 export function defaultTagsSql(householdId: string, when = '1') {
-  return TAG_KINDS.flatMap((kind) => DEFAULT_TAGS[kind].map((name) => ({ kind, name }))).map(
-    ({ kind, name }) =>
-      `INSERT INTO tags (id, household_id, kind, name) SELECT ${q(crypto.randomUUID())}, ${householdId}, ${q(kind)}, ${q(name)} WHERE ${when};`,
+  return TAG_KINDS.flatMap((kind) => DEFAULT_TAGS[kind].map(({ key, name }) => ({ kind, key, name }))).map(
+    ({ kind, key, name }) =>
+      `INSERT INTO tags (id, household_id, kind, name, key) SELECT ${q(crypto.randomUUID())}, ${householdId}, ${q(kind)}, ${q(name)}, ${q(key)} WHERE ${when};`,
   )
 }
 
