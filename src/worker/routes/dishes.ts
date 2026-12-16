@@ -7,6 +7,7 @@ import { todayInJapan } from '~/lib/dates'
 import { type DishInput, type DishRequest, parseDishInput, parseDishesSearch } from '~/lib/dishes'
 import { ingredientCatalog } from '~/lib/ingredient-catalog'
 import { readIngredients } from '~/lib/ingredients'
+import { chunk, notYetSaved, parseDishImport } from '~/lib/muse-import'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
 import { dishStats, listDishSummaries, listLogs, listPlans, ownsTags } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
@@ -53,6 +54,15 @@ const setCourseTags = (db: Db, dishId: string, tagIds: string[]) => [
   ...(tagIds.length > 0 ? [db.insert(dishTags).values(tagIds.map((tagId) => ({ dishId, tagId })))] : []),
 ]
 
+// D1 rejects a statement that binds more than 100 values
+const D1_MAX_BOUND = 100
+
+function insertAll<T, S extends { toSQL: () => { params: unknown[] } }>(rows: T[], statement: (part: T[]) => S): S[] {
+  if (rows.length === 0) return []
+  const perRow = statement(rows.slice(0, 1)).toSQL().params.length
+  return chunk(rows, Math.floor(D1_MAX_BOUND / perRow)).map(statement)
+}
+
 const owned = (householdId: string, id: string) => and(eq(dishes.id, id), eq(dishes.householdId, householdId))
 
 const NOT_FOUND = '料理が見つかりません'
@@ -80,6 +90,30 @@ export const dishRoutes = new Hono<AppEnv>()
     const id = crypto.randomUUID()
     await db.batch([db.insert(dishes).values({ id, householdId, ...toRow(input) }), ...setCourseTags(db, id, input.tagIds)])
     return c.json({ ok: true as const, id }, 200)
+  })
+  .post('/import', jsonBody<{ dishes: DishRequest[] }, DishInput[]>(parseDishImport), async (c) => {
+    const { householdId } = c.var.auth
+    const input = c.req.valid('json')
+    const db = getDb()
+    const tagIds = [...new Set(input.flatMap((dish) => dish.tagIds))]
+    if (!(await ownsTags(db, householdId, 'course', tagIds))) return fail(c, 400, 'タグが見つかりません')
+    const saved = await db
+      .select({ name: dishes.name, referenceUrl: dishes.referenceUrl })
+      .from(dishes)
+      .where(eq(dishes.householdId, householdId))
+    const fresh = notYetSaved(input, saved).map((dish) => ({ id: crypto.randomUUID(), dish }))
+    const [first, ...rest] = [
+      ...insertAll(
+        fresh.map(({ id, dish }) => ({ id, householdId, ...toRow(dish) })),
+        (part) => db.insert(dishes).values(part),
+      ),
+      ...insertAll(
+        fresh.flatMap(({ id, dish }) => dish.tagIds.map((tagId) => ({ dishId: id, tagId }))),
+        (part) => db.insert(dishTags).values(part),
+      ),
+    ]
+    if (first) await db.batch([first, ...rest])
+    return c.json({ ok: true as const, imported: fresh.length, skipped: input.length - fresh.length }, 200)
   })
   .get('/ingredients', async (c) => {
     const rows = await getDb()
