@@ -3,7 +3,7 @@ import { expect } from 'e2e'
 
 const REEL = 'https://www.instagram.com/cook.taro_1/reel/C2wF2c7O4lQ/'
 const RECIPE = 'https://www.sirogohan.com/recipe/butakoma/'
-const COOKPAD = 'https://cookpad.com/jp/recipes/25653415'
+const COOKPAD = 'https://cookpad.com/jp/recipes/00000002'
 const ONE_PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
@@ -82,13 +82,13 @@ test('クックパッドの Recipe の無いレシピは、料理名と写真を
       json: {
         ok: true,
         draft: {
-          name: 'レンジで簡単！プロ級白だしカルボナーラ',
+          name: 'レンジで作る白だしクリームパスタ',
           referenceUrl: COOKPAD,
           tagIds: [],
           servings: null,
           ingredients: [],
           memo: null,
-          imageUrl: 'https://og-image.cookpad.com/global/jp/recipe/25653415?t=1795233187',
+          imageUrl: 'https://og-image.cookpad.com/global/jp/recipe/00000002?t=1700000000',
           missingReason: 'cookpad-without-recipe',
         },
       },
@@ -109,7 +109,7 @@ test('クックパッドの Recipe の無いレシピは、料理名と写真を
       'リンクから料理名・写真を入れました。材料・作り方はこのページから読めませんでした。クックパッドのプレミアムのレシピなら、材料と作り方は会員にしか見えません',
     ),
   ).toBeVisible({ timeout: 15000 })
-  await expect(screen.getByRole('textbox', '料理名(リンクがあれば、あとでもよい)')).toHaveValue('レンジで簡単！プロ級白だしカルボナーラ')
+  await expect(screen.getByRole('textbox', '料理名(リンクがあれば、あとでもよい)')).toHaveValue('レンジで作る白だしクリームパスタ')
   await expect(screen.getByRole('img', '料理の写真')).toBeVisible()
   await app.screenshot('06-cookpad-premium-name-and-photo')
 })

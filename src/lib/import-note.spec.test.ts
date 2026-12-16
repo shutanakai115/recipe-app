@@ -5,20 +5,20 @@ import { importNote } from './import-note'
 
 const PREMIUM: DishDraft = {
   ...EMPTY_DRAFT,
-  name: 'レンジで簡単！プロ級白だしカルボナーラ',
-  referenceUrl: 'https://cookpad.com/jp/recipes/25653415',
-  imageUrl: 'https://og-image.cookpad.com/global/jp/recipe/25653415?t=1795233187',
+  name: 'レンジで作る白だしクリームパスタ',
+  referenceUrl: 'https://cookpad.com/jp/recipes/00000002',
+  imageUrl: 'https://og-image.cookpad.com/global/jp/recipe/00000002?t=1700000000',
   missingReason: 'cookpad-without-recipe',
 }
 const RECIPE: DishDraft = {
   ...EMPTY_DRAFT,
   name: '肉じゃが',
-  referenceUrl: 'https://cookpad.com/jp/recipes/22453438',
+  referenceUrl: 'https://cookpad.com/jp/recipes/00000001',
   tagIds: ['t-main'],
   servings: 2,
   ingredients: [{ name: '豚バラ肉', amount: 200, unit: 'g' }],
   memo: '1. 切る',
-  imageUrl: 'https://og-image.cookpad.com/global/jp/recipe/22453438?t=1796480621',
+  imageUrl: 'https://og-image.cookpad.com/global/jp/recipe/00000001?t=1700000000',
 }
 const NO_INGREDIENTS: DishDraft = {
   ...EMPTY_DRAFT,
@@ -65,7 +65,7 @@ describe('振る舞い(B)', () => {
   })
 
   test('B-003: 利用者が先に書いた欄は、入れた欄にも読めなかった欄にも出さない', () => {
-    expect(importNote(PREMIUM, { ...empty, name: 'わたしのカルボナーラ' }, true)?.text).toBe(
+    expect(importNote(PREMIUM, { ...empty, name: 'わたしのパスタ' }, true)?.text).toBe(
       `リンクから写真を入れました。材料・作り方はこのページから読めませんでした。${SAID_PREMIUM}`,
     )
     expect(importNote({ ...RECIPE, name: null }, { ...full, name: ' ' }, true)).toEqual({

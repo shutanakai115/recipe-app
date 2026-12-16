@@ -15,8 +15,8 @@ import {
 } from './form-draft'
 import { normalizeLink } from './link'
 
-const POST = 'https://www.instagram.com/p/C0jOLXxuNT8/'
-const COOKPAD = 'https://cookpad.com/jp/recipes/25653415'
+const POST = 'https://www.instagram.com/p/C0examplePost/'
+const COOKPAD = 'https://cookpad.com/jp/recipes/00000002'
 const PHOTO = { full: 'full.jpg', thumb: 'thumb.jpg' }
 
 const typed: FormFields = {

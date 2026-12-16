@@ -22,12 +22,12 @@ const og = (tags: Record<string, string>) =>
     .join('')}</head><body></body></html>`
 
 const REEL = 'https://www.instagram.com/reel/C1abc/'
-const COOKPAD = 'https://cookpad.com/jp/recipes/25653415'
-const COOKPAD_CARD = 'https://og-image.cookpad.com/global/jp/recipe/25653415?t=1795233187'
-const PREMIUM_NAME = 'レンジで簡単！プロ級白だしカルボナーラ'
+const COOKPAD = 'https://cookpad.com/jp/recipes/00000002'
+const COOKPAD_CARD = 'https://og-image.cookpad.com/global/jp/recipe/00000002?t=1700000000'
+const PREMIUM_NAME = 'レンジで作る白だしクリームパスタ'
 const premiumHtml = og({
-  'og:title': `${PREMIUM_NAME} by アイミ｜ラクうま幸せごはん`,
-  'og:description': `「${PREMIUM_NAME}」の作り方。レンジだけで簡単に作れる絶品カルボナーラです。`,
+  'og:title': `${PREMIUM_NAME} by ためし太郎｜かんたん台所`,
+  'og:description': `「${PREMIUM_NAME}」の作り方。レンジだけで作るためしのパスタです。`,
   'og:image': COOKPAD_CARD,
   'og:url': COOKPAD,
 })
@@ -84,13 +84,13 @@ describe('振る舞い(B)', () => {
 
   test('B-010: Recipe の無いページは、クックパッドのレシピ(/jp/recipes/番号)のときだけ og から読む', () => {
     expect(readLinkPage(premiumHtml, COOKPAD)?.name).toBe(PREMIUM_NAME)
-    expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/recipes/25653415-renji')?.name).toBe(PREMIUM_NAME)
+    expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/recipes/00000002-renji')?.name).toBe(PREMIUM_NAME)
     expect(readLinkPage(premiumHtml, 'https://www.instagram.com/p/C1abc/')).toBeNull()
     expect(readLinkPage(premiumHtml, 'https://www.sirogohan.com/recipe/x/')).toBeNull()
     expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/rl/%E8%82%89')).toBeNull()
     expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/recipes/new')).toBeNull()
     expect(readLinkPage(premiumHtml, 'https://cookpad.com/uk/jp/recipes/1')).toBeNull()
-    expect(readLinkPage(premiumHtml, 'https://example.com/jp/recipes/25653415')).toBeNull()
+    expect(readLinkPage(premiumHtml, 'https://example.com/jp/recipes/00000002')).toBeNull()
   })
 
   test('B-038: インスタの投稿・リールはページを取りに行かない。ほかのリンクは取りに行く', () => {
@@ -106,12 +106,12 @@ describe('振る舞い(B)', () => {
   })
 
   test('B-016: レシピのページの材料(1行に1つ)は、ルールのパーサーで1行ずつ分ける', () => {
-    const url = 'https://www.kurashiru.com/recipes/82b3201b-29f4-4db9-9fbb-82a1ce16d247'
-    const html = readFileSync(new URL('./fixtures/kurashiru-nikujaga.html', import.meta.url), 'utf8')
+    const url = 'https://www.kurashiru.com/recipes/00000000-0000-4000-8000-000000000001'
+    const html = readFileSync(new URL('./fixtures/kurashiru-recipe.html', import.meta.url), 'utf8')
     const draft = completeDraft(readRecipePage(html, url)!)
     expect(draft.ingredients).toHaveLength(11)
-    expect(draft.ingredients.slice(0, 2)).toEqual([row('豚こま切れ肉', 200, 'g'), row('じゃがいも', 3, '個')])
-    expect(draft.ingredients.at(-1)).toEqual({ name: 'サラダ油', amount: null, unit: '適量' })
+    expect(draft.ingredients.slice(0, 2)).toEqual([row('鶏もも肉', 250, 'g'), row('かぶ', 3, '個')])
+    expect(draft.ingredients.at(-1)).toEqual({ name: 'ごま油', amount: null, unit: '適量' })
     expect(completeDraft(lines('豚こま 200g\n塩 少々')).ingredients).toEqual([
       row('豚こま', 200, 'g'),
       { name: '塩', amount: null, unit: '少々' },
@@ -229,7 +229,7 @@ describe('振る舞い(B)', () => {
   })
 
   test('B-031: クックパッドの共有カード(横長)は、料理の写真がある左の正方形だけを使う', () => {
-    const card = 'https://og-image.cookpad.com/global/jp/recipe/22453438?t=1796480621'
+    const card = 'https://og-image.cookpad.com/global/jp/recipe/00000001?t=1700000000'
     expect(photoCrop(card, 1200, 628)).toEqual({ x: 31, y: 31, size: 566 })
     expect(photoCrop(card, 943, 628)).toEqual({ x: 31, y: 31, size: 566 })
   })
@@ -277,7 +277,7 @@ describe('振る舞い(B)', () => {
   })
 
   test('B-036: クックパッドのタイトルから料理名が取れなければ名前は空。公開のアドレスでない画像は使わない。名前も写真も無ければ何も入れない', () => {
-    expect(readLinkPage(og({ 'og:title': ' by アイミ', 'og:image': COOKPAD_CARD }), COOKPAD)).toMatchObject({
+    expect(readLinkPage(og({ 'og:title': ' by ためし太郎', 'og:image': COOKPAD_CARD }), COOKPAD)).toMatchObject({
       name: null,
       imageUrl: COOKPAD_CARD,
     })
