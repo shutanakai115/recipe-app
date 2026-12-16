@@ -1,23 +1,23 @@
 import { revalidate } from '@solidjs/router'
-import { Show, createMemo, createSignal } from 'solid-js'
+import { Show, createSignal } from 'solid-js'
 import { formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
+import { MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import { skipKind } from '~/lib/plans'
 import type { PlanEntry } from '~/worker/queries'
-import { client, errorMessage, getTags, send, showNotice } from '../api'
+import { client, errorMessage, send, showNotice } from '../api'
 import { vtName, waitFor, withViewTransition } from '../motion'
 import { ConfirmButton } from './ConfirmButton'
 import { MoveDayPicker, firstMoveDay } from './MoveDayPicker'
 import { ServingsStepper, Sheet } from './Sheet'
-import { TagPicker } from './Tags'
+import { MealPicker } from './Tags'
 
 const smallButton = 'min-h-11 rounded-lg px-3 text-sm active:bg-stone-100'
 
 export function PlanActions(props: { plan: PlanEntry }) {
   const [mode, setMode] = createSignal<'idle' | 'servings' | 'meal'>('idle')
   const [moving, setMoving] = createSignal(false)
-  const tags = createMemo(() => getTags())
-  const mealName = () => tags().tags.find((t) => t.id === props.plan.mealTagId)?.name ?? '時間なし'
+  const mealName = () => MEAL_SLOT_NAMES[props.plan.meal]
 
   return (
     <>
@@ -93,13 +93,9 @@ function ServingsEditor(props: { plan: PlanEntry; onDone: () => void }) {
 }
 
 function MealEditor(props: { plan: PlanEntry; onDone: () => void }) {
-  const choose = async (ids: string[]) => {
-    const mealTagId = ids[0]
-    if (!mealTagId) return
+  const choose = async (meal: MealSlot) => {
     try {
-      await send(() =>
-        client.api.plans[':id'].$patch({ param: { id: props.plan.id }, json: { mealTagId } }),
-      )
+      await send(() => client.api.plans[':id'].$patch({ param: { id: props.plan.id }, json: { meal } }))
       props.onDone()
     } catch (e) {
       showNotice(errorMessage(e))
@@ -107,14 +103,7 @@ function MealEditor(props: { plan: PlanEntry; onDone: () => void }) {
   }
   return (
     <div class="mt-1 flex flex-col gap-1">
-      <TagPicker
-        kind="meal"
-        multiple={false}
-        required
-        selected={props.plan.mealTagId ? [props.plan.mealTagId] : []}
-        onChange={(ids) => void choose(ids)}
-        label="時間"
-      />
+      <MealPicker selected={props.plan.meal} onChange={(meal) => void choose(meal)} />
       <button type="button" class={[smallButton, 'self-start text-stone-500']} onClick={() => props.onDone()}>
         やめる
       </button>

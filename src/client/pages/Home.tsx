@@ -3,6 +3,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js'
 import { type CalendarView, monthOf, parseHomeSearch, shiftMonth } from '~/lib/calendar'
 import { addDays, agoLabel, formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
+import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import type { Tag } from '~/lib/tags'
 import { finishProgress, mealStatus, sameMeal } from '~/lib/meals'
 import type { LogEntry, MealEntry, Member, PlanEntry } from '~/worker/queries'
@@ -86,20 +87,18 @@ export function HomePage() {
   )
 }
 
-const mealLabel = (tags: Tag[], mealTagId: string | null) => tags.find((t) => t.id === mealTagId)?.name ?? '時間なし'
+const mealLabel = (slot: MealSlot | null) => (slot ? MEAL_SLOT_NAMES[slot] : '時間なし')
 
 function AskCards(props: { today: string }) {
   const data = createMemo(() => getMealsToAsk(props.today))
-  const tags = createMemo(() => getTags())
   const [answering, setAnswering] = createSignal<ReturnType<typeof asks>[number] | null>(null)
   const [finishing, setFinishing] = createSignal<{ id: string; title: string } | null>(null)
-  const asks = () => data().ask.flatMap((m) => (m.mealTagId ? [{ ...m, mealTagId: m.mealTagId }] : []))
-  const label = (m: { date: string; mealTagId: string | null }) =>
-    `${agoLabel(m.date, props.today)}の${mealLabel(tags().tags, m.mealTagId)}`
+  const asks = () => data().ask
+  const label = (m: { date: string; meal: MealSlot }) => `${agoLabel(m.date, props.today)}の${mealLabel(m.meal)}`
   return (
     <Show when={asks().length + data().finish.length > 0}>
       <section class="mb-4 flex flex-col gap-3" aria-label="前の日の食事" data-ask>
-        <For keyed={(m) => `${m.date}|${m.mealTagId}`} each={asks()}>
+        <For keyed={(m) => `${m.date}|${m.meal}`} each={asks()}>
           {(meal) => (
             <article class="rounded-2xl border border-amber-300 bg-amber-50 p-3" data-ask-meal={meal().date}>
               <p class="font-semibold text-stone-800">{label(meal())}はどうだった？</p>
@@ -133,8 +132,8 @@ function AskCards(props: { today: string }) {
         {(meal) => (
           <StartMealSheet
             date={meal().date}
-            mealTagId={meal().mealTagId}
-            label={mealLabel(tags().tags, meal().mealTagId)}
+            slot={meal().meal}
+            label={mealLabel(meal().meal)}
             plans={meal().plans}
             onClose={() => setAnswering(null)}
           />
@@ -154,21 +153,19 @@ const logOf = (item: DayItem) => (item.kind === 'log' ? item.log : null)
 function DayCards(props: { day: string; today: string; onPlace: () => void }) {
   const data = createMemo(() => getDays(monthOf(props.day)))
   const tags = createMemo(() => getTags())
-  const meals = () => tags().tags.filter((t) => t.kind === 'meal')
-  const items = (): (DayItem & { mealTagId: string | null })[] => [
+  const items = (): (DayItem & { meal: MealSlot | null })[] => [
     ...data()
       .plans.filter((p) => p.plannedOn === props.day)
       .sort((a, b) => Number(a.outcome !== null) - Number(b.outcome !== null))
-      .map((plan) => ({ kind: 'plan' as const, plan, mealTagId: plan.mealTagId })),
+      .map((plan) => ({ kind: 'plan' as const, plan, meal: plan.meal })),
     ...data()
       .logs.filter((l) => l.cookedOn === props.day)
-      .map((log) => ({ kind: 'log' as const, log, mealTagId: log.mealTagId })),
+      .map((log) => ({ kind: 'log' as const, log, meal: log.meal })),
   ]
   const groups = createMemo(() => {
-    const known = new Set(meals().map((m) => m.id))
-    const all: { key: string; mealTagId: string | null; label: string; items: DayItem[] }[] = [
-      ...meals().map((m) => ({ key: m.id, mealTagId: m.id, label: m.name, items: items().filter((i) => i.mealTagId === m.id) })),
-      { key: '', mealTagId: null, label: '時間なし', items: items().filter((i) => !i.mealTagId || !known.has(i.mealTagId)) },
+    const all: { key: string; slot: MealSlot | null; label: string; items: DayItem[] }[] = [
+      ...MEAL_SLOTS.map((slot) => ({ key: slot, slot, label: MEAL_SLOT_NAMES[slot], items: items().filter((i) => i.meal === slot) })),
+      { key: '', slot: null, label: '時間なし', items: items().filter((i) => i.meal === null) },
     ]
     return all.filter((g) => g.items.length > 0)
   })
@@ -200,14 +197,14 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
                 </Show>
               )}
             </For>
-            <Show when={group().mealTagId}>
-              {(mealTagId) => (
+            <Show when={group().slot}>
+              {(slot) => (
                 <MealFooter
                   day={props.day}
                   today={props.today}
                   label={group().label}
-                  mealTagId={mealTagId()}
-                  meal={data().meals.find((m) => sameMeal(m, { date: props.day, mealTagId: mealTagId() })) ?? null}
+                  slot={slot()}
+                  meal={data().meals.find((m) => sameMeal(m, { date: props.day, meal: slot() })) ?? null}
                   plans={group().items.flatMap((i) => (i.kind === 'plan' && i.plan.outcome === null ? [i.plan] : []))}
                   logs={group().items.flatMap((i) => (i.kind === 'log' ? [i.log] : []))}
                   dishIds={group().items.map((i) => (i.kind === 'plan' ? i.plan.dishId : i.log.dishId))}
@@ -239,7 +236,7 @@ function MealFooter(props: {
   day: string
   today: string
   label: string
-  mealTagId: string
+  slot: MealSlot
   meal: MealEntry | null
   plans: PlanEntry[]
   logs: LogEntry[]
@@ -302,7 +299,7 @@ function MealFooter(props: {
       <Show when={sheet() === 'start'}>
         <StartMealSheet
           date={props.day}
-          mealTagId={props.mealTagId}
+          slot={props.slot}
           label={props.label}
           plans={props.plans}
           onClose={() => setSheet(null)}

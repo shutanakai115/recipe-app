@@ -23,7 +23,7 @@ test('タグの id の並びは重ねず、省けば空', () => {
 })
 
 test('タグの種類の表示名', () => {
-  expect(TAG_KIND_LABELS).toEqual({ reaction: '反応', course: '品目', meal: '時間' })
+  expect(TAG_KIND_LABELS).toEqual({ course: '品目', reaction: '反応' })
 })
 
 test('名前が文字でなければ、名前を入れるよう断る', () => {

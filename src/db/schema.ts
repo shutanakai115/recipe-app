@@ -8,6 +8,8 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import type { MealSlot } from '../lib/meal-slots.ts'
+import type { TagKey, TagKind } from '../lib/tags.ts'
 
 const createdAt = () =>
   integer('created_at')
@@ -81,11 +83,11 @@ export const meals = sqliteTable(
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
     eatenOn: text('eaten_on').notNull(),
-    mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
+    meal: text('meal').$type<MealSlot>().notNull().default('dinner'),
     startedBy: text('started_by').references(() => members.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('meals_household_day_meal_unique').on(t.householdId, t.eatenOn, t.mealTagId)],
+  (t) => [uniqueIndex('meals_household_day_slot_unique').on(t.householdId, t.eatenOn, t.meal)],
 )
 
 export const mealFinishes = sqliteTable(
@@ -122,11 +124,15 @@ export const tags = sqliteTable(
     householdId: text('household_id')
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
-    kind: text('kind').$type<'reaction' | 'course' | 'meal'>().notNull(),
+    kind: text('kind').$type<TagKind>().notNull(),
     name: text('name').notNull(),
+    key: text('key').$type<TagKey>(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('tags_household_kind_name_unique').on(t.householdId, t.kind, t.name)],
+  (t) => [
+    uniqueIndex('tags_household_kind_name_unique').on(t.householdId, t.kind, t.name),
+    uniqueIndex('tags_household_key_unique').on(t.householdId, t.key),
+  ],
 )
 
 export const dishTags = sqliteTable(
@@ -187,7 +193,7 @@ export const mealPlans = sqliteTable(
     note: text('note'),
     servings: integer('servings').notNull().default(2),
     outcome: text('outcome').$type<'cooked' | 'other' | 'skipped'>(),
-    mealTagId: text('meal_tag_id').references(() => tags.id, { onDelete: 'set null' }),
+    meal: text('meal').$type<MealSlot>().notNull().default('dinner'),
     cookLogId: text('cook_log_id')
       .unique()
       .references(() => cookLogs.id, { onDelete: 'set null' }),

@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js'
 import { frequentTags, tagCandidates } from '~/lib/search'
+import { groupByKind } from '~/lib/tags'
 import type { TagEntry } from '~/worker/queries'
 import { Icon } from './Icon'
 import { TagButton } from './Tags'
@@ -12,10 +13,9 @@ export function DishFinder(props: {
   onTags: (ids: string[]) => void
   placeholder: string
 }) {
-  const usable = () => props.tags.filter((t) => t.kind !== 'meal')
-  const selected = () => props.tagIds.map((id) => usable().find((t) => t.id === id)).filter((t) => t !== undefined)
-  const candidates = () => tagCandidates(usable(), props.text, props.tagIds)
-  const frequent = () => frequentTags(usable(), props.tagIds)
+  const selected = () => props.tagIds.map((id) => props.tags.find((t) => t.id === id)).filter((t) => t !== undefined)
+  const candidates = () => tagCandidates(props.tags, props.text, props.tagIds)
+  const frequent = () => groupByKind(frequentTags(props.tags, props.tagIds))
 
   const pick = (id: string) => {
     props.onTags([...props.tagIds, id])

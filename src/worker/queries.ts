@@ -21,7 +21,8 @@ import { type Ingredient, readIngredients } from '~/lib/ingredients'
 import type { Outcome } from '~/lib/plans'
 import { dishSearchText } from '~/lib/search'
 import { boughtShares, planPortions, portionMarkId } from '~/lib/shopping'
-import { DEFAULT_MEAL_NAME, type Tag, type TagKind } from '~/lib/tags'
+import type { MealSlot } from '~/lib/meal-slots'
+import { type Tag, type TagKind, orderTags } from '~/lib/tags'
 
 export type Member = { id: string; name: string; archived: boolean }
 
@@ -33,7 +34,7 @@ export type LogEntry = {
   cookedOn: string
   comment: string | null
   photoKey: string | null
-  mealTagId: string | null
+  meal: MealSlot | null
   mealId: string | null
   planned: boolean
   reactions: { memberId: string; tagId: string }[]
@@ -79,7 +80,7 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
       cookedOn: cookLogs.cookedOn,
       comment: cookLogs.comment,
       photoKey: cookLogs.photoKey,
-      mealTagId: sql<string | null>`case when ${meals.id} is null then ${planOfLog.mealTagId} else ${meals.mealTagId} end`,
+      meal: sql<MealSlot | null>`case when ${meals.id} is null then ${planOfLog.meal} else ${meals.meal} end`,
       mealId: cookLogs.mealId,
       planned: sql<boolean>`${planOfLog.id} is not null`.mapWith(Boolean),
     })
@@ -98,9 +99,7 @@ export async function listLogs(db: Db, householdId: string, where?: SQL): Promis
       .innerJoin(cookLogs, eq(cookLogs.id, logReactions.logId))
       .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
       .innerJoin(members, eq(members.id, logReactions.memberId))
-      .innerJoin(tags, eq(tags.id, logReactions.tagId))
-      .where(inHousehold)
-      .orderBy(asc(members.createdAt), asc(tags.createdAt)),
+      .where(inHousehold),
     db
       .select({ logId: logComments.logId, memberId: logComments.memberId, comment: logComments.comment })
       .from(logComments)
@@ -191,16 +190,13 @@ export async function listDishSummaries(db: Db, householdId: string, today: stri
       .select({ dishId: dishTags.dishId, tagId: dishTags.tagId })
       .from(dishTags)
       .innerJoin(dishes, eq(dishes.id, dishTags.dishId))
-      .innerJoin(tags, eq(tags.id, dishTags.tagId))
-      .where(inHousehold)
-      .orderBy(asc(tags.createdAt)),
+      .where(inHousehold),
     db
-      .select({ dishId: cookLogs.dishId, tagId: logReactions.tagId, name: tags.name })
+      .select({ dishId: cookLogs.dishId, tagId: logReactions.tagId, name: tags.name, key: tags.key })
       .from(logReactions)
       .innerJoin(cookLogs, eq(cookLogs.id, logReactions.logId))
       .innerJoin(tags, eq(tags.id, logReactions.tagId))
-      .where(eq(tags.householdId, householdId))
-      .orderBy(asc(tags.createdAt)),
+      .where(eq(tags.householdId, householdId)),
     db
       .select({ dishId: cookLogs.dishId, comment: logComments.comment, legacy: cookLogs.comment })
       .from(cookLogs)
@@ -210,7 +206,7 @@ export async function listDishSummaries(db: Db, householdId: string, today: stri
   ])
   const byDish = (row: { dishId: string }) => row.dishId
   const coursesByDish = groupBy(courses, byDish, (r) => r.tagId)
-  const reactionsByDish = groupBy(reactions, byDish, ({ tagId, name }) => ({ tagId, name }))
+  const reactionsByDish = groupBy(reactions, byDish, ({ tagId, name, key }) => ({ tagId, name, key }))
   const commentsByDish = groupBy(comments, byDish, (r) => [r.comment, r.legacy])
   return rows.map(({ ingredients, memo, ...row }) => {
     const courseTagIds = coursesByDish.get(row.id) ?? []
@@ -241,22 +237,21 @@ export const dishIdByName = (householdId: string, name: string) =>
 export const householdServings = (householdId: string) =>
   sql`(select max(1, count(*)) from members where household_id = ${householdId} and archived_at is null)`
 
-export const defaultMealTagId = (householdId: string) =>
-  sql`(select id from tags where household_id = ${householdId} and kind = 'meal' and name = ${DEFAULT_MEAL_NAME})`
-
 export type TagEntry = Tag & { uses: number }
 
-export function listTags(db: Db, householdId: string): Promise<TagEntry[]> {
-  return db
+export async function listTags(db: Db, householdId: string): Promise<TagEntry[]> {
+  const rows = await db
     .select({
       id: tags.id,
       kind: tags.kind,
       name: tags.name,
-      uses: sql<number>`(select count(*) from dish_tags d where d.tag_id = tags.id) + (select count(*) from log_reactions r where r.tag_id = tags.id) + (select count(*) from meal_plans p where p.meal_tag_id = tags.id)`,
+      key: tags.key,
+      createdAt: tags.createdAt,
+      uses: sql<number>`(select count(*) from dish_tags d where d.tag_id = tags.id) + (select count(*) from log_reactions r where r.tag_id = tags.id)`,
     })
     .from(tags)
     .where(eq(tags.householdId, householdId))
-    .orderBy(asc(tags.createdAt), asc(tags.name))
+  return orderTags(rows).map(({ createdAt: _, ...tag }) => tag)
 }
 
 export async function ownsTags(db: Db, householdId: string, kind: TagKind, ids: string[]) {
@@ -278,7 +273,7 @@ export type PlanEntry = {
   note: string | null
   servings: number
   outcome: Outcome | null
-  mealTagId: string | null
+  meal: MealSlot
   cookLogId: string | null
   createdAt: number
   referenceUrl: string | null
@@ -297,7 +292,7 @@ export async function listPlans(db: Db, householdId: string, where?: SQL): Promi
       note: mealPlans.note,
       servings: mealPlans.servings,
       outcome: mealPlans.outcome,
-      mealTagId: mealPlans.mealTagId,
+      meal: mealPlans.meal,
       cookLogId: mealPlans.cookLogId,
       createdAt: mealPlans.createdAt,
       referenceUrl: dishes.referenceUrl,
@@ -348,7 +343,7 @@ export function chunkRows<T extends Record<string, unknown>>(rows: T[]): T[][] {
 export type MealEntry = {
   id: string
   date: string
-  mealTagId: string | null
+  meal: MealSlot
   startedBy: string | null
   finishedBy: string[]
 }
@@ -357,7 +352,7 @@ export async function listMeals(db: Db, householdId: string, where?: SQL): Promi
   const inHousehold = and(eq(meals.householdId, householdId), where)
   const [rows, finishes] = await Promise.all([
     db
-      .select({ id: meals.id, date: meals.eatenOn, mealTagId: meals.mealTagId, startedBy: meals.startedBy })
+      .select({ id: meals.id, date: meals.eatenOn, meal: meals.meal, startedBy: meals.startedBy })
       .from(meals)
       .where(inHousehold)
       .orderBy(asc(meals.eatenOn), asc(meals.createdAt)),
