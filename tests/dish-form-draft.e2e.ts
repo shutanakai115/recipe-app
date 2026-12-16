@@ -113,3 +113,18 @@ test('何も変えずに「もどる」を押すと、聞かずに料理の画�
   await expect(screen.getByRole('alertdialog')).toHaveCount(0)
   await app.screenshot('09-unchanged-left-without-asking')
 })
+
+test('料理名を変えてブラウザの戻る(端からのスワイプ)をしても確かめが出て、編集画面に残る', { session: 'owner' }, async ({ app, screen, browser }) => {
+  await app.open('/dishes/d_demo_10')
+  await screen.getByRole('link', '編集').tap()
+  await screen.getByRole('textbox', NAME_FIELD).fill('回鍋肉(戻るで聞く)')
+
+  await browser.evaluate(() => {
+    history.back()
+    return null
+  })
+
+  await expect(screen.getByRole('alertdialog', '変更を保存していません')).toBeVisible()
+  await expect(browser).toHaveURL(EDIT_URL)
+  await app.screenshot('10-browser-back-asks')
+})
