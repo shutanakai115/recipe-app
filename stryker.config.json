@@ -11,6 +11,7 @@
     "src/lib/html-text.ts",
     "src/lib/import-note.ts",
     "src/lib/ingredient-reading.ts",
+    "src/lib/ingredients.ts",
     "src/lib/link.ts",
     "src/lib/meal-slots.ts",
     "src/lib/meals.ts",
