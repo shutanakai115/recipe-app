@@ -2,11 +2,13 @@ import { useNavigate, useSearchParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal, flush, onSettled } from 'solid-js'
 import { daysAgoText, daysBetween, formatDay, todayInJapan } from '~/lib/dates'
 import { type DishesSearch, type SortKey, parseDishesSearch, rankDishes, tagIdsOf } from '~/lib/dishes'
+import { offersBulkImport } from '~/lib/muse-import'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, searchWords } from '~/lib/search'
 import type { DishSummary } from '~/worker/queries'
 import { getDish, getDishes, getMe, getTags } from '../api'
 import { Boundary, Title } from '../components/Boundary'
+import { BulkImportLink } from '../components/BulkImportLink'
 import { DishFinder } from '../components/DishFinder'
 import { Icon } from '../components/Icon'
 import { DishName, LinkBadge, dishInitial } from '../components/LinkBadge'
@@ -123,6 +125,11 @@ export function DishesPage() {
       </div>
 
       <Boundary>
+        <Show when={!search().cook && offersBulkImport(data().dishes.length)}>
+          <div class="mb-3">
+            <BulkImportLink onOpen={navigate} />
+          </div>
+        </Show>
         <Show when={cooks().length > 1}>
           <div class="mb-4 flex gap-2 overflow-x-auto text-sm" role="group" aria-label="作った人">
             <button

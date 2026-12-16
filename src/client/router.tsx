@@ -3,6 +3,7 @@ import { DishPage } from './pages/Dish'
 import { DishesPage } from './pages/Dishes'
 import { EditDishPage } from './pages/EditDish'
 import { HomePage } from './pages/Home'
+import { ImportDishesPage } from './pages/ImportDishes'
 import { JoinPage } from './pages/Join'
 import { NewDishPage } from './pages/NewDish'
 import { DaysRedirect, PlanRedirect, RecordRedirect, ShoppingNewRedirect } from './pages/Redirects'
@@ -19,6 +20,7 @@ export const Router = createRouter({
     { path: '/join', component: JoinPage },
     { path: '/dishes', component: DishesPage },
     { path: '/dishes/new', component: NewDishPage },
+    { path: '/dishes/import', component: ImportDishesPage },
     { path: '/dishes/:id', component: DishPage },
     { path: '/dishes/:id/edit', component: EditDishPage },
     { path: '/shopping', component: ShoppingPage },
