@@ -153,6 +153,7 @@ const logOf = (item: DayItem) => (item.kind === 'log' ? item.log : null)
 function DayCards(props: { day: string; today: string; onPlace: () => void }) {
   const data = createMemo(() => getDays(monthOf(props.day)), lastAnswer(getDays, monthOf(props.day)))
   const tags = createMemo(() => getTags(), lastAnswer(getTags))
+  const me = createMemo(() => getMe(), lastAnswer(getMe))
   const items = (): (DayItem & { meal: MealSlot | null })[] => [
     ...data()
       .plans.filter((p) => p.plannedOn === props.day)
@@ -185,7 +186,7 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
                   when={planOf(item())}
                   fallback={
                     <Show when={logOf(item())}>
-                      {(log) => <LogCard log={log()} members={data().members} tags={tags().tags} />}
+                      {(log) => <LogCard log={log()} members={me().members} tags={tags().tags} />}
                     </Show>
                   }
                 >
@@ -208,7 +209,7 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
                   plans={group().items.flatMap((i) => (i.kind === 'plan' && i.plan.outcome === null ? [i.plan] : []))}
                   logs={group().items.flatMap((i) => (i.kind === 'log' ? [i.log] : []))}
                   dishIds={group().items.map((i) => (i.kind === 'plan' ? i.plan.dishId : i.log.dishId))}
-                  members={data().members}
+                  members={me().members}
                 />
               )}
             </Show>

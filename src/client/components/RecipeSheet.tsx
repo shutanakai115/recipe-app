@@ -4,7 +4,7 @@ import { dishLabel } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
 import { IMPRESSIONS_SHOWN, impressionLogs, scaleIngredients, visibleImpressions } from '~/lib/recipe'
 import { photoUrl } from '~/lib/photos'
-import { getDish, getTags } from '../api'
+import { getDish, getMe, getTags } from '../api'
 import { Boundary } from './Boundary'
 import { Icon } from './Icon'
 import { ReferenceLink } from './LinkBadge'
@@ -24,6 +24,7 @@ export function RecipeSheet(props: { dishId: string; dishName: string; servings:
 function Recipe(props: { dishId: string; servings: number }) {
   const data = createMemo(() => getDish(props.dishId))
   const tags = createMemo(() => getTags())
+  const me = createMemo(() => getMe())
   const dish = () => data().dish
   const scaled = () => scaleIngredients(dish().ingredients, props.servings, dish().servings)
 
@@ -59,7 +60,7 @@ function Recipe(props: { dishId: string; servings: number }) {
               {(log) => (
                 <li class="px-3 py-2" data-impression={log().cookedOn}>
                   <p class="text-xs font-semibold text-stone-500">{agoLabel(log().cookedOn, todayInJapan())}</p>
-                  <LogReactions log={log()} members={data().members} tags={tags().tags} />
+                  <LogReactions log={log()} members={me().members} tags={tags().tags} />
                 </li>
               )}
             </For>

@@ -7,7 +7,7 @@ import { isMonth, monthOf, monthRange } from '~/lib/calendar'
 import { todayInJapan } from '~/lib/dates'
 import { type ReactionInput, type ValidReaction, parseReaction } from '~/lib/log-input'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
-import { deleteEmptyMeals, listLogs, listMeals, listMembers, listPlans, logInHousehold, ownsTags } from '../queries'
+import { deleteEmptyMeals, listLogs, listMeals, listPlans, logInHousehold, ownsTags } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
@@ -20,8 +20,7 @@ export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
       const { householdId } = c.var.auth
       const db = getDb()
       const { from, to } = monthRange(month)
-      const [memberList, logs, plans, mealList] = await Promise.all([
-        listMembers(db, householdId),
+      const [logs, plans, mealList] = await Promise.all([
         listLogs(db, householdId, and(gte(cookLogs.cookedOn, from), lt(cookLogs.cookedOn, to))),
         listPlans(
           db,
@@ -30,7 +29,7 @@ export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
         ),
         listMeals(db, householdId, and(gte(meals.eatenOn, from), lt(meals.eatenOn, to))),
       ])
-      return c.json({ month, members: memberList, logs, plans, meals: mealList }, 200)
+      return c.json({ month, logs, plans, meals: mealList }, 200)
     },
   )
 

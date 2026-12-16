@@ -5,7 +5,7 @@ import { type DishesSearch, type SortKey, parseDishesSearch, rankDishes, tagIdsO
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, searchWords } from '~/lib/search'
 import type { DishSummary } from '~/worker/queries'
-import { getDish, getDishes, getTags } from '../api'
+import { getDish, getDishes, getMe, getTags } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { DishFinder } from '../components/DishFinder'
 import { Icon } from '../components/Icon'
@@ -43,6 +43,8 @@ export function DishesPage() {
   )
   const data = createMemo(() => getDishes(search().cook ? { cook: search().cook } : {}))
   const tags = createMemo(() => getTags())
+  const me = createMemo(() => getMe())
+  const cooks = () => me().members.filter((m) => !m.archived)
   const [sort, setSort] = createSignal<SortKey>(() => search().sort ?? 'liked')
   const [draft, setDraft] = createSignal(() => search().q ?? '')
   const tagIds = () => tagIdsOf(search())
@@ -121,7 +123,7 @@ export function DishesPage() {
       </div>
 
       <Boundary>
-        <Show when={data().members.length > 1}>
+        <Show when={cooks().length > 1}>
           <div class="mb-4 flex gap-2 overflow-x-auto text-sm" role="group" aria-label="作った人">
             <button
               type="button"
@@ -130,7 +132,7 @@ export function DishesPage() {
             >
               作った人すべて
             </button>
-            <For keyed={(item) => item.id} each={data().members}>
+            <For keyed={(item) => item.id} each={cooks()}>
               {(member) => (
                 <button
                   type="button"

@@ -8,7 +8,7 @@ import { type DishInput, type DishRequest, parseDishInput, parseDishesSearch } f
 import { ingredientCatalog } from '~/lib/ingredient-catalog'
 import { readIngredients } from '~/lib/ingredients'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
-import { activeOnly, dishStats, listDishSummaries, listLogs, listMembers, listPlans, ownsTags } from '../queries'
+import { dishStats, listDishSummaries, listLogs, listPlans, ownsTags } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 const cookedBy = (memberId: string) =>
@@ -67,11 +67,8 @@ export const dishRoutes = new Hono<AppEnv>()
       const { cook } = c.req.valid('query')
       const { householdId } = c.var.auth
       const db = getDb()
-      const [memberList, dishList] = await Promise.all([
-        listMembers(db, householdId),
-        listDishSummaries(db, householdId, todayInJapan(), cook ? cookedBy(cook) : undefined),
-      ])
-      return c.json({ members: activeOnly(memberList), dishes: dishList }, 200)
+      const dishList = await listDishSummaries(db, householdId, todayInJapan(), cook ? cookedBy(cook) : undefined)
+      return c.json({ dishes: dishList }, 200)
     },
   )
   .post('/', jsonBody<DishRequest, DishInput>(parseDishInput), async (c) => {
@@ -95,16 +92,15 @@ export const dishRoutes = new Hono<AppEnv>()
     const { householdId } = c.var.auth
     const id = c.req.param('id')
     const db = getDb()
-    const [dish, [summary], memberList, logs, plans] = await Promise.all([
+    const [dish, [summary], logs, plans] = await Promise.all([
       findDish(householdId, id),
       listDishSummaries(db, householdId, todayInJapan(), eq(dishes.id, id)),
-      listMembers(db, householdId),
       listLogs(db, householdId, eq(cookLogs.dishId, id)),
       listPlans(db, householdId, and(eq(mealPlans.dishId, id), isNull(mealPlans.outcome))),
     ])
     if (!dish || !summary) return fail(c, 404, NOT_FOUND)
     const { courseTagIds, reactions, liked } = summary
-    return c.json({ dish: { ...dish, tagIds: courseTagIds, reactions, liked }, members: memberList, logs, plans }, 200)
+    return c.json({ dish: { ...dish, tagIds: courseTagIds, reactions, liked }, logs, plans }, 200)
   })
   .put('/:id', jsonBody<DishRequest, DishInput>(parseDishInput), async (c) => {
     const { householdId } = c.var.auth
