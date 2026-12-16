@@ -23,8 +23,7 @@ describe('振る舞い(B)', () => {
       '3. 豚こま切れ肉は一口大に切ります。',
     ])
     expect(steps?.at(-1)).toBe('7. 器に盛り付けて完成です。')
-    expect(draft?.ingredientSource?.from).toBe('lines')
-    expect(draft?.ingredientSource?.text.split('\n')).toEqual([
+    expect(draft?.ingredientLines?.split('\n')).toEqual([
       '豚こま切れ肉 200g',
       'じゃがいも 3個',
       'にんじん 1本',
@@ -61,7 +60,7 @@ describe('振る舞い(B)', () => {
       referenceUrl: 'https://example.com/r/1',
       tagIds: [],
       servings: 2,
-      ingredientSource: { from: 'lines', text: 'キャベツ 1/4個' },
+      ingredientLines: 'キャベツ 1/4個',
       memo: null,
       imageUrl: null,
       missingReason: null,
@@ -128,7 +127,7 @@ describe('振る舞い(B)', () => {
   test('B-010: 文字参照とタグをほどく', () => {
     const draft = readRecipePage(recipe({ name: 'トマト&amp;卵炒め', recipeIngredient: ['<b>卵</b> 2個', '塩&nbsp;少々'] }), BASE)
     expect(draft?.name).toBe('トマト&卵炒め')
-    expect(draft?.ingredientSource?.text).toBe('卵 2個\n塩 少々')
+    expect(draft?.ingredientLines).toBe('卵 2個\n塩 少々')
   })
 
   test('B-011: 料理名は100文字まで。文字でない・空の料理名は読まない', () => {
@@ -139,10 +138,10 @@ describe('振る舞い(B)', () => {
   })
 
   test('B-012: 材料の文は1行に1つ。改行で区切った文字の材料欄も、ingredients の欄も読む。空の行と文字でない値は落とす', () => {
-    expect(readRecipePage(recipe({ recipeIngredient: '卵 2個\r\n\n 塩 少々 ' }), BASE)?.ingredientSource?.text).toBe('卵 2個\n塩 少々')
-    expect(readRecipePage(recipe({ ingredients: ['卵 2個', 3, null, ' '] }), BASE)?.ingredientSource?.text).toBe('卵 2個')
-    expect(readRecipePage(recipe({ recipeIngredient: [] }), BASE)?.ingredientSource).toBeNull()
-    expect(readRecipePage(recipe({ recipeIngredient: 3 }), BASE)?.ingredientSource).toBeNull()
+    expect(readRecipePage(recipe({ recipeIngredient: '卵 2個\r\n\n 塩 少々 ' }), BASE)?.ingredientLines).toBe('卵 2個\n塩 少々')
+    expect(readRecipePage(recipe({ ingredients: ['卵 2個', 3, null, ' '] }), BASE)?.ingredientLines).toBe('卵 2個')
+    expect(readRecipePage(recipe({ recipeIngredient: [] }), BASE)?.ingredientLines).toBeNull()
+    expect(readRecipePage(recipe({ recipeIngredient: 3 }), BASE)?.ingredientLines).toBeNull()
   })
 
   test('B-013: 何人分は recipeYield、無ければ yield から読む', () => {
@@ -265,7 +264,7 @@ describe('振る舞い(B)', () => {
   test('B-020: クックパッドのページ(保存した JSON-LD)から作り方を読む。手順ごとに番号をふった1行にし、手順の中の改行は空白にする', () => {
     const draft = readRecipePage(fixture('cookpad-nikujaga-jsonld.html'), 'https://cookpad.com/jp/recipes/22453438')
     expect(draft).toMatchObject({ name: '肉じゃが', servings: 4 })
-    expect(draft?.ingredientSource?.text.split('\n')).toHaveLength(10)
+    expect(draft?.ingredientLines?.split('\n')).toHaveLength(10)
     expect(draft?.memo).toBe(
       [
         '1. じゃがいも、にんじんを一口大に切る。(じゃがいもは水にさらす)玉ねぎはくし切りに。 お肉もお好きな大きさに切る。 。',
@@ -386,7 +385,7 @@ describe('プロパティ(P)', () => {
   test('P-002: 材料の文のどの行も、前後に空白の無い1行の文', () => {
     fc.assert(
       fc.property(fc.array(fc.string({ maxLength: 12 }), { maxLength: 6 }), (lines) => {
-        const text = readRecipePage(recipe({ recipeIngredient: lines }), BASE)?.ingredientSource?.text
+        const text = readRecipePage(recipe({ recipeIngredient: lines }), BASE)?.ingredientLines
         for (const line of text?.split('\n') ?? []) {
           expect(line).toBe(line.trim())
           expect(line).not.toBe('')

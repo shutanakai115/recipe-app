@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { getDb } from '~/db/client'
 import { ingredientReads } from '~/db/schema'
-import { type PageDraft, completeDraft, readLinkPage } from '~/lib/dish-draft'
+import { type PageDraft, completeDraft, fetchesLinkPage, readLinkPage } from '~/lib/dish-draft'
 import { INGREDIENT_TEXT_MAX } from '~/lib/ingredient-reading'
 import { ReadLimitError, takeRead } from '~/lib/read-quota'
 import { publicHttpUrl } from '~/lib/recipe-import'
@@ -62,6 +62,7 @@ async function readLimited(res: Response, maxBytes: number): Promise<ArrayBuffer
 }
 
 async function fetchPage(url: string): Promise<PageDraft | null> {
+  if (!fetchesLinkPage(url)) return null
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const res = await fetchPublic(url, 'text/html,application/xhtml+xml', signal)
   if (!res || !/html/i.test(res.headers.get('Content-Type') ?? '')) return null
@@ -131,8 +132,7 @@ export const importRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .post('/', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {
     const page = await fetchPage(c.req.valid('json').url).catch(() => null)
-    const draft = page && (await completeDraft(page, askWithinQuota(c.var.auth.householdId)))
-    return c.json({ ok: true as const, draft }, 200)
+    return c.json({ ok: true as const, draft: page && completeDraft(page) }, 200)
   })
   // Browsers taint a canvas drawn from a cross-origin image, so the client cannot read it
   .post('/image', jsonBody<UrlInput, UrlInput>(parseUrlInput), async (c) => {

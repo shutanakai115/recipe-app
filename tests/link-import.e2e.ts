@@ -2,7 +2,7 @@ import { test } from '@e2e-dev/web'
 import { expect } from 'e2e'
 
 const REEL = 'https://www.instagram.com/cook.taro_1/reel/C2wF2c7O4lQ/'
-const POST = 'https://www.instagram.com/p/C0jOLXxuNT8/'
+const RECIPE = 'https://www.sirogohan.com/recipe/butakoma/'
 const COOKPAD = 'https://cookpad.com/jp/recipes/25653415'
 const ONE_PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -17,9 +17,6 @@ test('コピーしたインスタのリンクで登録し、同じリンクを�
     return null
     }, text)
 
-  await browser.route({ method: 'POST', url: '**/api/import' }, async (route) => {
-    await route.fulfill({ json: { ok: true, draft: null } })
-  })
   await app.open('/dishes')
   await clip(`${REEL}?igsh=MWZ4dHd5b2x4eHh6cQ==&utm_source=ig_web_copy_link`)
   await screen.getByRole('button', '料理を登録').tap()
@@ -52,12 +49,12 @@ test('読めた下書きは空の欄にだけ入る', { session: 'owner' }, asyn
       json: {
         ok: true,
         draft: {
-          name: '【やみつき豚こま】',
-          referenceUrl: POST,
+          name: '豚こまの甘辛炒め',
+          referenceUrl: RECIPE,
           tagIds: [],
           servings: null,
           ingredients: [],
-          memo: '【やみつき豚こま】#簡単レシピ\n材料(2人分)\n豚こま 200g',
+          memo: '1. 豚こまを炒める\n2. たれを絡める',
           imageUrl: null,
         },
       },
@@ -67,7 +64,7 @@ test('読めた下書きは空の欄にだけ入る', { session: 'owner' }, asyn
   await browser.evaluate((t: string) => {
     Object.defineProperty(navigator.clipboard, 'readText', { configurable: true, value: async () => t })
     return null
-  }, `${POST}?igsh=abc`)
+  }, `${RECIPE}?utm_source=share`)
   await screen.getByRole('button', '料理を登録').tap()
   await screen.getByRole('textbox', '料理名(リンクがあれば、あとでもよい)').fill('わたしの豚こま')
   await screen.getByRole('button', 'コピーしたリンクで登録').tap()
@@ -75,7 +72,7 @@ test('読めた下書きは空の欄にだけ入る', { session: 'owner' }, asyn
     timeout: 15000,
   })
   await expect(screen.getByRole('textbox', '料理名(リンクがあれば、あとでもよい)')).toHaveValue('わたしの豚こま')
-  await expect(screen.getByRole('textbox', '作り方')).toHaveValue('【やみつき豚こま】#簡単レシピ\n材料(2人分)\n豚こま 200g')
+  await expect(screen.getByRole('textbox', '作り方')).toHaveValue('1. 豚こまを炒める\n2. たれを絡める')
   await app.screenshot('05-draft-fills-empty-fields-only')
 })
 

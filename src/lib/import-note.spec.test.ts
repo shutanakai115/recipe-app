@@ -20,12 +20,12 @@ const RECIPE: DishDraft = {
   memo: '1. 切る',
   imageUrl: 'https://og-image.cookpad.com/global/jp/recipe/22453438?t=1796480621',
 }
-const CAPTION: DishDraft = {
+const NO_INGREDIENTS: DishDraft = {
   ...EMPTY_DRAFT,
-  name: '【やみつき豚こま】',
-  referenceUrl: 'https://www.instagram.com/p/C0jOLXxuNT8/',
-  memo: '【やみつき豚こま】#簡単レシピ\n豚こま 200g',
-  imageUrl: 'https://scontent.cdninstagram.com/v/t51/a.jpg',
+  name: 'れんこんのきんぴら',
+  referenceUrl: 'https://www.sirogohan.com/recipe/renkon/',
+  memo: '1. 切る\n2. 炒める',
+  imageUrl: 'https://www.sirogohan.com/img/renkon.jpg',
 }
 
 const empty: DraftState = {
@@ -74,19 +74,19 @@ describe('振る舞い(B)', () => {
     })
   })
 
-  test('B-004: インスタのキャプションから材料を読めなかったときは、材料が読めなかったと言い、クックパッドの話はしない', () => {
-    expect(importNote(CAPTION, empty, true)).toEqual({
+  test('B-004: 材料の無いページは、材料が読めなかったと言い、クックパッドの話はしない', () => {
+    expect(importNote(NO_INGREDIENTS, empty, true)).toEqual({
       text: 'リンクから料理名・写真・作り方を入れました。材料はこのページから読めませんでした',
       filled: true,
     })
   })
 
   test('B-005: ページに写真のアドレスがあって取れなかったときは、写真をどちらの文にも出さない。アドレスが無ければ読めなかった欄に出す', () => {
-    expect(importNote(CAPTION, empty, false)?.text).toBe('リンクから料理名・作り方を入れました。材料はこのページから読めませんでした')
-    expect(importNote({ ...CAPTION, imageUrl: null }, { ...empty, ingredientCount: 1 }, true)?.text).toBe(
+    expect(importNote(NO_INGREDIENTS, empty, false)?.text).toBe('リンクから料理名・作り方を入れました。材料はこのページから読めませんでした')
+    expect(importNote({ ...NO_INGREDIENTS, imageUrl: null }, { ...empty, ingredientCount: 1 }, true)?.text).toBe(
       'リンクから料理名・作り方を入れました。写真はこのページから読めませんでした',
     )
-    expect(importNote(CAPTION, { ...full, hasPhoto: true }, true)).toBeNull()
+    expect(importNote(NO_INGREDIENTS, { ...full, hasPhoto: true }, true)).toBeNull()
   })
 
   test('B-006: 空白だけの料理名・作り方は、空の欄とみなす', () => {
