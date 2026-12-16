@@ -7,7 +7,7 @@ import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import type { Tag } from '~/lib/tags'
 import { finishProgress, mealStatus, sameMeal } from '~/lib/meals'
 import type { LogEntry, MealEntry, Member, PlanEntry } from '~/worker/queries'
-import { client, errorMessage, getDays, getMe, getMealsToAsk, getTags, send, showNotice } from '../api'
+import { client, errorMessage, getDays, getMe, getMealsToAsk, getTags, lastAnswer, send, showNotice } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { Calendar } from '../components/Calendar'
 import { Icon } from '../components/Icon'
@@ -90,7 +90,7 @@ export function HomePage() {
 const mealLabel = (slot: MealSlot | null) => (slot ? MEAL_SLOT_NAMES[slot] : '時間なし')
 
 function AskCards(props: { today: string }) {
-  const data = createMemo(() => getMealsToAsk(props.today))
+  const data = createMemo(() => getMealsToAsk(props.today), lastAnswer(getMealsToAsk, props.today))
   const [answering, setAnswering] = createSignal<ReturnType<typeof asks>[number] | null>(null)
   const [finishing, setFinishing] = createSignal<{ id: string; title: string } | null>(null)
   const asks = () => data().ask
@@ -151,8 +151,8 @@ const planOf = (item: DayItem) => (item.kind === 'plan' ? item.plan : null)
 const logOf = (item: DayItem) => (item.kind === 'log' ? item.log : null)
 
 function DayCards(props: { day: string; today: string; onPlace: () => void }) {
-  const data = createMemo(() => getDays(monthOf(props.day)))
-  const tags = createMemo(() => getTags())
+  const data = createMemo(() => getDays(monthOf(props.day)), lastAnswer(getDays, monthOf(props.day)))
+  const tags = createMemo(() => getTags(), lastAnswer(getTags))
   const items = (): (DayItem & { meal: MealSlot | null })[] => [
     ...data()
       .plans.filter((p) => p.plannedOn === props.day)
@@ -243,7 +243,7 @@ function MealFooter(props: {
   dishIds: string[]
   members: Member[]
 }) {
-  const me = createMemo(() => getMe())
+  const me = createMemo(() => getMe(), lastAnswer(getMe))
   const [sheet, setSheet] = createSignal<'start' | 'finish' | 'add' | null>(null)
   const status = () => mealStatus(props.day, props.meal !== null, props.today)
   const active = () => props.members.filter((m) => !m.archived)
@@ -431,7 +431,7 @@ function ClosedPlanCard(props: { plan: PlanEntry }) {
 }
 
 function LogCard(props: { log: LogEntry; members: Member[]; tags: Tag[] }) {
-  const me = createMemo(() => getMe())
+  const me = createMemo(() => getMe(), lastAnswer(getMe))
   const [reacting, setReacting] = createSignal(false)
   const mine = () =>
     props.log.reactions.some((r) => r.memberId === me().session.memberId) ||
