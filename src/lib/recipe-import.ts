@@ -121,7 +121,6 @@ function ogImage(html: string, base: string): string | null {
   return null
 }
 
-// Kurashiru keeps an 800px rendition of its 400px Recipe image in the same folder and names that one in og:image
 // Kurashiru's Recipe JSON-LD image is a 400px `_square_normal` thumbnail; its og:image is the 800px `_square_large`
 const prefersOgImage = (pageUrl: string) => /(^|\.)kurashiru\.com$/.test(new URL(pageUrl).hostname)
 
