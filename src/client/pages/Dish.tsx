@@ -15,7 +15,7 @@ import { LogPhotoActions, PhotoThumb } from '../components/Photo'
 import { PlanRow } from '../components/PlanRow'
 import { PickDaySheet } from '../components/PickDaySheet'
 import { MyReactionSheet } from '../components/ReactionSheet'
-import { LikedCount, TagChip } from '../components/Tags'
+import { TagChip } from '../components/Tags'
 import type { LogEntry } from '~/worker/queries'
 
 export function DishPage() {
@@ -24,7 +24,6 @@ export function DishPage() {
   const today = todayInJapan()
   const dish = () => data().dish
   const tags = createMemo(() => getTags())
-  const tagOf = (id: string) => tags().tags.find((t) => t.id === id)
 
   const [planning, setPlanning] = createSignal(false)
   const [reactingTo, setReactingTo] = createSignal<LogEntry | null>(null)
@@ -75,7 +74,9 @@ export function DishPage() {
         </h1>
         <Show when={dish().tagIds.length > 0}>
           <div class="-mt-2 mb-3 flex flex-wrap gap-1" data-course-tags>
-            <For each={dish().tagIds}>{(id) => <Show when={tagOf(id)}>{(tag) => <TagChip tag={tag()} />}</Show>}</For>
+            <For keyed={(t) => t.id} each={tags().tags.filter((t) => dish().tagIds.includes(t.id))}>
+              {(tag) => <TagChip tag={tag()} />}
+            </For>
           </div>
         </Show>
 
@@ -87,11 +88,7 @@ export function DishPage() {
           )}
         </Show>
 
-        <section class="mb-4 grid grid-cols-3 gap-2 rounded-xl border border-stone-200 bg-white p-3 text-center">
-          <div>
-            <p class="text-xs text-stone-500">好評</p>
-            <LikedCount liked={dish().liked} class="text-lg font-semibold" />
-          </div>
+        <section class="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-stone-200 bg-white p-3 text-center">
           <div>
             <p class="text-xs text-stone-500">作った回数</p>
             <p class="text-lg font-semibold">{dish().count}回</p>
@@ -103,9 +100,9 @@ export function DishPage() {
             </p>
           </div>
           <Show when={dish().reactions.length > 0}>
-            <div class="col-span-3 flex flex-wrap justify-center gap-1 border-t border-stone-100 pt-2" data-dish-reactions>
-              <For keyed={(r) => r.tagId} each={dish().reactions}>
-                {(r) => <Show when={tagOf(r().tagId)}>{(tag) => <TagChip tag={tag()} count={r().count} />}</Show>}
+            <div class="col-span-2 flex flex-wrap justify-center gap-1 border-t border-stone-100 pt-2" data-dish-reactions>
+              <For keyed={(t) => t.id} each={tags().tags.filter((t) => dish().reactions.some((r) => r.tagId === t.id))}>
+                {(tag) => <TagChip tag={tag()} count={dish().reactions.find((r) => r.tagId === tag().id)?.count} />}
               </For>
             </div>
           </Show>

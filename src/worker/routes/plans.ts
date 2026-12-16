@@ -16,7 +16,6 @@ import {
   suggestDishes,
 } from '~/lib/plans'
 import {
-  defaultMealTagId,
   dishIdByName,
   ensureDish,
   householdServings,
@@ -24,7 +23,6 @@ import {
   listDishSummaries,
   listPlans,
   listTags,
-  ownsTags,
 } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
@@ -64,16 +62,13 @@ export const planRoutes = new Hono<AppEnv>()
     const input = c.req.valid('json')
     const { householdId } = c.var.auth
     const db = getDb()
-    if (input.mealTagId && !(await ownsTags(db, householdId, 'meal', [input.mealTagId]))) {
-      return fail(c, 400, '時間が見つかりません')
-    }
     const planId = crypto.randomUUID()
     const plan = {
       id: planId,
       householdId,
       plannedOn: input.plannedOn,
       servings: input.servings ?? householdServings(householdId),
-      mealTagId: input.mealTagId === undefined ? defaultMealTagId(householdId) : input.mealTagId,
+      meal: input.meal,
     }
     if ('id' in input.dish) {
       const [dish] = await db
@@ -95,9 +90,6 @@ export const planRoutes = new Hono<AppEnv>()
     const { householdId } = c.var.auth
     const owned = and(eq(mealPlans.id, c.req.param('id')), eq(mealPlans.householdId, householdId))
     const db = getDb()
-    if (patch.mealTagId && !(await ownsTags(db, householdId, 'meal', [patch.mealTagId]))) {
-      return fail(c, 400, '時間が見つかりません')
-    }
     const updated =
       Object.keys(patch).length > 0
         ? await db.update(mealPlans).set(patch).where(owned).returning({ id: mealPlans.id })

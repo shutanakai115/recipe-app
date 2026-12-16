@@ -6,7 +6,8 @@ node_modules
 .DS_Store
 .claude/*
 !.claude/settings.json
+!.claude/skills/
 .stryker-tmp/
 .e2e/*
 !.e2e/cache/
-
+evidence/

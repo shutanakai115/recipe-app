@@ -27,6 +27,7 @@ export function IngredientReadSheet(props: {
   const [text, setText] = createSignal(initial.text)
   const [reading, setReading] = createSignal(false)
   const [note, setNote] = createSignal<string | null>(null)
+  const [usedUp, setUsedUp] = createSignal(false)
 
   const read = async () => {
     if (reading() || !text().trim()) return
@@ -35,6 +36,7 @@ export function IngredientReadSheet(props: {
     const result = await splitIngredientText(text(), askIngredientModel)
     setReading(false)
     if (!result.ok) {
+      setUsedUp(result.reason === 'dayLimit')
       return setNote(FAILURE_NOTES[result.reason])
     }
     if (result.ingredients.length === 0) return setNote('材料が見つかりませんでした。材料のところが入っているか確かめてください')
@@ -80,12 +82,12 @@ export function IngredientReadSheet(props: {
         >
           <button
             type="button"
-            disabled={!text().trim()}
+            disabled={!text().trim() || usedUp()}
             class="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 font-semibold text-white active:bg-brand-600 disabled:bg-stone-300"
             onClick={() => void read()}
           >
             <Icon name="sparkles" class="size-4" />
-            {note() ? 'もう一度読み取る' : 'AI で読み取る'}
+            {usedUp() ? '今日はもう AI で読めません' : note() ? 'もう一度読み取る' : 'AI で読み取る'}
           </button>
         </Show>
       </div>

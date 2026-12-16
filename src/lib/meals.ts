@@ -1,10 +1,11 @@
 import { daysBetween } from './dates'
+import type { MealSlot } from './meal-slots'
 import type { Permission } from './members'
 import { ASK_DAYS } from './plans'
 
-export type MealKey = { date: string; mealTagId: string | null }
+export type MealKey = { date: string; meal: MealSlot }
 
-export const sameMeal = (a: MealKey, b: MealKey) => a.date === b.date && a.mealTagId === b.mealTagId
+export const sameMeal = (a: MealKey, b: MealKey) => a.date === b.date && a.meal === b.meal
 
 export type MealStatus = 'later' | 'open' | 'eating'
 
@@ -34,14 +35,14 @@ export function finishProgress(activeMemberIds: string[], finishedBy: string[]) 
 
 const askable = (date: string, today: string) => date < today && daysBetween(date, today) <= ASK_DAYS
 
-export function mealsToAsk<P extends { plannedOn: string; mealTagId: string | null; outcome: string | null }>(
+export function mealsToAsk<P extends { plannedOn: string; meal: MealSlot; outcome: string | null }>(
   plans: P[],
   started: MealKey[],
   today: string,
 ): (MealKey & { plans: P[] })[] {
   const groups: (MealKey & { plans: P[] })[] = []
   for (const plan of plans) {
-    const key = { date: plan.plannedOn, mealTagId: plan.mealTagId }
+    const key = { date: plan.plannedOn, meal: plan.meal }
     if (plan.outcome !== null || !askable(key.date, today) || started.some((m) => sameMeal(m, key))) continue
     const group = groups.find((g) => sameMeal(g, key))
     if (group) group.plans.push(plan)

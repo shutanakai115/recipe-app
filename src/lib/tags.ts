@@ -1,24 +1,51 @@
 import type { Validation } from './log-input'
 
-export const TAG_KINDS = ['reaction', 'course', 'meal'] as const
+export const TAG_KINDS = ['course', 'reaction'] as const
 export type TagKind = (typeof TAG_KINDS)[number]
 
-export type Tag = { id: string; kind: TagKind; name: string }
+export const TAG_KIND_LABELS: Record<TagKind, string> = { course: '品目', reaction: '反応' }
 
-export const TAG_KIND_LABELS: Record<TagKind, string> = { reaction: '反応', course: '品目', meal: '時間' }
+export const DEFAULT_TAGS = {
+  reaction: [
+    { key: 'best', name: '最高' },
+    { key: 'repeat', name: 'リピあり' },
+    { key: 'dislike', name: '苦手' },
+    { key: 'failed', name: '失敗' },
+    { key: 'retry', name: 'リベンジ' },
+    { key: 'microwave', name: 'レンジでラクチン' },
+    { key: 'soso', name: 'soso' },
+  ],
+  course: [
+    { key: 'staple', name: '主食' },
+    { key: 'main', name: '主菜' },
+    { key: 'side', name: '副菜' },
+    { key: 'soup', name: '汁物' },
+    { key: 'dessert', name: 'デザート' },
+  ],
+} as const satisfies Record<TagKind, readonly { key: string; name: string }[]>
 
-export const DEFAULT_TAGS: Record<TagKind, string[]> = {
-  reaction: ['最高', 'リピあり', '苦手', '失敗', 'リベンジ', 'レンジでラクチン', 'soso'],
-  course: ['主食', '主菜', '副菜', '汁物', 'デザート'],
-  meal: ['朝食', '昼食', '間食', '夕食', '夜食'],
+export type TagKey = (typeof DEFAULT_TAGS)[TagKind][number]['key']
+
+export type Tag = { id: string; kind: TagKind; name: string; key: TagKey | null }
+
+export const canDeleteTag = (tag: Pick<Tag, 'key'>) => tag.key === null
+
+const kindRank = (tag: Pick<Tag, 'kind'>) => TAG_KINDS.indexOf(tag.kind)
+
+export const groupByKind = <T extends Pick<Tag, 'kind'>>(tags: T[]): T[] => tags.toSorted((a, b) => kindRank(a) - kindRank(b))
+
+const defaultRank = (tag: Pick<Tag, 'kind' | 'key'>) => {
+  const at = DEFAULT_TAGS[tag.kind].findIndex((t) => t.key === tag.key)
+  return at === -1 ? Number.POSITIVE_INFINITY : at
 }
 
-export const canAddTags = (kind: TagKind) => kind !== 'meal'
-export const canDeleteTag = (tag: Pick<Tag, 'kind' | 'name'>) => tag.kind !== 'meal' && !DEFAULT_TAGS[tag.kind].includes(tag.name)
+export function orderTags<T extends Pick<Tag, 'kind' | 'key'> & { createdAt: number }>(tags: T[]): T[] {
+  return groupByKind(tags.toSorted((a, b) => defaultRank(a) - defaultRank(b) || a.createdAt - b.createdAt))
+}
 
-export const LIKED_TAG_NAMES = ['リピあり', '最高']
-export const DISLIKED_TAG_NAME = '苦手'
-export const DEFAULT_MEAL_NAME = '夕食'
+const LIKED_TAG_KEYS: readonly (TagKey | null)[] = ['best', 'repeat']
+export const isLikedTag = (tag: Pick<Tag, 'key'>) => LIKED_TAG_KEYS.includes(tag.key)
+export const isDislikedTag = (tag: Pick<Tag, 'key'>) => tag.key === 'dislike'
 
 export const TAG_NAME_MAX = 19
 
@@ -28,7 +55,6 @@ export function parseTagInput(raw: unknown): Validation<TagInput> {
   const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const kind = TAG_KINDS.find((k) => k === data.kind)
   if (!kind) return { ok: false, error: 'タグの種類が読めませんでした' }
-  if (!canAddTags(kind)) return { ok: false, error: '時間のタグは足せません' }
   const name = typeof data.name === 'string' ? data.name.replace(/\s+/g, ' ').trim() : ''
   if (!name) return { ok: false, error: 'タグの名前を入れてください' }
   if (name.length > TAG_NAME_MAX) return { ok: false, error: `タグは${TAG_NAME_MAX}文字までです` }
