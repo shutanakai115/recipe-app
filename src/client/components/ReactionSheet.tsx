@@ -20,7 +20,7 @@ export function ReactionFields(props: {
 }) {
   return (
     <>
-      <TagPicker kind="reaction" multiple selected={props.tagIds} onChange={props.onTags} label={`${props.who}の反応`} />
+      <TagPicker kind="reaction" selected={props.tagIds} onChange={props.onTags} label={`${props.who}の反応`} />
       <label class="flex flex-col gap-1">
         <span class="text-sm font-medium text-stone-600">{props.commentLabel ?? `${props.who}のコメント`}</span>
         <textarea

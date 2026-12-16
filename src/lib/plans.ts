@@ -1,5 +1,6 @@
 import { daysBetween, isIsoDate } from './dates'
 import { type Validation, parseDishName } from './log-input'
+import { DEFAULT_MEAL_SLOT, type MealSlot, parseMealSlot } from './meal-slots'
 
 export const SUGGEST_MIN_DAYS = 14
 export const SUGGEST_PLAN_GAP = 7
@@ -55,19 +56,15 @@ export function parseServings(raw: unknown): Validation<number> {
   return { ok: true, value: raw as number }
 }
 
-export type SavePlanInput = { plannedOn: string; dishId?: string; name?: string; servings?: number; mealTagId?: string }
+export type SavePlanInput = { plannedOn: string; dishId?: string; name?: string; servings?: number; meal?: MealSlot }
 
 export type ValidPlan = {
   plannedOn: string
   dish: { id: string } | { name: string }
   servings: number | null
-  mealTagId: string | undefined
+  meal: MealSlot
 }
 
-const parseMealTagId = (raw: unknown): Validation<string | undefined> =>
-  raw === undefined || (typeof raw === 'string' && raw !== '')
-    ? { ok: true, value: raw }
-    : { ok: false, error: '時間を選んでください' }
 
 export function parsePlanInput(raw: unknown): Validation<ValidPlan> {
   if (!isRecord(raw)) return { ok: false, error: '入力が読めませんでした' }
@@ -79,17 +76,17 @@ export function parsePlanInput(raw: unknown): Validation<ValidPlan> {
     if (!name.ok) return name
     dish = { name: name.value }
   }
-  const mealTagId = parseMealTagId(raw.mealTagId)
-  if (!mealTagId.ok) return mealTagId
+  const meal = raw.meal === undefined ? ({ ok: true, value: DEFAULT_MEAL_SLOT } as const) : parseMealSlot(raw.meal)
+  if (!meal.ok) return meal
   if (raw.servings === undefined) {
-    return { ok: true, value: { plannedOn: raw.plannedOn, dish, servings: null, mealTagId: mealTagId.value } }
+    return { ok: true, value: { plannedOn: raw.plannedOn, dish, servings: null, meal: meal.value } }
   }
   const servings = parseServings(raw.servings)
   if (!servings.ok) return servings
-  return { ok: true, value: { plannedOn: raw.plannedOn, dish, servings: servings.value, mealTagId: mealTagId.value } }
+  return { ok: true, value: { plannedOn: raw.plannedOn, dish, servings: servings.value, meal: meal.value } }
 }
 
-export type PlanPatch = { plannedOn?: string; servings?: number; mealTagId?: string }
+export type PlanPatch = { plannedOn?: string; servings?: number; meal?: MealSlot }
 
 export function parsePlanPatch(raw: unknown): Validation<PlanPatch> {
   if (!isRecord(raw)) return { ok: false, error: '入力が読めませんでした' }
@@ -103,10 +100,10 @@ export function parsePlanPatch(raw: unknown): Validation<PlanPatch> {
     if (!servings.ok) return servings
     patch.servings = servings.value
   }
-  if ('mealTagId' in raw) {
-    const mealTagId = parseMealTagId(raw.mealTagId ?? null)
-    if (!mealTagId.ok) return mealTagId
-    patch.mealTagId = mealTagId.value
+  if ('meal' in raw) {
+    const meal = parseMealSlot(raw.meal)
+    if (!meal.ok) return meal
+    patch.meal = meal.value
   }
   return { ok: true, value: patch }
 }
