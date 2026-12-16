@@ -1,4 +1,5 @@
 import { revalidate, useNavigate } from '@solidjs/router'
+import type { JSX } from '@solidjs/web'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { dishLabel } from '~/lib/dishes'
 import { type MuseRow, musePrompt, readMuseCsv } from '~/lib/muse-csv'
@@ -102,9 +103,21 @@ function AskMuse(props: {
   }
 
   return (
-    <div class="flex flex-col gap-6">
-      <section class="flex flex-col gap-2">
-        <h2 class="font-bold">1. Muse に頼む</h2>
+    <div class="flex flex-col gap-4">
+      <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-medium text-stone-500" aria-label="取り込みの流れ">
+        <For each={FLOW}>
+          {(step, i) => (
+            <li class="flex items-center gap-1.5">
+              <Show when={i() > 0}>
+                <Icon name="chevronRight" class="size-3 text-stone-400" />
+              </Show>
+              {step}
+            </li>
+          )}
+        </For>
+      </ol>
+
+      <Step number={1} title="Muse に CSV を作ってもらう">
         <p class="text-sm text-stone-600">
           Meta の AI の Muse に、インスタで保存したリールの料理を CSV にしてもらいます。先に Muse とインスタをつないでおいてください。
         </p>
@@ -117,13 +130,12 @@ function AskMuse(props: {
             onInput={(e) => props.onCollection(e.currentTarget.value)}
           />
         </label>
-        <textarea readonly rows={6} aria-label="Muse に頼む文" class={[inputClass, 'text-sm text-stone-600']} value={prompt()} />
-        <CopyButton text={prompt()} label="頼む文をコピー" class="w-full" />
+        <PromptPreview text={prompt()} />
+        <CopyButton text={prompt()} label="頼む文をコピー" class="w-full" accent />
         <p class="text-sm text-stone-600">Muse のアプリか、インスタの DM の Muse に貼って送ってください。</p>
-      </section>
+      </Step>
 
-      <section class="flex flex-col gap-2">
-        <h2 class="font-bold">2. Muse の答えを貼る</h2>
+      <Step number={2} title="Muse の答えを貼る">
         <textarea
           rows={6}
           aria-label="Muse の答え"
@@ -160,7 +172,41 @@ function AskMuse(props: {
         >
           {reading() ? '読んでいます…' : '読む'}
         </button>
-      </section>
+      </Step>
+    </div>
+  )
+}
+
+const FLOW = ['Muse で CSV を作る', '貼る', '選んで取り込む']
+
+function Step(props: { number: number; title: string; children: JSX.Element }) {
+  return (
+    <section class="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4" aria-label={props.title}>
+      <h2 class="flex items-center gap-2 font-bold">
+        <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-pink-600 text-sm text-white">{props.number}</span>
+        {props.title}
+      </h2>
+      {props.children}
+    </section>
+  )
+}
+
+function PromptPreview(props: { text: string }) {
+  const [open, setOpen] = createSignal(false)
+  return (
+    <div class="rounded-xl bg-stone-50 px-3 py-2.5">
+      <p aria-label="Muse に頼む文" class={['whitespace-pre-wrap text-sm text-stone-600', !open() && 'line-clamp-2']}>
+        {props.text}
+      </p>
+      <button
+        type="button"
+        class="mt-1 flex min-h-9 items-center gap-0.5 text-sm font-medium text-pink-700"
+        aria-expanded={open() ? "true" : "false"}
+        onClick={() => void setOpen(!open())}
+      >
+        {open() ? 'たたむ' : '全文を見る'}
+        <Icon name="chevronDown" class={open() ? 'size-4 rotate-180' : 'size-4'} />
+      </button>
     </div>
   )
 }

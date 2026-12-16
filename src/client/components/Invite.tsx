@@ -1,5 +1,6 @@
 import qrcode from 'qrcode-generator'
 import { Show, createMemo, createSignal } from 'solid-js'
+import { Icon } from './Icon'
 
 export function QrCode(props: { text: string; label: string }) {
   const qr = createMemo(() => {
@@ -28,7 +29,7 @@ export function QrCode(props: { text: string; label: string }) {
   )
 }
 
-export function CopyButton(props: { text: string; label: string; class?: string }) {
+export function CopyButton(props: { text: string; label: string; class?: string; accent?: boolean }) {
   const [copied, setCopied] = createSignal(false)
   const [failed, setFailed] = createSignal(false)
   const copy = async () => {
@@ -46,11 +47,16 @@ export function CopyButton(props: { text: string; label: string; class?: string 
       <button
         type="button"
         class={[
-          'min-h-11 rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 active:bg-stone-100',
+          props.accent
+            ? 'flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50 px-4 font-semibold text-pink-700 active:bg-pink-100'
+            : 'min-h-11 rounded-lg border border-stone-300 bg-white px-4 text-sm font-medium text-stone-700 active:bg-stone-100',
           props.class,
         ]}
         onClick={copy}
       >
+        <Show when={props.accent && copied()}>
+          <Icon name="check" class="size-4" />
+        </Show>
         {copied() ? 'コピーしました' : props.label}
       </button>
       <Show when={failed()}>
