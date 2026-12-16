@@ -4,6 +4,7 @@ import { dishLabel } from '~/lib/dishes'
 import { type NewDishStart, newDishStart } from '~/lib/form-draft'
 import { client, send } from '../api'
 import { Title } from '../components/Boundary'
+import { BulkImportLink } from '../components/BulkImportLink'
 import { DishForm } from '../components/DishForm'
 import { Icon } from '../components/Icon'
 import { PickDay } from '../components/PickDaySheet'
@@ -47,28 +48,31 @@ export function NewDishFlow(props: { sharedUrl: string; onFinish: (to: string) =
       fallback={
         <Show when={start()} keyed>
           {(form) => (
-            <DishForm
-              initial={form.fields}
-              initialPhoto={form.photo}
-              importInitialLink={!form.restored}
-              pasteLabel="コピーしたリンクで登録"
-              onOpenRegistered={(id) => props.onFinish(`/dishes/${encodeURIComponent(id)}`)}
-              onChange={(snapshot) => void saveNewDishDraft(snapshot)}
-              onClear={form.restored ? () => setStart(newDishStart(null, '')) : undefined}
-              submitLabel="登録する"
-              onSubmit={async (dish, photo) => {
-                const result = await send(() => client.api.dishes.$post({ json: dish }))
-                const photoError =
-                  photo.kind === 'new'
-                    ? await uploadDishPhoto(result.id, photo.photo, null).then(
-                        () => false,
-                        () => true,
-                      )
-                    : false
-                void clearNewDishDraft()
-                setSaved({ id: result.id, name: dish.name?.trim() ?? '', photoError })
-              }}
-            />
+            <div class="flex flex-col gap-4">
+              <BulkImportLink onOpen={props.onFinish} />
+              <DishForm
+                initial={form.fields}
+                initialPhoto={form.photo}
+                importInitialLink={!form.restored}
+                pasteLabel="コピーしたリンクで登録"
+                onOpenRegistered={(id) => props.onFinish(`/dishes/${encodeURIComponent(id)}`)}
+                onChange={(snapshot) => void saveNewDishDraft(snapshot)}
+                onClear={form.restored ? () => setStart(newDishStart(null, '')) : undefined}
+                submitLabel="登録する"
+                onSubmit={async (dish, photo) => {
+                  const result = await send(() => client.api.dishes.$post({ json: dish }))
+                  const photoError =
+                    photo.kind === 'new'
+                      ? await uploadDishPhoto(result.id, photo.photo, null).then(
+                          () => false,
+                          () => true,
+                        )
+                      : false
+                  void clearNewDishDraft()
+                  setSaved({ id: result.id, name: dish.name?.trim() ?? '', photoError })
+                }}
+              />
+            </div>
           )}
         </Show>
       }
