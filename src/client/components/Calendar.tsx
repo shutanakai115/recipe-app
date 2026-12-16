@@ -1,10 +1,10 @@
 import { Calendar as MonthCalendar, CalendarDay, CalendarGrid, CalendarWeekday, CalendarWeekdays, CalendarWeeks } from '@ui-sdk/solid/calendar'
-import { For, Show, createEffect, createMemo } from 'solid-js'
+import { For, Show, createEffect, createMemo, untrack } from 'solid-js'
 import { type CalendarView, addMonths, formatMonth, monthOf, weekDates, weekStart } from '~/lib/calendar'
 import { addDays, formatDay } from '~/lib/dates'
 import { photoUrl } from '~/lib/photos'
 import type { LogEntry, PlanEntry } from '~/worker/queries'
-import { getDays } from '../api'
+import { getDays, lastAnswer } from '../api'
 import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
 import { Icon } from './Icon'
@@ -214,7 +214,12 @@ export function Calendar(props: {
 }
 
 function useDays(months: () => string[]) {
-  const data = createMemo(() => Promise.all([...new Set(months())].map((m) => getDays(m))))
+  const unique = () => [...new Set(months())]
+  const seen = untrack(unique).map((m) => lastAnswer(getDays, m))
+  const data = createMemo(
+    () => Promise.all(unique().map((m) => getDays(m))),
+    seen.every((s) => s !== undefined) ? { loadingValue: seen.map((s) => s.loadingValue) } : undefined,
+  )
   const logsByDay = createMemo(() => groupByDay(data().flatMap((d) => d.logs), (l) => l.cookedOn))
   const plansByDay = createMemo(() => groupByDay(data().flatMap((d) => d.plans), (p) => p.plannedOn))
   return { logsByDay, plansByDay }

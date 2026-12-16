@@ -72,7 +72,26 @@ export function showNotice(message: string) {
   noticeTimer = setTimeout(() => setNotice(null), 5000)
 }
 
-export const getMe = query(() => call(client.api.me.$get()), 'me')
+const answers = new Map<string, unknown>()
+
+function remembered<A extends unknown[], T>(fn: (...args: A) => Promise<T>, name: string) {
+  const q = query(async (...args: A) => {
+    const value = await fn(...args)
+    answers.set(q.keyFor(...args), value)
+    return value
+  }, name)
+  return q
+}
+
+export function lastAnswer<A extends unknown[], T>(
+  q: ((...args: A) => Promise<T>) & { keyFor: (...args: A) => string },
+  ...args: A
+): { loadingValue: T } | undefined {
+  const key = q.keyFor(...args)
+  return answers.has(key) ? { loadingValue: answers.get(key) as T } : undefined
+}
+
+export const getMe = remembered(() => call(client.api.me.$get()), 'me')
 
 export const getDishes = query(
   (search: DishesSearch) => call(client.api.dishes.$get({ query: search })),
@@ -84,7 +103,7 @@ export const getDish = query(
   'dish',
 )
 
-export const getDays = query(
+export const getDays = remembered(
   (month: string) => call(client.api.days.$get({ query: { month } })),
   'days',
 )
@@ -99,7 +118,7 @@ export const getPlan = query(
   'plan',
 )
 
-export const getMealsToAsk = query(
+export const getMealsToAsk = remembered(
   (date: string) => call(client.api.meals['to-ask'].$get({ query: { date } })),
   'meals-to-ask',
 )
@@ -109,7 +128,7 @@ export const getMeal = query(
   'meal',
 )
 
-export const getTags = query(() => call(client.api.tags.$get()), 'tags')
+export const getTags = remembered(() => call(client.api.tags.$get()), 'tags')
 
 export const getShopping = query(() => call(client.api.shopping.$get()), 'shopping')
 
@@ -149,6 +168,7 @@ export type InvitePreview = Awaited<ReturnType<typeof lookupInviteCode>>
 
 export async function clearOfflineCaches() {
   query.clear()
+  answers.clear()
   forgetMarks()
   if (!('caches' in window)) return
   await Promise.all(['api', 'photos'].map((name) => caches.delete(name).catch(() => false)))
