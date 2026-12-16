@@ -22,12 +22,12 @@ const og = (tags: Record<string, string>) =>
     .join('')}</head><body></body></html>`
 
 const REEL = 'https://www.instagram.com/reel/C1abc/'
-const COOKPAD = 'https://cookpad.com/jp/recipes/25653415'
-const COOKPAD_CARD = 'https://og-image.cookpad.com/global/jp/recipe/25653415?t=1795233187'
-const PREMIUM_NAME = 'レンジで簡単！プロ級白だしカルボナーラ'
+const COOKPAD = 'https://cookpad.com/jp/recipes/00000002'
+const COOKPAD_CARD = 'https://og-image.cookpad.com/global/jp/recipe/00000002?t=1700000000'
+const PREMIUM_NAME = 'レンジで作る白だしクリームパスタ'
 const premiumHtml = og({
-  'og:title': `${PREMIUM_NAME} by アイミ｜ラクうま幸せごはん`,
-  'og:description': `「${PREMIUM_NAME}」の作り方。レンジだけで簡単に作れる絶品カルボナーラです。`,
+  'og:title': `${PREMIUM_NAME} by ためし太郎｜かんたん台所`,
+  'og:description': `「${PREMIUM_NAME}」の作り方。レンジだけで作るためしのパスタです。`,
   'og:image': COOKPAD_CARD,
   'og:url': COOKPAD,
 })
@@ -84,13 +84,13 @@ describe('振る舞い(B)', () => {
 
   test('B-010: Recipe の無いページは、クックパッドのレシピ(/jp/recipes/番号)のときだけ og から読む', () => {
     expect(readLinkPage(premiumHtml, COOKPAD)?.name).toBe(PREMIUM_NAME)
-    expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/recipes/25653415-renji')?.name).toBe(PREMIUM_NAME)
+    expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/recipes/00000002-renji')?.name).toBe(PREMIUM_NAME)
     expect(readLinkPage(premiumHtml, 'https://www.instagram.com/p/C1abc/')).toBeNull()
     expect(readLinkPage(premiumHtml, 'https://www.sirogohan.com/recipe/x/')).toBeNull()
     expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/rl/%E8%82%89')).toBeNull()
     expect(readLinkPage(premiumHtml, 'https://cookpad.com/jp/recipes/new')).toBeNull()
     expect(readLinkPage(premiumHtml, 'https://cookpad.com/uk/jp/recipes/1')).toBeNull()
-    expect(readLinkPage(premiumHtml, 'https://example.com/jp/recipes/25653415')).toBeNull()
+    expect(readLinkPage(premiumHtml, 'https://example.com/jp/recipes/00000002')).toBeNull()
   })
 
   test('B-038: インスタの投稿・リールはページを取りに行かない。ほかのリンクは取りに行く', () => {
@@ -277,7 +277,7 @@ describe('振る舞い(B)', () => {
   })
 
   test('B-036: クックパッドのタイトルから料理名が取れなければ名前は空。公開のアドレスでない画像は使わない。名前も写真も無ければ何も入れない', () => {
-    expect(readLinkPage(og({ 'og:title': ' by アイミ', 'og:image': COOKPAD_CARD }), COOKPAD)).toMatchObject({
+    expect(readLinkPage(og({ 'og:title': ' by ためし太郎', 'og:image': COOKPAD_CARD }), COOKPAD)).toMatchObject({
       name: null,
       imageUrl: COOKPAD_CARD,
     })
