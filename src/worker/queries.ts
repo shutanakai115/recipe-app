@@ -71,28 +71,26 @@ const planOfLog = alias(mealPlans, 'plan_of_log')
 
 export async function listLogs(db: Db, householdId: string, where?: SQL): Promise<LogEntry[]> {
   const inHousehold = and(eq(dishes.householdId, householdId), where)
-  const logs = await db
-    .select({
-      id: cookLogs.id,
-      dishId: cookLogs.dishId,
-      dishName: dishes.name,
-      referenceUrl: dishes.referenceUrl,
-      cookedOn: cookLogs.cookedOn,
-      comment: cookLogs.comment,
-      photoKey: cookLogs.photoKey,
-      meal: sql<MealSlot | null>`case when ${meals.id} is null then ${planOfLog.meal} else ${meals.meal} end`,
-      mealId: cookLogs.mealId,
-      planned: sql<boolean>`${planOfLog.id} is not null`.mapWith(Boolean),
-    })
-    .from(cookLogs)
-    .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
-    .leftJoin(planOfLog, eq(planOfLog.cookLogId, cookLogs.id))
-    .leftJoin(meals, eq(meals.id, cookLogs.mealId))
-    .where(inHousehold)
-    .orderBy(desc(cookLogs.cookedOn), desc(cookLogs.createdAt))
-  if (logs.length === 0) return []
-
-  const [reactions, comments, cooks] = await Promise.all([
+  const [logs, reactions, comments, cooks] = await Promise.all([
+    db
+      .select({
+        id: cookLogs.id,
+        dishId: cookLogs.dishId,
+        dishName: dishes.name,
+        referenceUrl: dishes.referenceUrl,
+        cookedOn: cookLogs.cookedOn,
+        comment: cookLogs.comment,
+        photoKey: cookLogs.photoKey,
+        meal: sql<MealSlot | null>`case when ${meals.id} is null then ${planOfLog.meal} else ${meals.meal} end`,
+        mealId: cookLogs.mealId,
+        planned: sql<boolean>`${planOfLog.id} is not null`.mapWith(Boolean),
+      })
+      .from(cookLogs)
+      .innerJoin(dishes, eq(dishes.id, cookLogs.dishId))
+      .leftJoin(planOfLog, eq(planOfLog.cookLogId, cookLogs.id))
+      .leftJoin(meals, eq(meals.id, cookLogs.mealId))
+      .where(inHousehold)
+      .orderBy(desc(cookLogs.cookedOn), desc(cookLogs.createdAt)),
     db
       .select({ logId: logReactions.logId, memberId: logReactions.memberId, tagId: logReactions.tagId })
       .from(logReactions)
