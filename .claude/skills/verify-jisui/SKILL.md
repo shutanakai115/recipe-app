@@ -23,7 +23,7 @@ description: じすいログ(献立 PWA、Vite + Solid + Hono on Workers)を手�
    node <base>/scripts/invite.ts   # → /join?t=<token>
    ```
 
-3. `mcp__e2e__open_session {path: "<2の出力>"}`。e2e が `e2e.config.ts` の `iphone`(390×844)で vite を空いているポートに立てる。返事に `App: http://127.0.0.1:<port>/` が出れば立っている。
+3. `mcp__e2e__open_session {config: "<worktree の絶対パス>/e2e.config.ts", target: "iphone", path: "<2の出力>"}`。e2e が `iphone`(390×844)で vite を空いているポートに立てる。返事に `App: http://127.0.0.1:<port>/` が出れば立っている。`config` は省かない。e2e の MCP サーバーは Claude を起動したフォルダ(多くは main のチェックアウト)で立っていて、省くとそこの設定で main のコードと D1 が立ち上がる。返事の `config` の行が自分の worktree になっていることを確かめる。
 4. 招待で「わたし」(持ち主)として入る。`/` に着き、タブ「予定」が見えれば使える状態:
 
    ```js
