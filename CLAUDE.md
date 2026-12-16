@@ -27,7 +27,7 @@
 
 ## 4. 確かめる
 
-完了: `pnpm typecheck`・`pnpm test`・`pnpm spec:all` が通り、`pnpm spec:doc` で `SPEC.md` を作り直してあり、画面は iPhone 幅で実際に操作してある。
+完了: `pnpm typecheck`・`pnpm test`・`pnpm spec:all` が通り、`pnpm spec:doc` で `SPEC.md` を作り直してあり、画面は iPhone 幅で実際に操作してある(`.claude/skills/verify-jisui/` の手順で、証拠は `evidence/` に残す)。
 
 ## 今あるコード
 
@@ -36,3 +36,5 @@
 ## コメント
 
 コードと名前で言えることはコードで言う。基準は comment-sicko で、`pstack:no-comments` で点検する。コメントに残すのは、こちらで変えられない外の事実だけ。ライブラリの公開されていない内部、SQLite・D1・ブラウザの振る舞い、Stryker の除外とその理由、drizzle の `--> statement-breakpoint` がそれにあたる。残すコメントは英語の1行で書く(読み手はエージェント)。UI の文言とテスト名(`B-001: ...`)は日本語のまま。
+
+End-to-end tests use e2e; read .claude/skills/e2e/SKILL.md before writing or running one.
