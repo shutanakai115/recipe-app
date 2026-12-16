@@ -1,5 +1,5 @@
 import { Errored, For, Loading, Show, createMemo, createSignal, onSettled, untrack } from 'solid-js'
-import { type DishDraft, EMPTY_DRAFT, fillDraft, findRegistered } from '~/lib/dish-draft'
+import { type DishDraft, EMPTY_DRAFT, fillDraft, findRegistered, photoCrop } from '~/lib/dish-draft'
 import { type DishRequest, dishLabel } from '~/lib/dishes'
 import { type Ingredient, type IngredientRow, ingredientToRow, rowsToIngredients } from '~/lib/ingredients'
 import { linkFromText, normalizeLink } from '~/lib/link'
@@ -151,7 +151,9 @@ export function DishForm(props: {
     const { filled, imageUrl } = draft ? applyDraft(draft) : { filled: [], imageUrl: undefined }
     if (imageUrl) {
       const image = await importImage(imageUrl)
-      const resized = image ? await resizePhoto(image).catch(() => null) : null
+      const resized = image
+        ? await resizePhoto(image, (width, height) => photoCrop(imageUrl, width, height)).catch(() => null)
+        : null
       if (resized && lastTried === target && photoEmpty()) {
         setNewPhoto(resized)
         filled.push('写真')

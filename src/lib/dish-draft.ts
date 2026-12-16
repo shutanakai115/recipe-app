@@ -144,3 +144,12 @@ export function findRegistered(dishes: RegisteredDish[], link: string, name: str
     })
     .map(({ id, name }) => ({ id, name }))
 }
+
+export type CropRect = { x: number; y: number; size: number }
+
+// Cookpad's og-image is a 1200x628 share card: the dish photo fills the left square, the title and author the right
+export function photoCrop(imageUrl: string, width: number, height: number): CropRect | null {
+  if (publicHttpUrl(imageUrl)?.hostname !== 'og-image.cookpad.com' || width <= height * 1.5) return null
+  const inset = Math.round(height * 0.05)
+  return { x: inset, y: inset, size: height - inset * 2 }
+}

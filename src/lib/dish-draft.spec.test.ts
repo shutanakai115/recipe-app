@@ -9,6 +9,7 @@ import {
   completeDraft,
   fillDraft,
   findRegistered,
+  photoCrop,
   readInstagramPage,
   readLinkPage,
 } from './dish-draft'
@@ -326,6 +327,23 @@ describe('振る舞い(B)', () => {
     expect(findRegistered(dishes, '', '')).toEqual([])
     expect(findRegistered([{ id: 'x', name: 'a', referenceUrl: 'https://a.example/' }], 'https://b.example/', 'a')).toEqual([])
   })
+
+  test('B-031: クックパッドの共有カード(横長)は、料理の写真がある左の正方形だけを使う', () => {
+    const card = 'https://og-image.cookpad.com/global/jp/recipe/22453438?t=1796480621'
+    expect(photoCrop(card, 1200, 628)).toEqual({ x: 31, y: 31, size: 566 })
+    expect(photoCrop(card, 943, 628)).toEqual({ x: 31, y: 31, size: 566 })
+  })
+
+  test('B-032: クックパッドの画像でも横長でなければ(カードの作りが変わったら)切らない', () => {
+    expect(photoCrop('https://og-image.cookpad.com/x', 942, 628)).toBeNull()
+    expect(photoCrop('https://og-image.cookpad.com/x', 628, 628)).toBeNull()
+  })
+
+  test('B-033: ほかのサイトの画像・アドレスでない文字は切らない', () => {
+    expect(photoCrop('https://video.kurashiru.com/a.jpg', 1200, 628)).toBeNull()
+    expect(photoCrop('https://img.og-image.cookpad.com/x', 1200, 628)).toBeNull()
+    expect(photoCrop('og-image.cookpad.com', 1200, 628)).toBeNull()
+  })
 })
 
 const run = { seed: 20261216, numRuns: 500 }
@@ -358,6 +376,19 @@ const registered = fc.array(
 )
 
 describe('プロパティ(P)', () => {
+  test('P-004: 切るときの正方形は、いつも画像の内側に収まる', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 4000 }), fc.integer({ min: 1, max: 4000 }), (width, height) => {
+        const crop = photoCrop('https://og-image.cookpad.com/x', width, height)
+        if (!crop) return
+        expect(crop.x).toBeGreaterThanOrEqual(0)
+        expect(crop.x + crop.size).toBeLessThanOrEqual(width)
+        expect(crop.y + crop.size).toBeLessThanOrEqual(height)
+      }),
+      run,
+    )
+  })
+
   test('P-001: 利用者が書いた欄は、どの下書きを入れても書き換えない', () => {
     fc.assert(
       fc.property(state, draft, (s, d) => {
