@@ -4,7 +4,7 @@ import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
 import { photoUrl } from '~/lib/photos'
-import { client, getDish, getTags, send } from '../api'
+import { client, getDish, getMe, getTags, send } from '../api'
 import { canGoBackInApp } from '../back'
 import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
@@ -24,6 +24,7 @@ export function DishPage() {
   const today = todayInJapan()
   const dish = () => data().dish
   const tags = createMemo(() => getTags())
+  const me = createMemo(() => getMe())
 
   const [planning, setPlanning] = createSignal(false)
   const [reactingTo, setReactingTo] = createSignal<LogEntry | null>(null)
@@ -188,8 +189,8 @@ export function DishPage() {
                     </Show>
                     <div class="min-w-0 flex-1">
                       <p class="text-sm font-medium">{formatDay(log().cookedOn)}</p>
-                      <LogReactions log={log()} members={data().members} tags={tags().tags} />
-                      <LogCooks cooks={log().cooks} members={data().members} />
+                      <LogReactions log={log()} members={me().members} tags={tags().tags} />
+                      <LogCooks cooks={log().cooks} members={me().members} />
                       <button
                         type="button"
                         class="-ml-3 min-h-11 rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"

@@ -15,7 +15,6 @@ import {
   keepBoughtShares,
   listLogs,
   listMeals,
-  listMembers,
   listPlans,
   ownsTags,
 } from '../queries'
@@ -162,13 +161,12 @@ export const mealRoutes = new Hono<AppEnv>()
     const { householdId } = c.var.auth
     const db = getDb()
     const id = c.req.param('id')
-    const [[meal], logs, memberList] = await Promise.all([
+    const [[meal], logs] = await Promise.all([
       listMeals(db, householdId, eq(meals.id, id)),
       listLogs(db, householdId, eq(cookLogs.mealId, id)),
-      listMembers(db, householdId),
     ])
     if (!meal) return fail(c, 404, NOT_FOUND)
-    return c.json({ meal, logs, members: memberList }, 200)
+    return c.json({ meal, logs }, 200)
   })
   .post('/', jsonBody<StartMealRequest, ValidStart>(parseStart), async (c) => {
     const input = c.req.valid('json')
