@@ -7,7 +7,7 @@ description: じすいログ(献立 PWA、Vite + Solid + Hono on Workers)を手�
 
 画面を動かす道具は e2e。歩き方・テストの形・`run_code`・録画の細部は `.claude/skills/e2e/` の `mcp` と `writing-tests` を読む。ここに書くのは、じすいログ固有のことだけ。
 
-作業は自分の worktree の根で行う。D1(`.wrangler/state`)もアプリのポートも worktree ごとに別なので、ほかのタブとはぶつからない。下の `<base>` は、このスキルを読み込んだときに出る Base directory(このファイルのあるフォルダ)。
+作業は自分の worktree の根で行う。D1(`.cloudflare/state`)もアプリのポートも worktree ごとに別なので、ほかのタブとはぶつからない。下の `<base>` は、このスキルを読み込んだときに出る Base directory(このファイルのあるフォルダ)。
 
 ## 起動
 
@@ -62,7 +62,7 @@ NG が出たら、その行に書いてある直し方に従う。`open_session`
 - D1 を読む(読むだけ):
 
   ```bash
-  WRANGLER_HIDE_BANNER=true pnpm exec wrangler d1 execute DB --local --json --command "SELECT ..."
+  node scripts/d1-local.ts "SELECT ..."
   ```
 
 - 動画は頼まれたときだけ撮る。`start_recording {name: "<題>"}` → 操作 → `stop_recording`。動画は `.e2e/videos/` にできるので、`evidence/<日付>-<題>/` にコピーする。
