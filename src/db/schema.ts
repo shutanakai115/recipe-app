@@ -9,7 +9,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import type { MealSlot } from '../lib/meal-slots.ts'
-import type { TagKind } from '../lib/tags.ts'
+import type { TagKey, TagKind } from '../lib/tags.ts'
 
 const createdAt = () =>
   integer('created_at')
@@ -126,9 +126,13 @@ export const tags = sqliteTable(
       .references(() => households.id, { onDelete: 'cascade' }),
     kind: text('kind').$type<TagKind>().notNull(),
     name: text('name').notNull(),
+    key: text('key').$type<TagKey>(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('tags_household_kind_name_unique').on(t.householdId, t.kind, t.name)],
+  (t) => [
+    uniqueIndex('tags_household_kind_name_unique').on(t.householdId, t.kind, t.name),
+    uniqueIndex('tags_household_key_unique').on(t.householdId, t.key),
+  ],
 )
 
 export const dishTags = sqliteTable(

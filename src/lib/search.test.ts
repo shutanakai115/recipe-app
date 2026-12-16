@@ -42,11 +42,11 @@ describe('言葉とタグで料理を絞る', () => {
 
 describe('タグの候補', () => {
   const tags: (Tag & { uses: number })[] = [
-    { id: 'fav', kind: 'reaction', name: 'お気に入り', uses: 3 },
-    { id: 'again', kind: 'reaction', name: 'また食べたい', uses: 5 },
-    { id: 'main', kind: 'course', name: '主菜', uses: 5 },
-    { id: 'dessert', kind: 'course', name: 'デザート', uses: 0 },
-    { id: 'sweet', kind: 'course', name: 'あまいデザート', uses: 1 },
+    { id: 'fav', kind: 'reaction', name: 'お気に入り', key: 'best', uses: 3 },
+    { id: 'again', kind: 'reaction', name: 'また食べたい', key: 'repeat', uses: 5 },
+    { id: 'main', kind: 'course', name: '主菜', key: 'main', uses: 5 },
+    { id: 'dessert', kind: 'course', name: 'デザート', key: 'dessert', uses: 0 },
+    { id: 'sweet', kind: 'course', name: 'あまいデザート', key: null, uses: 1 },
   ]
 
   test('検索欄に打った文字を含むタグを、頭が合う物から出す。選んだタグは出さない', () => {

@@ -197,11 +197,11 @@ const lines: string[] = [
 ]
 
 const tagIds = new Map<string, string>()
-TAG_KINDS.flatMap((kind) => DEFAULT_TAGS[kind].map((name) => ({ kind, name }))).forEach(({ kind, name }, i) => {
+TAG_KINDS.flatMap((kind) => DEFAULT_TAGS[kind].map(({ key, name }) => ({ kind, key, name }))).forEach(({ kind, key, name }, i) => {
   const id = `t_demo_${kind}_${i + 1}`
   tagIds.set(`${kind}:${name}`, id)
   lines.push(
-    `INSERT INTO tags (id, household_id, kind, name) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(kind)}, ${q(name)});`,
+    `INSERT INTO tags (id, household_id, kind, name, key) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(kind)}, ${q(name)}, ${q(key)});`,
   )
 })
 const tagId = (kind: TagKind, name: string) => {
