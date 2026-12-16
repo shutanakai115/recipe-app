@@ -232,19 +232,21 @@ export function DishForm(props: {
 
   return (
     <form class="flex flex-col gap-5" onSubmit={submit}>
-      <div class="flex flex-col gap-1">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-sm font-medium text-stone-600">参考リンク</span>
-          <Show when={props.onClear}>
-            <button
-              type="button"
-              class="-my-2 min-h-11 rounded-lg px-3 text-sm text-stone-500 active:bg-stone-100"
-              onClick={() => props.onClear?.()}
-            >
-              クリア
-            </button>
-          </Show>
+      <Show when={props.onClear}>
+        <div class="flex items-center justify-between gap-2 rounded-xl bg-brand-50 py-1 pl-3 pr-1 text-sm text-brand-700">
+          <span class="font-medium">前の続きです</span>
+          <button
+            type="button"
+            class="min-h-11 rounded-lg px-3 font-semibold active:bg-brand-100"
+            onClick={() => props.onClear?.()}
+          >
+            クリア
+          </button>
         </div>
+      </Show>
+
+      <div class="flex flex-col gap-1">
+        <span class="text-sm font-medium text-stone-600">参考リンク</span>
         <button
           type="button"
           class="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-brand-500 bg-brand-50 font-semibold text-brand-700 active:bg-brand-100"

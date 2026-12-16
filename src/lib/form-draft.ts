@@ -81,8 +81,11 @@ const linkKey = (raw: string) => {
   return link.ok ? link.url : raw
 }
 
+const hasContent = <P>({ fields, photo }: SavedDraft<P>) =>
+  photo !== null || isDirty(blankFields(), { ...fields, photo: { kind: 'keep' } })
+
 export function newDishStart<P>(saved: SavedDraft<P> | null, sharedUrl: string): NewDishStart<P> {
-  if (saved && (!sharedUrl || linkKey(sharedUrl) === linkKey(saved.fields.referenceUrl))) {
+  if (saved && hasContent(saved) && (!sharedUrl || linkKey(sharedUrl) === linkKey(saved.fields.referenceUrl))) {
     return { ...saved, restored: true }
   }
   return { fields: blankFields(sharedUrl), photo: null, restored: false }

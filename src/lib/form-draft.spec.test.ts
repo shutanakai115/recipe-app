@@ -171,6 +171,14 @@ describe('振る舞い(B)', () => {
     const initial = { ...fieldsFromDish(dish), tagIds: ['t-main', 't-quick'] }
     expect(isDirty(initial, snapshot({ ...initial, tagIds: ['t-quick', 't-main'] }))).toBe(false)
   })
+
+  test('B-012: 何も打たずに閉じた打ちかけは前の続きとして出さず、空の欄から始まる(写真だけでも選んであれば前の続き)', () => {
+    const blank = newDishStart(null, '')
+    expect(reopen(blankFields())).toEqual(blank)
+    expect(reopen({ ...blankFields(), servingsTouched: true })).toEqual(blank)
+    expect(reopen(blankFields(), { kind: 'new', photo: PHOTO })).toEqual({ fields: blankFields(), photo: PHOTO, restored: true })
+    expect(reopen({ ...blankFields(), name: '親' }).restored).toBe(true)
+  })
 })
 
 const LINKS = [POST, `${POST}?igsh=abc`, COOKPAD, `${COOKPAD}?utm_source=share`, 'https://example.com/a', 'あとで探す', '']
@@ -196,9 +204,11 @@ const sameLink = (a: string, b: string) => {
 const run = { seed: 20261217, numRuns: 500 }
 
 describe('プロパティ(P)', () => {
-  test('P-001: どんな中身の打ちかけでも、残して読み直すと同じ欄と写真に戻る', () => {
+  test('P-001: 何か打ってある打ちかけなら、どんな中身でも、残して読み直すと同じ欄と写真に戻る', () => {
     fc.assert(
       fc.property(fields, photo, (f, p) => {
+        const nothingTyped = JSON.stringify({ ...f, servingsTouched: false }) === JSON.stringify(blankFields())
+        fc.pre(p.kind === 'new' || !nothingTyped)
         expect(reopen(f, p)).toEqual({ fields: f, photo: p.kind === 'new' ? p.photo : null, restored: true })
       }),
       run,
