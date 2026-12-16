@@ -1,6 +1,5 @@
 import { DISH_NAME_MAX } from './dishes'
 import { decodeEntities } from './html-text'
-import { type Ask, INGREDIENT_TEXT_MAX, readIngredientText } from './ingredient-reading'
 import { INGREDIENTS_MAX, INGREDIENT_NAME_MAX, type Ingredient, parseIngredientText } from './ingredients'
 import { classifyLink, normalizeLink } from './link'
 import { publicHttpUrl, readRecipePage } from './recipe-import'
@@ -18,9 +17,7 @@ export type DishDraft = {
   missingReason: MissingReason | null
 }
 
-export type IngredientSource = { from: 'lines' | 'caption'; text: string }
-
-export type PageDraft = Omit<DishDraft, 'ingredients'> & { ingredientSource: IngredientSource | null }
+export type PageDraft = Omit<DishDraft, 'ingredients'> & { ingredientLines: string | null }
 
 export const EMPTY_DRAFT: DishDraft = {
   name: null,
@@ -42,38 +39,11 @@ function ogContent(html: string, property: string): string | null {
   return null
 }
 
-// Instagram's og text reads `… on Instagram: "<caption>"` or `123 likes, … : "<caption>".`
-function caption(text: string | null): string | null {
-  const start = text?.indexOf(': "') ?? -1
-  return start < 0 ? null : text!.slice(start + 3, text!.lastIndexOf('"')).trim() || null
-}
-
 const cappedName = (text: string) => text.trim().slice(0, DISH_NAME_MAX).trim() || null
-
-function nameFrom(text: string): string | null {
-  return cappedName(text.split('\n')[0]!.replace(/#\S+/g, ''))
-}
 
 function ogImageUrl(html: string): string | null {
   const image = ogContent(html, 'og:image')
   return image ? (publicHttpUrl(image)?.toString() ?? null) : null
-}
-
-export function readInstagramPage(html: string, pageUrl: string): PageDraft | null {
-  const text = caption(ogContent(html, 'og:description')) ?? caption(ogContent(html, 'og:title'))
-  const imageUrl = ogImageUrl(html)
-  if (!text && !imageUrl) return null
-  const link = normalizeLink(pageUrl)
-  return {
-    name: text && nameFrom(text),
-    referenceUrl: link.ok ? link.url : null,
-    tagIds: [],
-    servings: null,
-    ingredientSource: text ? { from: 'caption', text } : null,
-    memo: text,
-    imageUrl,
-    missingReason: null,
-  }
 }
 
 // Cookpad's og:title reads `<dish> by <author>`; the author's part may hold `｜<blog name>`.
@@ -93,7 +63,7 @@ function readCookpadPage(html: string, pageUrl: string): PageDraft | null {
     referenceUrl: link.ok ? link.url : null,
     tagIds: [],
     servings: null,
-    ingredientSource: null,
+    ingredientLines: null,
     memo: null,
     imageUrl,
     missingReason: 'cookpad-without-recipe',
@@ -102,25 +72,18 @@ function readCookpadPage(html: string, pageUrl: string): PageDraft | null {
 
 const COOKPAD_RECIPE_PATH = /^\/jp\/recipes\/\d/
 
+// Logged-out requests to Instagram get a script-only page with no og tags or caption
+export const fetchesLinkPage = (url: string) => !classifyLink(url).kind.startsWith('instagram-')
+
 export function readLinkPage(html: string, pageUrl: string): PageDraft | null {
   const recipe = readRecipePage(html, pageUrl)
   if (recipe) return recipe
-  const { kind } = classifyLink(pageUrl)
-  if (kind.startsWith('instagram-')) return readInstagramPage(html, pageUrl)
-  if (kind === 'cookpad' && COOKPAD_RECIPE_PATH.test(new URL(pageUrl).pathname)) return readCookpadPage(html, pageUrl)
+  if (classifyLink(pageUrl).kind === 'cookpad' && COOKPAD_RECIPE_PATH.test(new URL(pageUrl).pathname)) return readCookpadPage(html, pageUrl)
   return null
 }
 
-async function ingredientsFrom(source: IngredientSource | null, ask: Ask | null): Promise<Ingredient[]> {
-  if (source === null) return []
-  if (source.from === 'lines') return parseIngredientText(source.text)
-  if (!ask || source.text.length > INGREDIENT_TEXT_MAX) return []
-  const read = await readIngredientText(source.text, ask)
-  return read.ok ? read.ingredients : []
-}
-
-export async function completeDraft({ ingredientSource, ...page }: PageDraft, ask: Ask | null): Promise<DishDraft> {
-  const ingredients = await ingredientsFrom(ingredientSource, ask)
+export function completeDraft({ ingredientLines, ...page }: PageDraft): DishDraft {
+  const ingredients = ingredientLines ? parseIngredientText(ingredientLines) : []
   return {
     ...page,
     ingredients: ingredients.slice(0, INGREDIENTS_MAX).map((i) => ({ ...i, name: i.name.slice(0, INGREDIENT_NAME_MAX) })),
