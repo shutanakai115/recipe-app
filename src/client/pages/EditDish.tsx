@@ -93,14 +93,14 @@ export function EditDishPage() {
         <AlertDialogContent class="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-white p-5 shadow-xl outline-none">
           <AlertDialogTitle class="text-lg font-bold">変更を保存していません</AlertDialogTitle>
           <div class="flex flex-col gap-2">
+            <AlertDialogClose class="min-h-12 rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700">
+              編集を続ける
+            </AlertDialogClose>
             <AlertDialogClose
               value="discard"
-              class="min-h-12 rounded-xl bg-red-600 font-semibold text-white active:bg-red-700"
+              class="min-h-12 rounded-xl border border-stone-300 font-semibold text-red-700 active:bg-red-50"
             >
               変更を捨てて戻る
-            </AlertDialogClose>
-            <AlertDialogClose class="min-h-12 rounded-xl border border-stone-300 font-semibold text-stone-700 active:bg-stone-50">
-              編集を続ける
             </AlertDialogClose>
           </div>
         </AlertDialogContent>
