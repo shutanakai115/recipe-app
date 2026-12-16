@@ -2,6 +2,7 @@ import { test } from '@e2e-dev/web'
 import { expect } from 'e2e'
 
 const NAME_FIELD = '料理名(リンクがあれば、あとでもよい)'
+const EDIT_URL = '/dishes/d_demo_10/edit'
 
 test('打ちかけの料理名は、シートを閉じて開き直しても残っている', { session: 'owner' }, async ({ app, screen }) => {
   const sheet = screen.getByRole('dialog', '料理を登録')
@@ -71,4 +72,44 @@ test('登録したあとに開くと、空の欄から始まる', { session: 'ow
   await expect(sheet.getByRole('textbox', NAME_FIELD)).toHaveValue('')
   await expect(sheet.getByRole('textbox', NAME_FIELD)).toBeInViewport({ ratio: 1 })
   await app.screenshot('05-after-register-empty')
+})
+
+test('料理名を変えて「もどる」を押すと確かめが出て、「編集を続ける」なら編集画面に残る', { session: 'owner' }, async ({ app, screen, browser }) => {
+  const confirm = screen.getByRole('alertdialog', '変更を保存していません')
+  await app.open(EDIT_URL)
+  await screen.getByRole('textbox', NAME_FIELD).fill('回鍋肉(味噌多め)')
+
+  await screen.getByRole('link', 'もどる').tap()
+  await confirm.waitFor()
+  await app.screenshot('06-leave-confirmation')
+  await confirm.getByRole('button', '編集を続ける').tap()
+
+  await expect(confirm).toBeHidden()
+  await expect(browser).toHaveURL(EDIT_URL)
+  await expect(screen.getByRole('textbox', NAME_FIELD)).toHaveValue('回鍋肉(味噌多め)')
+  await app.screenshot('07-kept-editing')
+})
+
+test('料理名を変えて「もどる」から「変更を捨てて戻る」を押すと、保存せずに料理の画面に戻る', { session: 'owner' }, async ({ app, screen, browser }) => {
+  const confirm = screen.getByRole('alertdialog', '変更を保存していません')
+  await app.open(EDIT_URL)
+  await screen.getByRole('textbox', NAME_FIELD).fill('回鍋肉(捨てる変更)')
+  await screen.getByRole('link', 'もどる').tap()
+
+  await confirm.getByRole('button', '変更を捨てて戻る').tap()
+
+  await expect(browser).toHaveURL('/dishes/d_demo_10')
+  await expect(screen.getByRole('heading', '回鍋肉')).toBeVisible()
+  await app.screenshot('08-discarded-and-left')
+})
+
+test('何も変えずに「もどる」を押すと、聞かずに料理の画面に戻る', { session: 'owner' }, async ({ app, screen, browser }) => {
+  await app.open(EDIT_URL)
+  await screen.getByRole('textbox', NAME_FIELD).waitFor()
+
+  await screen.getByRole('link', 'もどる').tap()
+
+  await expect(browser).toHaveURL('/dishes/d_demo_10')
+  await expect(screen.getByRole('alertdialog')).toHaveCount(0)
+  await app.screenshot('09-unchanged-left-without-asking')
 })
