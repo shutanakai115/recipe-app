@@ -85,6 +85,8 @@ export function HomePage() {
       <Show when={placing()}>
         <PlaceDishSheet date={day()} onClose={() => setPlacing(false)} />
       </Show>
+
+      <div aria-hidden="true" class="crt-screen fixed inset-0 z-10 mx-auto max-w-xl" />
     </main>
   )
 }
