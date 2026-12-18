@@ -2,8 +2,8 @@ import { For, Show } from 'solid-js'
 import { frequentTags, tagCandidates } from '~/lib/search'
 import { groupByKind } from '~/lib/tags'
 import type { TagEntry } from '~/worker/queries'
-import { Icon } from './Icon'
 import { TagButton } from './Tags'
+import { TextInput } from './TextInput'
 
 export function DishFinder(props: {
   tags: TagEntry[]
@@ -24,18 +24,15 @@ export function DishFinder(props: {
 
   return (
     <div class="flex flex-col gap-2" data-dish-finder>
-      <div class="relative">
-        <Icon name="search" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
-        <input
-          type="search"
-          aria-label="料理をさがす"
-          placeholder={props.placeholder}
-          autocomplete="off"
-          class="w-full rounded-xl border border-stone-300 bg-white py-2.5 pl-9 pr-3 text-base outline-none focus:border-brand-500"
-          value={props.text}
-          onInput={(e) => props.onText(e.currentTarget.value)}
-        />
-      </div>
+      <TextInput
+        icon="search"
+        type="search"
+        aria-label="料理をさがす"
+        placeholder={props.placeholder}
+        autocomplete="off"
+        value={props.text}
+        onValueChange={(value) => props.onText(value)}
+      />
       <Show when={candidates().length > 0}>
         <div class="flex flex-wrap gap-2" role="group" aria-label="タグの候補" data-tag-candidates>
           <For keyed={(t) => t.id} each={candidates()}>
