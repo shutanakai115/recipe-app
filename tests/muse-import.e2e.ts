@@ -34,7 +34,7 @@ const test = base.extend<{ cleanDishes: void }>({
 describe('インスタの保存からまとめて取り込む', { session: 'owner' }, () => {
   test.beforeEach(async ({ app, screen }) => {
     await app.open('/dishes')
-    await screen.getByRole('button', '料理を登録').tap()
+    await screen.getByRole('main').getByRole('link', '料理を登録').tap()
     await screen.getByRole('link', 'インスタの保存からまとめて取り込む').tap()
     await screen.getByRole('textbox', 'Muse の答え').fill(ANSWER)
     await screen.getByRole('button', '読む').tap()

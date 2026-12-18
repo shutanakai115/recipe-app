@@ -19,11 +19,11 @@ test('コピーしたインスタのリンクで登録し、同じリンクを�
 
   await app.open('/dishes')
   await clip(`${REEL}?igsh=MWZ4dHd5b2x4eHh6cQ==&utm_source=ig_web_copy_link`)
-  await screen.getByRole('button', '料理を登録').tap()
+  await screen.getByRole('main').getByRole('link', '料理を登録').tap()
   await app.screenshot('01-sheet-open')
   await screen.getByRole('button', 'コピーしたリンクで登録').tap()
   await expect(screen.getByRole('textbox', '参考リンク')).toHaveValue(REEL)
-  await expect(screen.getByRole('dialog', '料理を登録').getByText('Instagram リール')).toBeVisible()
+  await expect(screen.getByRole('main').getByText('Instagram リール')).toBeVisible()
   await expect(screen.getByText(/このリンクからは料理名や写真を読めませんでした/)).toBeVisible({ timeout: 15000 })
   await app.screenshot('02-pasted-reel-nothing-read')
   await screen.getByRole('button', '登録する').tap()
@@ -33,7 +33,7 @@ test('コピーしたインスタのリンクで登録し、同じリンクを�
 
   await app.open('/dishes')
   await clip(`${REEL}?igsh=another`)
-  await screen.getByRole('button', '料理を登録').tap()
+  await screen.getByRole('main').getByRole('link', '料理を登録').tap()
   await screen.getByRole('button', 'コピーしたリンクで登録').tap()
   const note = screen.getByRole('link', 'もう登録してあります: 名前なし')
   await expect(note).toBeVisible({ timeout: 15000 })
@@ -65,7 +65,7 @@ test('読めた下書きは空の欄にだけ入る', { session: 'owner' }, asyn
     Object.defineProperty(navigator.clipboard, 'readText', { configurable: true, value: async () => t })
     return null
   }, `${RECIPE}?utm_source=share`)
-  await screen.getByRole('button', '料理を登録').tap()
+  await screen.getByRole('main').getByRole('link', '料理を登録').tap()
   await screen.getByRole('textbox', '料理名(リンクがあれば、あとでもよい)').fill('わたしの豚こま')
   await screen.getByRole('button', 'コピーしたリンクで登録').tap()
   await expect(screen.getByText('リンクから作り方を入れました。写真・材料はこのページから読めませんでした')).toBeVisible({
@@ -102,7 +102,7 @@ test('クックパッドの Recipe の無いレシピは、料理名と写真を
     Object.defineProperty(navigator.clipboard, 'readText', { configurable: true, value: async () => t })
     return null
   }, `${COOKPAD}?utm_source=share`)
-  await screen.getByRole('button', '料理を登録').tap()
+  await screen.getByRole('main').getByRole('link', '料理を登録').tap()
   await screen.getByRole('button', 'コピーしたリンクで登録').tap()
   await expect(
     screen.getByText(

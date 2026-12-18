@@ -13,7 +13,7 @@ test('B-003: 設定のタグ一覧で、最初からあるタグには消すボ�
 
 test('献立に追加すると、好評の料理がおすすめに出る', { session: 'owner' }, async ({ app, screen }) => {
   await app.open('/')
-  await screen.getByRole('button', '献立に追加').tap()
+  await screen.getByRole('main').getByRole('button', '献立に追加').tap()
 
   await expect(screen.getByRole('region', 'おすすめ').getByRole('button').first()).toBeVisible()
 })
