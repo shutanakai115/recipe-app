@@ -13,14 +13,8 @@
   "src/client/back.ts": [
     "_depth is an undocumented field @solidjs/router writes into history.state"
   ],
-  "src/client/components/Calendar.tsx": [
-    "Browsers still fire click when a pointer drag ends"
-  ],
   "src/client/components/Icon.tsx": [
     "Paths traced from Lucide (ISC license)"
-  ],
-  "src/client/components/InstallGuide.tsx": [
-    "iOS home-screen apps do not share cookies with Safari"
   ],
   "src/client/components/Photo.tsx": [
     "No capture attribute, so iOS offers both camera and photo library"
@@ -35,12 +29,10 @@
     "requestAnimationFrame may not fire while a View Transition holds rendering"
   ],
   "src/client/photo-upload.ts": [
-    "<img> decoding applies EXIF orientation, so portrait photos draw upright",
-    "Canvas downscaling straight from a large image looks coarser than from the shrunk one"
+    "<img> decoding applies EXIF orientation, so portrait photos draw upright"
   ],
   "src/client/pwa.ts": [
-    "Chrome-only beforeinstallprompt event; not in TypeScript's DOM lib",
-    "beforeinstallprompt fires once right after load"
+    "Chrome-only beforeinstallprompt event; not in TypeScript's DOM lib"
   ],
   "src/client/sync.ts": [
     "Solid 2 signals return the previous value until flush",
@@ -52,11 +44,7 @@
   "src/db/schema.ts": [
     "iOS home-screen PWAs do not share cookies with Safari, so a link cannot sign them in"
   ],
-  "src/lib/dates.ts": [
-    "SSR and the browser must agree on this date for hydration, so it uses JST."
-  ],
   "src/lib/dish-draft.ts": [
-    "Cookpad's og:title reads `<dish> by <author>`; the author's part may hold `｜<blog name>`.",
     "Logged-out requests to Instagram get a script-only page with no og tags or caption",
     "Cookpad's og-image is a 1200x628 share card: the dish photo fills the left square, the title and author the right"
   ],
@@ -65,7 +53,6 @@
     "Stryker disable next-line ConditionalExpression: flatMap on a non-array throws, and the catch below returns [] too"
   ],
   "src/lib/install.ts": [
-    "iOS home-screen web apps keep cookies separate from Safari.",
     "iPadOS Safari sends a Macintosh user agent; only touch points tell it apart.",
     "Other iOS browsers add CriOS/FxiOS/EdgiOS; in-app browsers omit Safari/."
   ],
@@ -82,16 +69,9 @@
   ],
   "src/worker/queries.ts": [
     "drizzle renders the outer dishes.id without its table name in a correlated subquery",
-    "drizzle cannot emit the partial index's WHERE on the conflict target, so ignore all conflicts",
-    "D1 allows at most 100 bound parameters per statement"
-  ],
-  "src/worker/routes/dishes.ts": [
-    "D1 rejects a statement that binds more than 100 values"
+    "drizzle cannot emit the partial index's WHERE on the conflict target, so ignore all conflicts"
   ],
   "src/worker/routes/recipe-import.ts": [
     "Browsers taint a canvas drawn from a cross-origin image, so the client cannot read it"
-  ],
-  "vite.config.ts": [
-    "CI has no Cloudflare login; there the AI binding stays local and every call fails"
   ]
 }

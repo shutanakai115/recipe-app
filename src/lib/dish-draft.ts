@@ -46,7 +46,6 @@ function ogImageUrl(html: string): string | null {
   return image ? (publicHttpUrl(image)?.toString() ?? null) : null
 }
 
-// Cookpad's og:title reads `<dish> by <author>`; the author's part may hold `｜<blog name>`.
 function cookpadName(title: string): string {
   const by = title.lastIndexOf(' by ')
   return by >= 0 ? title.slice(0, by) : title.split('｜')[0]!

@@ -339,7 +339,6 @@ export async function keepBoughtShares(db: Db, householdId: string, planId: stri
   return chunkRows(items).map((chunk) => db.insert(shoppingItems).values(chunk))
 }
 
-// D1 allows at most 100 bound parameters per statement
 export const D1_MAX_PARAMS = 100
 
 export function chunkRows<T extends Record<string, unknown>>(rows: T[]): T[][] {

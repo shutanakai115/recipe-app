@@ -116,8 +116,7 @@ export function Calendar(props: {
     void snap(-width + current.dx, dir)
   }
 
-  // Browsers still fire click when a pointer drag ends
-  const swallow = (el: HTMLDivElement) => {
+  const swallowClickAfterDrag = (el: HTMLDivElement) => {
     viewport = el
     el.addEventListener(
       'click',
@@ -181,7 +180,7 @@ export function Calendar(props: {
       </div>
 
       <div
-        ref={swallow}
+        ref={swallowClickAfterDrag}
         class="-mx-4 touch-pan-y overflow-hidden select-none"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
