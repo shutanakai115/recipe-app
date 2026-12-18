@@ -66,6 +66,20 @@ export default defineConfig({
               expiration: { maxEntries: 500, maxAgeSeconds: 365 * 24 * 60 * 60 },
             },
           },
+          {
+            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'font-css' },
+          },
+          {
+            urlPattern: ({ url }) => url.origin === 'https://fonts.gstatic.com',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'font-files',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 300, maxAgeSeconds: 365 * 24 * 60 * 60 },
+            },
+          },
         ],
       },
     }).map((plugin) => ({

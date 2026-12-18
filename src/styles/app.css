@@ -1,6 +1,38 @@
 @import 'tailwindcss';
 
+@theme static {
+  --palette-ink: #2a1d15;
+  --palette-paper: #f7ecd8;
+  --palette-card: #fffaf0;
+  --palette-tomato: #d9583b;
+  --palette-butter: #f0c75a;
+  --palette-sage: #7a9a6e;
+  --palette-walnut: #c98a4b;
+  --palette-tile: #fbf3e4;
+  --palette-grout: #e3cfae;
+  --palette-chalkboard: #3d4a3c;
+}
+
+@theme inline {
+  --color-ink: var(--palette-ink);
+  --color-canvas: var(--palette-paper);
+  --color-surface: var(--palette-card);
+  --color-accent: var(--palette-tomato);
+  --color-highlight: var(--palette-butter);
+  --color-done: var(--palette-sage);
+  --color-wall: var(--palette-tile);
+  --color-grout: var(--palette-grout);
+  --color-counter: var(--palette-walnut);
+  --color-chalkboard: var(--palette-chalkboard);
+
+  --shadow-hard: 3px 3px 0 var(--palette-ink);
+  --shadow-hard-sm: 2px 2px 0 var(--palette-ink);
+}
+
 @theme {
+  --font-sans: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', system-ui, sans-serif;
+  --font-display: 'Dela Gothic One', 'Zen Maru Gothic', 'Hiragino Sans', system-ui, sans-serif;
+
   --color-brand-50: oklch(0.97 0.02 60);
   --color-brand-100: oklch(0.93 0.05 60);
   --color-brand-500: oklch(0.68 0.16 50);
@@ -8,12 +40,34 @@
   --color-brand-700: oklch(0.5 0.14 45);
 }
 
+@utility tile-wall {
+  background:
+    linear-gradient(--theme(--color-grout) 2px, transparent 2px) 0 0 / 26px 26px,
+    linear-gradient(90deg, --theme(--color-grout) 2px, transparent 2px) 0 0 / 26px 26px,
+    --theme(--color-wall);
+}
+
+@utility wood-counter {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 38px, rgb(90 45 15 / 0.25) 38px 40px),
+    --theme(--color-counter);
+}
+
+@utility crt-screen {
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgb(60 30 10 / 0.05) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 78% 64% at 50% 48%, transparent 68%, rgb(110 55 20 / 0.3) 100%),
+    linear-gradient(rgb(255 170 90 / 0.06), rgb(255 170 90 / 0.06));
+  box-shadow: inset 0 0 26px rgb(110 55 20 / 0.28);
+}
+
 html {
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  @apply bg-stone-50 text-stone-900 antialiased;
+  @apply bg-canvas font-sans text-ink antialiased;
 }
 
 .dust {
