@@ -281,14 +281,15 @@ export const mealRoutes = new Hono<AppEnv>()
       and(eq(table.logId, logId), eq(table.memberId, memberId))
     await db.batch([
       db.insert(mealFinishes).values({ mealId: id, memberId, finishedAt: now }).onConflictDoNothing(),
-      ...items.flatMap(({ logId, comment, ...choice }) => [
-        db.delete(logReactions).where(mine(logReactions, logId)),
-        db.delete(logComments).where(mine(logComments, logId)),
-        ...(reactionTagIds(choice).length > 0
-          ? [db.insert(logReactions).values(reactionTagIds(choice).map((tagId) => ({ logId, memberId, tagId })))]
-          : []),
-        ...(comment ? [db.insert(logComments).values({ logId, memberId, comment, updatedAt: now })] : []),
-      ]),
+      ...items.flatMap(({ logId, comment, ...choice }) => {
+        const tagIds = reactionTagIds(choice)
+        return [
+          db.delete(logReactions).where(mine(logReactions, logId)),
+          db.delete(logComments).where(mine(logComments, logId)),
+          ...(tagIds.length > 0 ? [db.insert(logReactions).values(tagIds.map((tagId) => ({ logId, memberId, tagId })))] : []),
+          ...(comment ? [db.insert(logComments).values({ logId, memberId, comment, updatedAt: now })] : []),
+        ]
+      }),
     ])
     return c.json({ ok: true as const }, 200)
   })
