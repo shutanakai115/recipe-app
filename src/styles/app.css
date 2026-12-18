@@ -11,6 +11,9 @@
   --palette-tile: #fbf3e4;
   --palette-grout: #e3cfae;
   --palette-chalkboard: #3d4a3c;
+  --palette-shelf: #a8733f;
+  --palette-shelf-board: #8a5a2e;
+  --palette-fridge: #f4e6d2;
 }
 
 @theme static {
@@ -24,6 +27,9 @@
   --color-grout: var(--palette-grout);
   --color-counter: var(--palette-walnut);
   --color-chalkboard: var(--palette-chalkboard);
+  --color-shelf: var(--palette-shelf);
+  --color-shelf-board: var(--palette-shelf-board);
+  --color-fridge: var(--palette-fridge);
 
   --shadow-hard: 3px 3px 0 var(--color-ink);
   --shadow-hard-sm: 2px 2px 0 var(--color-ink);
