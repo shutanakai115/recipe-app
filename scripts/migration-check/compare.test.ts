@@ -9,6 +9,7 @@ type Dump = { tables: Record<string, Row[]> }
 
 const read = (file: string) => JSON.parse(readFileSync(`.cloudflare/migcheck/${file}`, 'utf8')) as Dump
 const before = read('before.json').tables
+const beforeRatings = read('before-ratings.json').tables
 const after = read('after.json').tables
 const today = todayInJapan()
 
@@ -109,13 +110,13 @@ describe('買い物リストの移し替え(0010・0011)', () => {
 })
 
 describe('予定の状態・タグ(0012・0013)', () => {
-  test('家ごとに初めのタグが12個(反応7・品目5)入り、時間のタグは残らない(反応の名前と残りの3つは 0016、時間は 0018 で列へ)', () => {
+  test('家ごとに初めのタグが13個(評価5・メモ3・品目5)入り、時間のタグは残らない(反応の名前と残りの3つは 0016、時間は 0018 で列へ、評価とメモは 0020 で分ける)', () => {
     for (const household of after.households!) {
-      const own = after.tags!.filter((t) => t.household_id === household.id)
+      const own = after.tags!.filter((t) => t.household_id === household.id && t.key !== null)
       expect(own.map((t) => `${t.kind}:${t.name}`).sort()).toEqual(
         [
-          'reaction:最高', 'reaction:リピあり', 'reaction:苦手', 'reaction:失敗',
-          'reaction:リベンジ', 'reaction:レンジでラクチン', 'reaction:soso',
+          'rating:最高', 'rating:リピあり', 'rating:soso', 'rating:微妙', 'rating:苦手',
+          'memo:失敗', 'memo:リベンジ', 'memo:レンジでラクチン',
           'course:主食', 'course:主菜', 'course:副菜', 'course:汁物', 'course:デザート',
         ].sort(),
       )
@@ -134,7 +135,6 @@ describe('予定の状態・タグ(0012・0013)', () => {
     expect(after.cook_logs!.map((l) => omit(l, ['meal_id']))).toEqual(before.cook_logs)
     expect(before.log_ratings!.length).toBeGreaterThan(0)
     expect(after.log_ratings).toBeUndefined()
-    expect(after.log_reactions).toEqual([])
     expect(after.log_comments).toEqual([])
   })
 })
@@ -181,5 +181,44 @@ describe('時間をタグから外す(0018)', () => {
   test('どの予定にも時間が付いていて、予定はタグを指さない', () => {
     expect(after.meal_plans!.length).toBeGreaterThan(0)
     expect(after.meal_plans!.every((p) => p.meal !== null && !('meal_tag_id' in p))).toBe(true)
+  })
+})
+
+describe('評価とメモに分ける(0020)', () => {
+  const tagsBefore = byId(beforeRatings.tags!)
+  const tagsAfter = byId(after.tags!)
+  const keyOf = (tagId: unknown) => tagsAfter.get(String(tagId))?.key ?? `custom:${String(tagsAfter.get(String(tagId))?.name)}`
+  const reactionsOf = (tables: Record<string, Row[]>, logId: string, memberId: string) =>
+    tables.log_reactions!
+      .filter((r) => r.log_id === logId && r.member_id === memberId)
+      .map((r) => keyOf(r.tag_id))
+      .sort()
+
+  test('反応のタグは、最高・リピあり・soso・苦手が評価に、残り(自分で足したタグも)がメモになり、id と名前はそのまま', () => {
+    expect(after.tags!.some((t) => t.kind === 'reaction')).toBe(false)
+    for (const [id, tag] of tagsBefore) {
+      const moved = tagsAfter.get(id)!
+      expect(omit(moved, ['kind'])).toEqual(omit(tag, ['kind']))
+      if (tag.kind !== 'reaction') expect(moved.kind).toBe(tag.kind)
+      else expect(moved.kind).toBe(['best', 'repeat', 'soso', 'dislike'].includes(String(tag.key)) ? 'rating' : 'memo')
+    }
+  })
+
+  test('どの家にも評価の微妙が1つ足される。自分で足した同じ名前のメモがあっても足す', () => {
+    for (const household of after.households!) {
+      const meh = after.tags!.filter((t) => t.household_id === household.id && t.key === 'meh')
+      expect(meh.map((t) => [t.kind, t.name])).toEqual([['rating', '微妙']])
+    }
+    expect(tagsAfter.get('t_custom_meh')).toMatchObject({ kind: 'memo', name: '微妙', key: null })
+  })
+
+  test('1人1回の記録に評価が2つ以上あれば、点数の一番高い評価だけ残る。メモは消えない', () => {
+    expect(beforeRatings.log_reactions!.length).toBe(11)
+    expect(reactionsOf(after, 'l_demo_01', 'm_demo_1')).toEqual(['best', 'failed'])
+    expect(reactionsOf(after, 'l_demo_01', 'm_demo_2')).toEqual(['soso'])
+    expect(reactionsOf(after, 'l_demo_02', 'm_demo_1')).toEqual(['custom:ちょっと辛い', 'repeat'])
+    expect(reactionsOf(after, 'l_demo_02', 'm_demo_2')).toEqual(['dislike'])
+    expect(reactionsOf(after, 'l_p_1', 'm_p_a')).toEqual(['custom:微妙', 'soso'])
+    expect(after.log_reactions!.length).toBe(8)
   })
 })

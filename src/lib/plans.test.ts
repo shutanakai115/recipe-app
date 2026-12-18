@@ -11,19 +11,19 @@ import {
 
 describe('献立に追加するシートのおすすめ', () => {
   const date = '2026-12-20'
-  const dish = (id: string, liked: number, lastCookedOn: string | null, disliked = false) => ({
+  const dish = (id: string, score: number, lastCookedOn: string | null, disliked = false) => ({
     id,
     name: id,
-    liked,
+    score,
     disliked,
     lastCookedOn,
   })
 
-  test('また食べたいかお気に入りが付いていて、苦手が付いていない、14日以上作っていない料理だけ', () => {
+  test('点数が +1 以上で、苦手が付いていない、14日以上作っていない料理だけ', () => {
     const dishes = [
       dish('ok', 1, '2026-12-06'),
       dish('recent', 3, '2026-12-07'),
-      dish('plain', 0, '2026-09-01'),
+      dish('plain', 0.5, '2026-09-01'),
       dish('disliked', 2, '2026-10-01', true),
       dish('never', 0, null),
     ]
@@ -40,7 +40,7 @@ describe('献立に追加するシートのおすすめ', () => {
     expect(suggestDishes(dishes, plans, date).map((d) => d.id)).toEqual(['far'])
   })
 
-  test('また食べたい・お気に入りの多い順、同じなら長く作っていない順', () => {
+  test('点数の高い順、同じなら長く作っていない順', () => {
     const dishes = [dish('b', 2, '2026-11-01'), dish('a', 5, '2026-11-20'), dish('c', 2, '2026-10-01')]
     expect(suggestDishes(dishes, [], date).map((d) => d.id)).toEqual(['a', 'c', 'b'])
   })

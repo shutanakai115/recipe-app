@@ -38,6 +38,7 @@ const FAV = '最高'
 const AGAIN = 'リピあり'
 const NG = '苦手'
 const FAIL = '失敗'
+const MEH = '微妙'
 
 const seedDishes: SeedDish[] = [
   {
@@ -50,7 +51,7 @@ const seedDishes: SeedDish[] = [
       [2, [AGAIN], [], null, null, '#c8743c'],
       [9, [], [FAV], '少し甘め', null, '#d08a4a'],
       [17, [AGAIN], [], null, null],
-      [26, [], [], null, null],
+      [26, [], [MEH], null, null],
       [38, [AGAIN], [AGAIN], null, '定番'],
       [52, [], [], null, null],
       [66, [AGAIN], [], null, null],
@@ -63,7 +64,7 @@ const seedDishes: SeedDish[] = [
     courses: ['主菜'],
     memo: null,
     logs: [
-      [10, [AGAIN], [FAV, AGAIN], null, null, '#a0603a'],
+      [10, [AGAIN], [FAV], null, null, '#a0603a'],
       [31, [AGAIN], [AGAIN], null, null],
       [47, [FAV], [], '生姜多めが正解', null],
       [73, [AGAIN], [], null, null],
@@ -76,9 +77,9 @@ const seedDishes: SeedDish[] = [
     courses: ['主菜'],
     memo: '花椒は最後に',
     logs: [
-      [6, [FAV, AGAIN], [FAV, AGAIN], '花椒を多めにしたら最高', 'しびれた', '#b8322a'],
-      [34, [FAV, AGAIN], [], null, null],
-      [61, [FAV], [FAV, AGAIN], null, null],
+      [6, [FAV], [FAV], '花椒を多めにしたら最高', 'しびれた', '#b8322a'],
+      [34, [FAV], [], null, null],
+      [61, [FAV], [FAV], null, null],
     ],
   },
   {
@@ -90,7 +91,7 @@ const seedDishes: SeedDish[] = [
     memo: null,
     legacyComment: [1, 'じゃがいもは男爵がいい'],
     logs: [
-      [85, [FAV, AGAIN], [AGAIN], 'また作りたい', null, '#9a5a3a'],
+      [85, [FAV], [AGAIN], 'また作りたい', null, '#9a5a3a'],
       [89, [AGAIN], [FAV], null, null],
     ],
   },
@@ -150,7 +151,7 @@ const seedDishes: SeedDish[] = [
     courses: ['汁物'],
     memo: null,
     logs: [
-      [15, [AGAIN], [FAV, AGAIN], null, null, '#8a6a4a'],
+      [15, [AGAIN], [FAV], null, null, '#8a6a4a'],
       [42, [], [AGAIN], null, null],
       [68, [FAV], [], null, null],
     ],
@@ -207,8 +208,8 @@ TAG_KINDS.flatMap((kind) => DEFAULT_TAGS[kind].map(({ key, name }) => ({ kind, k
     `INSERT INTO tags (id, household_id, kind, name, key) VALUES (${q(id)}, ${q(HOUSEHOLD)}, ${q(kind)}, ${q(name)}, ${q(key)});`,
   )
 })
-const tagId = (kind: TagKind, name: string) => {
-  const id = tagIds.get(`${kind}:${name}`)
+const tagId = (kinds: TagKind[], name: string) => {
+  const id = kinds.map((kind) => tagIds.get(`${kind}:${name}`)).find((found) => found !== undefined)
   if (!id) throw new Error(`タグ「${name}」が無い`)
   return id
 }
@@ -242,7 +243,7 @@ seedDishes.forEach((dish, i) => {
     `INSERT INTO dishes (id, household_id, name, reference_url, servings, ingredients, memo, created_at) VALUES (${q(dishId)}, ${q(HOUSEHOLD)}, ${q(dish.name)}, ${q(dish.url)}, ${dish.servings ?? 2}, ${q(JSON.stringify(parseIngredientText(dish.ingredients.join('\n'))))}, ${q(dish.memo)}, ${i});`,
   )
   for (const course of dish.courses) {
-    lines.push(`INSERT INTO dish_tags (dish_id, tag_id) VALUES (${q(dishId)}, ${q(tagId('course', course))});`)
+    lines.push(`INSERT INTO dish_tags (dish_id, tag_id) VALUES (${q(dishId)}, ${q(tagId(['course'], course))});`)
   }
   dish.logs.forEach(([ago, mine, partners, myComment, partnersComment, color], n) => {
     logCount++
@@ -259,7 +260,7 @@ seedDishes.forEach((dish, i) => {
     for (const [member, reactions, comment] of perMember) {
       for (const name of reactions) {
         lines.push(
-          `INSERT INTO log_reactions (log_id, member_id, tag_id) VALUES (${q(logId)}, ${q(member)}, ${q(tagId('reaction', name))});`,
+          `INSERT INTO log_reactions (log_id, member_id, tag_id) VALUES (${q(logId)}, ${q(member)}, ${q(tagId(['rating', 'memo'], name))});`,
         )
       }
       if (comment) {

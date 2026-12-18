@@ -5,9 +5,9 @@ import { getDb } from '~/db/client'
 import { cookLogs, logComments, logReactions, mealPlans, meals } from '~/db/schema'
 import { isMonth, monthOf, monthRange } from '~/lib/calendar'
 import { todayInJapan } from '~/lib/dates'
-import { type ReactionInput, type ValidReaction, parseReaction } from '~/lib/log-input'
+import { type ReactionInput, type ValidReaction, parseReaction, reactionTagIds } from '~/lib/reactions'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
-import { deleteEmptyMeals, listLogs, listMeals, listPlans, logInHousehold, ownsTags } from '../queries'
+import { deleteEmptyMeals, listLogs, listMeals, listPlans, logInHousehold, ownsReactionTags } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
@@ -36,13 +36,14 @@ export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
 export const logRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .put('/:id/reaction', jsonBody<ReactionInput, ValidReaction>(parseReaction), async (c) => {
-    const { tagIds, comment } = c.req.valid('json')
+    const { comment, ...choice } = c.req.valid('json')
+    const tagIds = reactionTagIds(choice)
     const { householdId, memberId } = c.var.auth
     const logId = c.req.param('id')
     const db = getDb()
     const [[log], tagsOk] = await Promise.all([
       db.select({ id: cookLogs.id }).from(cookLogs).where(logInHousehold(db, householdId, logId)),
-      ownsTags(db, householdId, 'reaction', tagIds),
+      ownsReactionTags(db, householdId, [choice]),
     ])
     if (!log) return fail(c, 404, LOG_NOT_FOUND)
     if (!tagsOk) return fail(c, 400, 'タグが見つかりません')

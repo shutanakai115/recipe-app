@@ -1,17 +1,23 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
+import { pickRating } from '~/lib/reactions'
 import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind } from '~/lib/tags'
 import { client, errorMessage, getTags, send } from '../api'
 import { Icon, type IconName } from './Icon'
 
 type Tone = { on: string; off: string; still: string }
 
-const kindIcon: Record<TagKind, IconName> = { reaction: 'heart', course: 'utensils' }
+const kindIcon: Record<TagKind, IconName> = { course: 'utensils', rating: 'heart', memo: 'pencil' }
 const tone: Record<TagKind, Tone> = {
-  reaction: {
+  rating: {
     on: 'border-amber-500 bg-amber-50 font-semibold text-amber-800',
     off: 'border-amber-200 bg-white text-stone-600',
     still: 'bg-amber-50 text-amber-800',
+  },
+  memo: {
+    on: 'border-sky-600 bg-sky-50 font-semibold text-sky-800',
+    off: 'border-sky-200 bg-white text-stone-600',
+    still: 'bg-sky-50 text-sky-800',
   },
   course: {
     on: 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-800',
@@ -37,6 +43,21 @@ export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number
         <span class="tabular-nums">{props.count}</span>
       </Show>
     </span>
+  )
+}
+
+export function CookCount(props: { count: number; class?: string }) {
+  return (
+    <Show when={props.count > 0} fallback={<span class="text-stone-300">–</span>}>
+      <span
+        class={['inline-flex items-center gap-0.5 whitespace-nowrap tabular-nums text-stone-600', props.class]}
+        aria-label={`作った回数 ${props.count}回`}
+        data-cook-count={props.count}
+      >
+        <Icon name="utensils" class="size-4" />
+        {props.count}
+      </span>
+    </Show>
   )
 }
 
@@ -108,8 +129,28 @@ export function MealPicker(props: { selected: MealSlot; onChange: (meal: MealSlo
   )
 }
 
+export function RatingPicker(props: { selected: string | null; onChange: (id: string | null) => void; label: string }) {
+  const tags = createMemo(() => getTags())
+  return (
+    <fieldset class="flex flex-col gap-1.5">
+      <legend class="mb-1 text-sm font-medium text-stone-600">{props.label}</legend>
+      <div class="flex flex-wrap gap-2">
+        <For keyed={(t) => t.id} each={tags().tags.filter((t) => t.kind === 'rating')}>
+          {(tag) => (
+            <TagButton
+              tag={tag()}
+              selected={props.selected === tag().id}
+              onClick={() => props.onChange(pickRating(props.selected, tag().id))}
+            />
+          )}
+        </For>
+      </div>
+    </fieldset>
+  )
+}
+
 export function TagPicker(props: {
-  kind: TagKind
+  kind: Exclude<TagKind, 'rating'>
   selected: string[]
   onChange: (ids: string[]) => void
   label: string

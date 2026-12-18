@@ -22,6 +22,7 @@ import type { Outcome } from '~/lib/plans'
 import { dishSearchText } from '~/lib/search'
 import { boughtShares, planPortions, portionMarkId } from '~/lib/shopping'
 import type { MealSlot } from '~/lib/meal-slots'
+import type { ReactionChoice } from '~/lib/reactions'
 import { type Tag, type TagKind, orderTags } from '~/lib/tags'
 
 export type Member = { id: string; name: string; archived: boolean }
@@ -163,7 +164,7 @@ export type DishSummary = {
   nextPlannedOn: string | null
   courseTagIds: string[]
   reactions: ReactionCount[]
-  liked: number
+  score: number
   disliked: boolean
   tagIds: string[]
   searchText: string
@@ -259,6 +260,15 @@ export async function ownsTags(db: Db, householdId: string, kind: TagKind, ids: 
     .from(tags)
     .where(and(eq(tags.householdId, householdId), eq(tags.kind, kind), inArray(tags.id, ids)))
   return rows.length === ids.length
+}
+
+export async function ownsReactionTags(db: Db, householdId: string, choices: ReactionChoice[]) {
+  const ratings = choices.flatMap((c) => (c.ratingTagId === null ? [] : [c.ratingTagId]))
+  const [ratingsOk, memosOk] = await Promise.all([
+    ownsTags(db, householdId, 'rating', [...new Set(ratings)]),
+    ownsTags(db, householdId, 'memo', [...new Set(choices.flatMap((c) => c.memoTagIds))]),
+  ])
+  return ratingsOk && memosOk
 }
 
 export const openPlansFrom = (today: string) => and(gte(mealPlans.plannedOn, today), isNull(mealPlans.outcome))

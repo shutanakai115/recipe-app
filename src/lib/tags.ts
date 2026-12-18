@@ -1,20 +1,13 @@
 import type { Validation } from './log-input'
 
-export const TAG_KINDS = ['course', 'reaction'] as const
+export const TAG_KINDS = ['course', 'rating', 'memo'] as const
 export type TagKind = (typeof TAG_KINDS)[number]
 
-export const TAG_KIND_LABELS: Record<TagKind, string> = { course: '品目', reaction: '反応' }
+export const TAG_KIND_LABELS: Record<TagKind, string> = { course: '品目', rating: '評価', memo: 'メモ' }
+
+type DefaultTag = { key: string; name: string }
 
 export const DEFAULT_TAGS = {
-  reaction: [
-    { key: 'best', name: '最高' },
-    { key: 'repeat', name: 'リピあり' },
-    { key: 'dislike', name: '苦手' },
-    { key: 'failed', name: '失敗' },
-    { key: 'retry', name: 'リベンジ' },
-    { key: 'microwave', name: 'レンジでラクチン' },
-    { key: 'soso', name: 'soso' },
-  ],
   course: [
     { key: 'staple', name: '主食' },
     { key: 'main', name: '主菜' },
@@ -22,7 +15,23 @@ export const DEFAULT_TAGS = {
     { key: 'soup', name: '汁物' },
     { key: 'dessert', name: 'デザート' },
   ],
-} as const satisfies Record<TagKind, readonly { key: string; name: string }[]>
+  rating: [
+    { key: 'best', name: '最高', score: 2 },
+    { key: 'repeat', name: 'リピあり', score: 1 },
+    { key: 'soso', name: 'soso', score: 0 },
+    { key: 'meh', name: '微妙', score: -1 },
+    { key: 'dislike', name: '苦手', score: -2 },
+  ],
+  memo: [
+    { key: 'failed', name: '失敗' },
+    { key: 'retry', name: 'リベンジ' },
+    { key: 'microwave', name: 'レンジでラクチン' },
+  ],
+} as const satisfies {
+  course: readonly DefaultTag[]
+  rating: readonly (DefaultTag & { score: number })[]
+  memo: readonly DefaultTag[]
+}
 
 export type TagKey = (typeof DEFAULT_TAGS)[TagKind][number]['key']
 
@@ -43,8 +52,11 @@ export function orderTags<T extends Pick<Tag, 'kind' | 'key'> & { createdAt: num
   return groupByKind(tags.toSorted((a, b) => defaultRank(a) - defaultRank(b) || a.createdAt - b.createdAt))
 }
 
-const LIKED_TAG_KEYS: readonly (TagKey | null)[] = ['best', 'repeat']
-export const isLikedTag = (tag: Pick<Tag, 'key'>) => LIKED_TAG_KEYS.includes(tag.key)
+export const canAddTags = (kind: TagKind) => kind !== 'rating'
+
+export const ratingScore = (tag: Pick<Tag, 'key'>): number | null =>
+  DEFAULT_TAGS.rating.find((t) => t.key === tag.key)?.score ?? null
+
 export const isDislikedTag = (tag: Pick<Tag, 'key'>) => tag.key === 'dislike'
 
 export const TAG_NAME_MAX = 19
@@ -55,6 +67,7 @@ export function parseTagInput(raw: unknown): Validation<TagInput> {
   const data = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const kind = TAG_KINDS.find((k) => k === data.kind)
   if (!kind) return { ok: false, error: 'タグの種類が読めませんでした' }
+  if (!canAddTags(kind)) return { ok: false, error: '評価のタグは足せません' }
   const name = typeof data.name === 'string' ? data.name.replace(/\s+/g, ' ').trim() : ''
   if (!name) return { ok: false, error: 'タグの名前を入れてください' }
   if (name.length > TAG_NAME_MAX) return { ok: false, error: `タグは${TAG_NAME_MAX}文字までです` }

@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal, flush, onSettled } from 'solid-js'
 import { daysAgoText, daysBetween, formatDay, todayInJapan } from '~/lib/dates'
-import { type DishesSearch, type SortKey, parseDishesSearch, rankDishes, tagIdsOf } from '~/lib/dishes'
+import { DEFAULT_SORT, type DishesSearch, type SortKey, parseDishesSearch, rankDishes, tagIdsOf } from '~/lib/dishes'
 import { offersBulkImport } from '~/lib/muse-import'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, searchWords } from '~/lib/search'
@@ -14,7 +14,7 @@ import { Icon } from '../components/Icon'
 import { DishName, LinkBadge, dishInitial } from '../components/LinkBadge'
 import { PickDaySheet } from '../components/PickDaySheet'
 import { SortTabs } from '../components/SortTabs'
-import { TagChip } from '../components/Tags'
+import { CookCount, TagChip } from '../components/Tags'
 import { reducedMotion, vtName, waitFor, withViewTransition } from '../motion'
 
 const dustLevel = (days: number) => Math.max(0, Math.min(1, (days - 7) / 113))
@@ -47,7 +47,7 @@ export function DishesPage() {
   const tags = createMemo(() => getTags())
   const me = createMemo(() => getMe())
   const cooks = () => me().members.filter((m) => !m.archived)
-  const [sort, setSort] = createSignal<SortKey>(() => search().sort ?? 'liked')
+  const [sort, setSort] = createSignal<SortKey>(() => search().sort ?? DEFAULT_SORT)
   const [draft, setDraft] = createSignal(() => search().q ?? '')
   const tagIds = () => tagIdsOf(search())
   const ranked = createMemo(() => rankDishes(filterDishes(data().dishes, searchWords(draft()), tagIds()), sort()))
@@ -224,7 +224,6 @@ export function DishesPage() {
                           fallback={<p class="mt-1 text-xs text-stone-400">未記録</p>}
                         >
                           <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
-                            <span>{dish().count}回</span>
                             <Show when={dish().lastCookedOn}>
                               {(last) => (
                                 <span>
@@ -235,6 +234,7 @@ export function DishesPage() {
                           </div>
                         </Show>
                       </div>
+                      <CookCount count={dish().count} class="text-lg font-semibold" />
                     </div>
                     <div class="flex min-h-11 items-center pl-[4.25rem] pr-32 text-xs">
                       <Show when={dish().nextPlannedOn}>
