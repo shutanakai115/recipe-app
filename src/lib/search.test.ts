@@ -42,8 +42,8 @@ describe('言葉とタグで料理を絞る', () => {
 
 describe('タグの候補', () => {
   const tags: (Tag & { uses: number })[] = [
-    { id: 'fav', kind: 'reaction', name: 'お気に入り', key: 'best', uses: 3 },
-    { id: 'again', kind: 'reaction', name: 'また食べたい', key: 'repeat', uses: 5 },
+    { id: 'fav', kind: 'rating', name: 'お気に入り', key: 'best', uses: 3 },
+    { id: 'again', kind: 'rating', name: 'また食べたい', key: 'repeat', uses: 5 },
     { id: 'main', kind: 'course', name: '主菜', key: 'main', uses: 5 },
     { id: 'dessert', kind: 'course', name: 'デザート', key: 'dessert', uses: 0 },
     { id: 'sweet', kind: 'course', name: 'あまいデザート', key: null, uses: 1 },

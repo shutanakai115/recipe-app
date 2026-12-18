@@ -5,7 +5,8 @@ import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
 import { cookLogCooks, cookLogs, dishes, logComments, logReactions, mealFinishes, mealPlans, meals, members } from '~/db/schema'
 import { addDays, isIsoDate, todayInJapan } from '~/lib/dates'
-import { type ReactionInput, type Validation, type ValidReaction, parseDishName, parseReaction } from '~/lib/log-input'
+import { type Validation, parseDishName } from '~/lib/log-input'
+import { type ReactionInput, type ValidReaction, parseReaction, reactionTagIds } from '~/lib/reactions'
 import { type PlanFate, canFinishMeal, canStartMeal, coversPlans, mealsToAsk, mealsToFinish } from '~/lib/meals'
 import { type MealSlot, parseMealSlot } from '~/lib/meal-slots'
 import { ASK_DAYS } from '~/lib/plans'
@@ -16,7 +17,7 @@ import {
   listLogs,
   listMeals,
   listPlans,
-  ownsTags,
+  ownsReactionTags,
 } from '../queries'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
@@ -266,7 +267,7 @@ export const mealRoutes = new Hono<AppEnv>()
       listMeals(db, householdId, eq(meals.id, id)),
       db.select({ id: cookLogs.id }).from(cookLogs).where(eq(cookLogs.mealId, id)),
       db.select({ archivedAt: members.archivedAt }).from(members).where(eq(members.id, memberId)),
-      ownsTags(db, householdId, 'reaction', [...new Set(items.flatMap((i) => i.tagIds))]),
+      ownsReactionTags(db, householdId, items),
     ])
     if (!meal) return fail(c, 404, NOT_FOUND)
     const can = canFinishMeal(true, self?.archivedAt === null)
@@ -280,10 +281,12 @@ export const mealRoutes = new Hono<AppEnv>()
       and(eq(table.logId, logId), eq(table.memberId, memberId))
     await db.batch([
       db.insert(mealFinishes).values({ mealId: id, memberId, finishedAt: now }).onConflictDoNothing(),
-      ...items.flatMap(({ logId, tagIds, comment }) => [
+      ...items.flatMap(({ logId, comment, ...choice }) => [
         db.delete(logReactions).where(mine(logReactions, logId)),
         db.delete(logComments).where(mine(logComments, logId)),
-        ...(tagIds.length > 0 ? [db.insert(logReactions).values(tagIds.map((tagId) => ({ logId, memberId, tagId })))] : []),
+        ...(reactionTagIds(choice).length > 0
+          ? [db.insert(logReactions).values(reactionTagIds(choice).map((tagId) => ({ logId, memberId, tagId })))]
+          : []),
         ...(comment ? [db.insert(logComments).values({ logId, memberId, comment, updatedAt: now })] : []),
       ]),
     ])

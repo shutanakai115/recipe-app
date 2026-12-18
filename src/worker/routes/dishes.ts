@@ -133,8 +133,8 @@ export const dishRoutes = new Hono<AppEnv>()
       listPlans(db, householdId, and(eq(mealPlans.dishId, id), isNull(mealPlans.outcome))),
     ])
     if (!dish || !summary) return fail(c, 404, NOT_FOUND)
-    const { courseTagIds, reactions, liked } = summary
-    return c.json({ dish: { ...dish, tagIds: courseTagIds, reactions, liked }, logs, plans }, 200)
+    const { courseTagIds, reactions } = summary
+    return c.json({ dish: { ...dish, tagIds: courseTagIds, reactions }, logs, plans }, 200)
   })
   .put('/:id', jsonBody<DishRequest, DishInput>(parseDishInput), async (c) => {
     const { householdId } = c.var.auth
