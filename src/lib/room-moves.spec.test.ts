@@ -1,9 +1,10 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { type RoomMove, type Stop, launchMove, phaseAt, roomMove, totalMs } from './room-moves'
+import { type RoomMove, type Stop, launchMove, phaseAt, roomMove, totalMs, visitMove } from './room-moves'
 
 const tv: Stop = { surface: 'screen', column: 0 }
 const shelf: Stop = { surface: 'book', column: 1 }
+const counter: Stop = { surface: 'board', column: 2 }
 const fridge: Stop = { surface: 'memo', column: 3 }
 const phone: Stop = { surface: 'phone', column: 4 }
 
@@ -81,13 +82,48 @@ describe('振る舞い(B)', () => {
     expect(phaseAt(move, 99999)).toEqual({ index: 4, progress: 1 })
     expect(phaseAt(move, -10)).toEqual({ index: 0, progress: 0 })
   })
+
+  test('B-011: 献立に追加(＋)を押すと、元のページが家具に戻って閉じ、調理台へ渡り、まな板のカードが浮いてシートに広がる', () => {
+    const out = visitMove(fridge, counter, false)?.out ?? null
+    expect(kinds(out)).toEqual(['shrink', 'close', 'travel', 'open', 'grow'])
+    expect(ms(out, 'close')).toBe(140)
+    expect(ms(out, 'open')).toBe(200)
+    expect(ms(out, 'grow')).toBe(420)
+    expect(out?.phases[out.turnAt!]?.kind).toBe('travel')
+  })
+
+  test('B-012: 献立に追加のシートを閉じると、シートがまな板のカードに戻って置かれ、元の家具へ渡ってページが広がる', () => {
+    const back = visitMove(fridge, counter, false)?.back ?? null
+    expect(kinds(back)).toEqual(['shrink', 'close', 'travel', 'open', 'grow'])
+    expect(ms(back, 'shrink')).toBe(380)
+    expect(ms(back, 'close')).toBe(160)
+    expect(ms(back, 'open')).toBe(140)
+    expect(ms(back, 'grow')).toBe(480)
+  })
+
+  test('B-013: 調理台への行き来は、行きも帰りも1.2秒から1.8秒で終わる', () => {
+    expect(totalMs(visitMove(tv, counter, false)!.out)).toBe(1580)
+    expect(totalMs(visitMove(shelf, counter, false)!.out)).toBe(1760)
+    expect(totalMs(visitMove(phone, counter, false)!.out)).toBe(1600)
+    expect(totalMs(visitMove(phone, counter, false)!.back)).toBe(1460)
+    expect(totalMs(visitMove(shelf, counter, false)!.back)).toBe(1720)
+  })
+
+  test('B-014: 動きを減らす設定では、部屋を通らず、その場で献立に追加のシートが開く', () => {
+    expect(visitMove(tv, counter, true)).toBeNull()
+    expect(visitMove(phone, counter, true)).toBeNull()
+  })
+
+  test('B-015: 行き先がいまいる家具なら、行き来しない', () => {
+    expect(visitMove(counter, counter, false)).toBeNull()
+  })
 })
 
-const stop = fc.constantFrom(tv, shelf, fridge, phone)
+const stop = fc.constantFrom(tv, shelf, counter, fridge, phone)
 const run = { seed: 20261219, numRuns: 300 }
 
 describe('プロパティ(P)', () => {
-  test('P-001: 部屋のどのタブからどのタブへ移っても、1.2秒から1.8秒で終わり、ページが変わるのは部屋を渡りはじめるとき', () => {
+  test('P-001: 部屋のどの家具からどの家具へ移っても(調理台との行き来も)、1.2秒から1.8秒で終わり、ページが変わるのは部屋を渡りはじめるとき', () => {
     fc.assert(
       fc.property(stop, stop, (from, to) => {
         fc.pre(from.column !== to.column)

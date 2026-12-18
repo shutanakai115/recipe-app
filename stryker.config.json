@@ -20,6 +20,7 @@
     "src/lib/members.ts",
     "src/lib/muse-csv.ts",
     "src/lib/muse-import.ts",
+    "src/lib/place-day.ts",
     "src/lib/plans.ts",
     "src/lib/reactions.ts",
     "src/lib/read-quota.ts",

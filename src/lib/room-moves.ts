@@ -1,14 +1,14 @@
-export type Surface = 'screen' | 'book' | 'memo' | 'phone'
+export type Surface = 'screen' | 'book' | 'memo' | 'phone' | 'board'
 
 export type PhaseKind = 'hold' | 'shrink' | 'close' | 'travel' | 'open' | 'grow' | 'fade-out' | 'fade-in'
 export type Phase = { kind: PhaseKind; ms: number }
 export type RoomMove = { phases: Phase[]; turnAt: number | null }
 export type Stop = { surface: Surface; column: number }
 
-const SHRINK: Record<Surface, number> = { screen: 300, book: 300, memo: 380, phone: 540 }
-const CLOSE: Record<Surface, number> = { screen: 220, book: 440, memo: 140, phone: 0 }
-const OPEN: Record<Surface, number> = { screen: 280, book: 400, memo: 140, phone: 0 }
-const GROW: Record<Surface, number> = { screen: 380, book: 380, memo: 480, phone: 480 }
+const SHRINK: Record<Surface, number> = { screen: 300, book: 300, memo: 380, phone: 540, board: 380 }
+const CLOSE: Record<Surface, number> = { screen: 220, book: 440, memo: 140, phone: 0, board: 160 }
+const OPEN: Record<Surface, number> = { screen: 280, book: 400, memo: 140, phone: 0, board: 200 }
+const GROW: Record<Surface, number> = { screen: 380, book: 380, memo: 480, phone: 480, board: 420 }
 const travelMs = (columns: number) => 360 + 40 * columns
 
 const timed = (phases: Phase[], turnAt: PhaseKind | null): RoomMove => {
@@ -36,6 +36,14 @@ export function roomMove(from: Stop, to: Stop, reducedMotion: boolean): RoomMove
     ],
     'travel',
   )
+}
+
+export type Visit = { out: RoomMove; back: RoomMove }
+
+export function visitMove(from: Stop, to: Stop, reducedMotion: boolean): Visit | null {
+  const out = roomMove(from, to, false)
+  const back = roomMove(to, from, false)
+  return reducedMotion || !out || !back ? null : { out, back }
 }
 
 export function launchMove(pathname: string, reducedMotion: boolean): RoomMove | null {
