@@ -5,12 +5,17 @@ import { shoppingRows } from '~/lib/shopping'
 import { getShopping } from '../api'
 import { NewDishFlow } from '../pages/NewDish'
 import { shoppingRange } from '../shopping-range'
+import { panRoom } from '../room/motion'
+import type { RoomTab } from '../room/scene'
 import { pendingMarks } from '../sync'
 import { Icon, type IconName } from './Icon'
 import { Sheet } from './Sheet'
 
 const matches = (pathname: string, path: string) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`)
+
+const ROOM_TABS = ['/', '/dishes', '/shopping', '/settings'] as const satisfies readonly RoomTab[]
+const roomTabOf = (pathname: string) => ROOM_TABS.find((tab) => matches(pathname, tab))
 
 function ShoppingCount(props: { data: () => Awaited<ReturnType<typeof getShopping>> }) {
   const left = () => shoppingRows(props.data(), pendingMarks(), shoppingRange()).filter((r) => r.state === 'need').length
@@ -26,12 +31,23 @@ function ShoppingCount(props: { data: () => Awaited<ReturnType<typeof getShoppin
   )
 }
 
-function Tab(props: { href: string; label: string; icon: IconName; paths: string[]; children?: JSX.Element }) {
+function Tab(props: { href: RoomTab; label: string; icon: IconName; paths: string[]; children?: JSX.Element }) {
   const location = useLocation()
+  const navigate = useNavigate()
   const active = () => props.paths.some((p) => matches(location.pathname, p))
+  // A listener on the link runs before the router's document-level click handler
+  const panOnClick = (link: HTMLAnchorElement) =>
+    link.addEventListener('click', (event) => {
+      const from = roomTabOf(location.pathname)
+      if (!from || from === props.href || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return
+      event.preventDefault()
+      panRoom(from, props.href, () => navigate(props.href))
+    })
   return (
     <li>
       <a
+        ref={panOnClick}
         href={props.href}
         aria-current={active() ? 'page' : undefined}
         class="flex min-h-15 flex-col items-center gap-0.5 pt-2 pb-1 text-[10px] font-bold text-ink"
@@ -56,7 +72,7 @@ export function TabBar() {
   const shopping = createMemo(() => getShopping())
   const [registering, setRegistering] = createSignal(false)
   return (
-    <nav class="fixed inset-x-0 bottom-0 z-20 border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] [view-transition-name:tab-bar]">
+    <nav data-tab-bar class="fixed inset-x-0 bottom-0 z-20 border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] [view-transition-name:tab-bar]">
       <ul class="mx-auto grid max-w-xl grid-cols-5 items-start">
         <Tab href="/" label="予定" icon="calendar" paths={['/']} />
         <Tab href="/dishes" label="料理" icon="bookmark" paths={['/dishes']} />
