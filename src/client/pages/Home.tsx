@@ -17,6 +17,7 @@ import { Chip } from '../components/Chip'
 import { Icon } from '../components/Icon'
 import { DishName, dishInitial } from '../components/LinkBadge'
 import { LogCooks, LogReactions } from '../components/LogReactions'
+import { Masthead } from '../components/Masthead'
 import { LogPhotoActions, PhotoThumb } from '../components/Photo'
 import { AddDishesSheet, FinishMealSheet, StartMealSheet } from '../components/MealSheets'
 import { PlaceDishSheet } from '../components/PlaceDishSheet'
@@ -54,7 +55,14 @@ export function HomePage() {
   return (
     <main class="px-4 pt-4">
       <Title text="予定" />
-      <Masthead />
+      <header class="mb-3 flex items-end justify-between gap-2">
+        <Masthead />
+        <svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="1.8" class="mb-0.5 size-3.25 text-ink opacity-60">
+          <path d="M3 12 Q12 4 21 12 Q12 20 3 12Z" fill="none" stroke="currentColor" />
+          <path d="M3 12 Q12 4 21 12Z" fill="currentColor" />
+          <circle cx="15" cy="14" r="2.6" fill="currentColor" />
+        </svg>
+      </header>
       <div class="mb-3">
         <Calendar day={day()} today={today} view={view()} onSelect={tapDay} onView={setView} onFlip={flip} />
       </div>
@@ -89,30 +97,6 @@ export function HomePage() {
 
       <div aria-hidden="true" class="crt-screen fixed inset-0 z-10 mx-auto max-w-xl" />
     </main>
-  )
-}
-
-function Masthead() {
-  return (
-    <header class="mb-3 flex items-end justify-between gap-2">
-      <p
-        role="img"
-        aria-label="uMaクッキング"
-        class="flex items-baseline font-display text-[25px] leading-none text-surface [paint-order:stroke_fill] [text-shadow:3px_3px_0_var(--color-accent)] [-webkit-text-stroke:2px_var(--color-ink)]"
-      >
-        <span>u</span>
-        <span class="inline-block [transform:rotate(180deg)_translateY(-3px)] [text-shadow:-3px_-3px_0_var(--color-accent)]">
-          W
-        </span>
-        <span>a</span>
-        <span class="ml-0.75 text-xl">クッキング</span>
-      </p>
-      <svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="1.8" class="mb-0.5 size-3.25 text-ink opacity-60">
-        <path d="M3 12 Q12 4 21 12 Q12 20 3 12Z" fill="none" stroke="currentColor" />
-        <path d="M3 12 Q12 4 21 12Z" fill="currentColor" />
-        <circle cx="15" cy="14" r="2.6" fill="currentColor" />
-      </svg>
-    </header>
   )
 }
 
