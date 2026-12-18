@@ -1,15 +1,21 @@
 import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { Show } from 'solid-js'
+import { Show, onSettled } from 'solid-js'
 import { TabBar } from './components/TabBar'
 import { notice, signedOut } from './api'
 import { SignedOutPage } from './pages/SignedOut'
 import { rememberAppEntry } from './back'
 import { applyUpdate, needRefresh, online } from './pwa'
+import { RoomStage } from './room/Room'
+import { preloadRoom } from './room/motion'
 
 export function Shell(props: { children: JSX.Element }) {
   const location = useLocation()
   rememberAppEntry()
+  onSettled(() => {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 500))
+    idle(preloadRoom)
+  })
   return (
     <>
       <Show when={location.pathname !== '/join'} fallback={props.children}>
@@ -27,6 +33,7 @@ export function Shell(props: { children: JSX.Element }) {
             </Show>
             {props.children}
             <TabBar />
+            <RoomStage />
           </div>
         </Show>
       </Show>
