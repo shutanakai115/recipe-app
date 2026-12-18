@@ -1,15 +1,18 @@
 import { useLocation, useNavigate } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { Errored, Loading, Show, createMemo, createSignal } from 'solid-js'
+import { Errored, Loading, Show, createMemo } from 'solid-js'
+import { localToday } from '~/lib/dates'
+import { dishLabel } from '~/lib/dishes'
+import { MEAL_SLOT_NAMES } from '~/lib/meal-slots'
+import { placeDay } from '~/lib/place-day'
 import { shoppingRows } from '~/lib/shopping'
-import { getShopping } from '../api'
-import { NewDishFlow } from '../pages/NewDish'
+import { getShopping, showDone } from '../api'
 import { shoppingRange } from '../shopping-range'
-import { panRoom } from '../room/motion'
+import { closePlacing, panRoom, placing, visitCounter } from '../room/motion'
 import type { RoomTab } from '../room/scene'
 import { pendingMarks } from '../sync'
 import { Icon, type IconName } from './Icon'
-import { Sheet } from './Sheet'
+import { PlaceDishSheet, shortDay } from './PlaceDishSheet'
 
 const matches = (pathname: string, path: string) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`)
@@ -68,9 +71,13 @@ function Tab(props: { href: RoomTab; label: string; icon: IconName; paths: strin
 }
 
 export function TabBar() {
-  const navigate = useNavigate()
+  const location = useLocation()
   const shopping = createMemo(() => getShopping())
-  const [registering, setRegistering] = createSignal(false)
+  const addToPlan = () => {
+    const today = localToday()
+    const search = Object.fromEntries(new URLSearchParams(location.search))
+    visitCounter(roomTabOf(location.pathname), placeDay(location.pathname, search, today))
+  }
   return (
     <nav data-tab-bar class="fixed inset-x-0 bottom-0 z-20 border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] [view-transition-name:tab-bar]">
       <ul class="mx-auto grid max-w-xl grid-cols-5 items-start">
@@ -79,10 +86,10 @@ export function TabBar() {
         <li class="flex justify-center">
           <button
             type="button"
-            aria-label="料理を登録"
-            data-register-dish
+            aria-label="献立に追加"
+            data-add-to-plan
             class="-mt-3.5 flex size-13 items-center justify-center rounded-full border-[2.5px] border-ink bg-highlight text-ink shadow-hard active:brightness-95"
-            onClick={() => setRegistering(true)}
+            onClick={addToPlan}
           >
             <Icon name="plus" class="size-6.5 [stroke-width:3]" />
           </button>
@@ -96,16 +103,20 @@ export function TabBar() {
         </Tab>
         <Tab href="/settings" label="設定" icon="sliders" paths={['/settings']} />
       </ul>
-      <Show when={registering()}>
-        <Sheet title="料理を登録" onClose={() => setRegistering(false)}>
-          <NewDishFlow
-            sharedUrl=""
-            onFinish={(to) => {
-              setRegistering(false)
-              navigate(to)
-            }}
+      <Show when={placing()} keyed>
+        {(open) => (
+          <PlaceDishSheet
+            date={open.day}
+            pickDay
+            inRoom={open.inRoom}
+            onClose={closePlacing}
+            onPlaced={(placed) =>
+              showDone(
+                `「${dishLabel(placed.name)}」を${shortDay(placed.date, localToday())}の${MEAL_SLOT_NAMES[placed.meal]}に追加しました`,
+              )
+            }
           />
-        </Sheet>
+        )}
       </Show>
     </nav>
   )

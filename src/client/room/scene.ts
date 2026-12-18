@@ -1,6 +1,6 @@
 import type { Stop, Surface } from '~/lib/room-moves'
 
-export type RoomTab = '/' | '/dishes' | 'register' | '/shopping' | '/settings'
+export type RoomTab = '/' | '/dishes' | 'place' | '/shopping' | '/settings'
 export type Rect = { x: number; y: number; w: number; h: number }
 
 type Asset = { src: string; size: [number, number] }
@@ -10,7 +10,7 @@ type FloorObject = Asset & {
   tab: RoomTab
   row: 'back' | 'front'
   height: { ofRoom: number; ofColumn: number }
-  entry: { surface: Surface; rect: Rect; pin?: { rect: Rect; behind: string; edge: { y: number; h: number } } } | null
+  entry: { surface: Surface; rect: Rect; pin?: { rect: Rect; behind: string; edge: { y: number; h: number } } }
   lamp?: { cx: number; cy: number; r: number }
 }
 
@@ -36,12 +36,12 @@ export const FLOOR_OBJECTS: FloorObject[] = [
   },
   {
     id: 'counter',
-    tab: 'register',
+    tab: 'place',
     src: '/room/counter.webp',
     size: [646, 1123],
     row: 'front',
     height: { ofRoom: 0.28, ofColumn: 3 },
-    entry: null,
+    entry: { surface: 'board', rect: { x: 100, y: 446, w: 196, h: 160 } },
   },
   {
     id: 'fridge',
@@ -69,8 +69,8 @@ export const FLOOR_OBJECTS: FloorObject[] = [
 
 export function stopOf(tab: RoomTab): Stop | null {
   const column = FLOOR_OBJECTS.findIndex((o) => o.tab === tab)
-  const entry = FLOOR_OBJECTS[column]?.entry
-  return entry ? { surface: entry.surface, column } : null
+  const object = FLOOR_OBJECTS[column]
+  return object ? { surface: object.entry.surface, column } : null
 }
 
 type WallObject = Asset & { id: string; sky?: Rect }

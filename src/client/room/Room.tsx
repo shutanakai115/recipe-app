@@ -1,8 +1,8 @@
 import { For, Show, createSignal, flush, onSettled } from 'solid-js'
-import { type PhaseKind, type Surface, phaseAt, totalMs } from '~/lib/room-moves'
+import { type PhaseKind, type RoomMove, type Surface, phaseAt, totalMs } from '~/lib/room-moves'
 import { skyBand } from '~/lib/sky-band'
 import { Masthead } from '../components/Masthead'
-import { type RoomMotion, endRoomMotion, roomMotion } from './motion'
+import { type RoomMotion, closePlacing, endRoomMotion, roomMotion } from './motion'
 import { type PageLook, type StagedPage, fadePage, stagePage } from './page-frame'
 import {
   type Area,
@@ -28,7 +28,8 @@ import {
 } from './scene'
 import { SKIES } from './sky'
 
-const READY_BUDGET = { launch: 300, move: 150 }
+const READY_BUDGET = { launch: 300, move: 150, visit: 150 }
+const SHEET_DIM = 0.45
 
 export function RoomStage() {
   return (
@@ -71,9 +72,10 @@ type Side = {
   pin: Rect | null
   page: { surface: Rect | null; reveal: Rect | null; pin: Rect | null }
 }
-type Stage = { area: Area; view: Rect; full: Rect; aspect: number; scrolled: number }
+type Stage = { area: Area; view: Rect; full: Rect; aspect: number; scrolled: number; sheet: Rect; restore: boolean }
 type BookLook = { rect: Rect; angle: number }
-type Look = { page: PageLook; book: BookLook | null; beam?: Beam; pin?: Rect | null }
+type CardLook = { rect: Rect; sheet: number }
+type Look = { page: PageLook; book: BookLook | null; beam?: Beam; pin?: Rect | null; card?: CardLook | null }
 
 const HIDDEN: PageLook = { visible: false, clip: null, filter: null, opacity: 1 }
 const SHOWN: PageLook = { visible: true, clip: null, filter: null, opacity: 1 }
@@ -81,7 +83,8 @@ const SHOWN: PageLook = { visible: true, clip: null, filter: null, opacity: 1 }
 type SurfaceMotion = {
   pageRect: (side: Side, stage: Stage) => Rect
   shot: (side: Side, stage: Stage) => Camera
-  look: (side: Side, stage: Stage, open: number, grow: number) => Look
+  near?: (side: Side, stage: Stage) => Camera
+  look: (side: Side, stage: Stage, open: number, grow: number, camera: Camera) => Look
 }
 
 const scaledInto = (target: Rect, local: Rect, stage: Stage): Rect => {
@@ -146,6 +149,15 @@ const morph = (steps: Rect[], t: number): Rect | null => {
   return steps.at(-1)!
 }
 
+const onScreen = (c: Camera, r: Rect): Rect => ({ x: c.x + c.scale * r.x, y: c.y + c.scale * r.y, w: c.scale * r.w, h: c.scale * r.h })
+
+const BOARD_CARD = 0.14
+
+const liftCard = (card: Rect, by: number): Rect => {
+  const k = 1 + 0.12 * by
+  return { x: card.x - (card.w * (k - 1)) / 2, y: card.y - card.h * (k - 1) - card.h * 0.3 * by, w: card.w * k, h: card.h * k }
+}
+
 const coverAngle = (shut: number) => (-180 / Math.PI) * Math.acos(1 - 2 * ease(shut))
 
 const SURFACES: Record<Surface, SurfaceMotion> = {
@@ -187,6 +199,23 @@ const SURFACES: Record<Surface, SurfaceMotion> = {
       }
     },
   },
+  board: {
+    pageRect: (side) => side.rect,
+    shot: (side, stage) =>
+      framing({ x: side.placed.x, y: side.placed.y + side.placed.h * 0.2, w: side.placed.w, h: side.placed.h * 0.45 }, 0.9, stage.area),
+    near: (side, stage) => shotOf(side, stage),
+    look: (side, stage, open, grow, camera) => ({
+      page: HIDDEN,
+      book: null,
+      card:
+        open > 0
+          ? {
+              rect: mixRect(liftCard(onScreen(camera, inset(side.rect, BOARD_CARD)), ease(open)), stage.sheet, ease(grow)),
+              sheet: ease(grow),
+            }
+          : null,
+    }),
+  },
   phone: {
     pageRect: (side, stage) => scaledInto(side.rect, phoneImage(side, stage), stage),
     shot: (side, stage) => pageCamera(side, stage),
@@ -201,6 +230,7 @@ const SURFACES: Record<Surface, SurfaceMotion> = {
 const pageRectOf = (side: Side, stage: Stage) => SURFACES[side.surface].pageRect(side, stage)
 const shotOf = (side: Side, stage: Stage) => SURFACES[side.surface].shot(side, stage)
 const pageCamera = (side: Side, stage: Stage) => onto(pageRectOf(side, stage), stage.view)
+const nearOf = (side: Side, stage: Stage) => (SURFACES[side.surface].near ?? pageCamera)(side, stage)
 
 const pageTransform = (camera: Camera, rect: Rect, view: Rect) =>
   `translate(${camera.x + camera.scale * rect.x - view.x}px, ${camera.y + camera.scale * rect.y - view.y}px) scale(${
@@ -226,12 +256,12 @@ function frameAt(kind: PhaseKind, u: number, ms: number, from: Side | null, to: 
   const still = { open: 1, grow: 1, scrolled: 0 }
   switch (kind) {
     case 'shrink': {
-      const back = stage.scrolled > 0 ? Math.min(0.45, REWIND_MS / ms) : 0
+      const back = stage.scrolled > 0 && from!.surface !== 'board' ? Math.min(0.45, REWIND_MS / ms) : 0
       const scrolled = back ? 1 - ease(span(u, 0, back)) : 0
       const v = span(u, back, 1)
       const side = scrolledBy(from!, stage.scrolled * scrolled)
       return {
-        camera: zoomBetween(pageCamera(side, stage), shotOf(side, stage), ease(v)),
+        camera: zoomBetween(nearOf(side, stage), shotOf(side, stage), ease(v)),
         side,
         ...still,
         grow: 1 - v,
@@ -250,8 +280,13 @@ function frameAt(kind: PhaseKind, u: number, ms: number, from: Side | null, to: 
       }
     case 'open':
       return { camera: shotOf(to, stage), side: to, ...still, open: u, grow: 0 }
-    case 'grow':
-      return { camera: zoomBetween(shotOf(to, stage), pageCamera(to, stage), t), side: to, ...still, grow: u }
+    case 'grow': {
+      const ahead = stage.restore && stage.scrolled > 0 ? Math.min(0.45, REWIND_MS / ms) : 0
+      const scrolled = ahead ? ease(span(u, 1 - ahead, 1)) : 0
+      const v = span(u, 0, 1 - ahead)
+      const side = scrolledBy(to, stage.scrolled * scrolled)
+      return { camera: zoomBetween(shotOf(side, stage), nearOf(side, stage), ease(v)), side, ...still, grow: v, scrolled }
+    }
     default:
       return { camera: ROOM_CAMERA, side: null, ...still }
   }
@@ -266,17 +301,29 @@ type Parts = {
   beam?: HTMLDivElement
   pin?: HTMLDivElement
   patch?: HTMLDivElement
+  dim?: HTMLDivElement
+  card?: HTMLDivElement
+  stripe?: HTMLDivElement
+  boardCard?: HTMLDivElement
+  sheet?: HTMLDivElement
 }
+
+const SHEET_RADIUS = 22
+const SHEET_STRIPE = 8
 
 function RoomOverlay(props: { motion: RoomMotion }) {
   const motion = props.motion
-  const fading = motion.move.phases[0]?.kind === 'fade-out'
+  const fading = motion.kind !== 'visit' && motion.move.phases[0]?.kind === 'fade-out'
   const [layout, setLayout] = createSignal<RoomLayout | null>(null)
+  const [staying, setStaying] = createSignal(false)
   const parts: Parts = {}
   let root: HTMLDivElement | undefined
   let frame = 0
   let ended = false
   let turned = false
+  let skipping = false
+  let arrived = false
+  let restoreScroll: number | null = null
   let page: StagedPage | null = null
   if (motion.kind === 'launch') fadePage(0)
 
@@ -287,7 +334,12 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     if (root) root.style.display = 'none'
     if (parts.front) parts.front.style.display = 'none'
     if (arrive && motion.kind === 'move') motion.go()
+    if (motion.kind === 'visit') {
+      if (!arrived && arrive) motion.arrive(false)
+      if (arrived && !arrive) closePlacing()
+    }
     page?.release()
+    if (restoreScroll !== null) window.scrollTo({ top: restoreScroll, behavior: 'instant' })
     fadePage(null)
     endRoomMotion()
   }
@@ -307,8 +359,8 @@ function RoomOverlay(props: { motion: RoomMotion }) {
 
   const sideOf = (room: RoomLayout, tab: RoomTab | null): Side | null => {
     const placed = room.floor.find((o) => o.object.tab === tab)
-    const entry = placed?.object.entry
-    if (!placed || !entry) return null
+    if (!placed) return null
+    const entry = placed.object.entry
     return {
       placed,
       surface: entry.surface,
@@ -321,7 +373,7 @@ function RoomOverlay(props: { motion: RoomMotion }) {
   const paint = (look: Frame, stage: Stage) => {
     const transform = cameraTransform(look.camera)
     for (const layer of [parts.back, parts.front]) if (layer) layer.style.transform = transform
-    const shown = look.side ? SURFACES[look.side.surface].look(look.side, stage, look.open, look.grow) : null
+    const shown = look.side ? SURFACES[look.side.surface].look(look.side, stage, look.open, look.grow, look.camera) : null
     page?.place(
       look.side ? pageTransform(look.camera, pageRectOf(look.side, stage), stage.view) : '',
       shown?.page ?? HIDDEN,
@@ -364,31 +416,57 @@ function RoomOverlay(props: { motion: RoomMotion }) {
         parts.cover.style.transform = `rotateY(${book.angle}deg)`
       }
     }
+    paintCard(shown?.card ?? null)
   }
 
-  const play = (draw: (kind: PhaseKind, progress: number, ms: number) => void, afterTurn: () => void) => {
-    const total = totalMs(motion.move)
-    const turnAt = motion.move.turnAt
-    let start: number | null = null
-    const tick = (now: number) => {
-      if (ended) return
-      start ??= now
-      const elapsed = now - start
-      const { index, progress } = phaseAt(motion.move, elapsed)
-      if (turnAt !== null && index >= turnAt) {
-        turn()
-        afterTurn()
+  const paintCard = (card: CardLook | null) => {
+    if (!parts.card || !parts.dim || !parts.stripe) return
+    parts.card.style.display = card ? '' : 'none'
+    if (parts.boardCard) parts.boardCard.style.visibility = card ? 'hidden' : ''
+    parts.dim.style.opacity = String(SHEET_DIM * (card?.sheet ?? 0))
+    if (!card) return
+    const corner = 4 + (SHEET_RADIUS - 4) * card.sheet
+    Object.assign(parts.card.style, {
+      left: `${card.rect.x}px`,
+      top: `${card.rect.y}px`,
+      width: `${card.rect.w}px`,
+      height: `${card.rect.h}px`,
+      borderRadius: `${corner}px ${corner}px ${4 * (1 - card.sheet)}px ${4 * (1 - card.sheet)}px`,
+    })
+    parts.stripe.style.height = `${3 + (SHEET_STRIPE - 3) * card.sheet}px`
+  }
+
+  const run = (move: RoomMove, draw: (kind: PhaseKind, progress: number, ms: number) => void, afterTurn: () => void) =>
+    new Promise<void>((resolve) => {
+      const total = totalMs(move)
+      let start: number | null = null
+      const tick = (now: number) => {
+        if (ended) return resolve()
+        start ??= now
+        const elapsed = skipping ? total : now - start
+        const { index, progress } = phaseAt(move, elapsed)
+        if (move.turnAt !== null && index >= move.turnAt) {
+          turn()
+          afterTurn()
+        }
+        const phase = move.phases[index]!
+        draw(phase.kind, progress, phase.ms)
+        if (elapsed >= total) return resolve()
+        frame = requestAnimationFrame(tick)
       }
-      const phase = motion.move.phases[index]!
-      draw(phase.kind, progress, phase.ms)
-      if (elapsed >= total) return finish(true)
       frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
+    })
+
+  const sheetRect = (): Rect => {
+    const box = parts.sheet?.getBoundingClientRect()
+    return box ? { x: box.left, y: box.top, w: box.width, h: box.height } : { x: 0, y: 0, w: 0, h: 0 }
   }
 
   const start = async () => {
-    if (fading) return play((kind, u) => fadePage(kind === 'fade-out' ? 1 - u : u), () => undefined)
+    if (fading) {
+      await run(motion.move, (kind, u) => fadePage(kind === 'fade-out' ? 1 - u : u), () => undefined)
+      return finish(true)
+    }
     const room = measureRoom()
     page = stagePage()
     if (!room || !page || !root || !parts.back) return finish(true)
@@ -396,7 +474,7 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     flush()
     const from = sideOf(room, motion.from)
     const to = sideOf(room, motion.to)
-    if (!to || (motion.kind === 'move' && !from)) return finish(true)
+    if (!to || (motion.kind !== 'launch' && !from)) return finish(true)
     if (from) from.page = measurePage()
     const { view } = page
     const stage: Stage = {
@@ -405,18 +483,46 @@ function RoomOverlay(props: { motion: RoomMotion }) {
       full: { x: 0, y: 0, w: view.w, h: view.h },
       aspect: view.w / view.h,
       scrolled: page.scrolled,
+      sheet: sheetRect(),
+      restore: false,
     }
-    const first = motion.move.phases[0]!
+    const playMove = (move: RoomMove, a: Side | null, b: Side) => {
+      const first = move.phases[0]!
+      paint(frameAt(first.kind, 0, first.ms, a, b, stage), stage)
+      return run(
+        move,
+        (kind, u, ms) => paint(frameAt(kind, u, ms, a, b, stage), stage),
+        () => {
+          if (!b.page.surface && b.surface !== 'board') b.page = measurePage()
+        },
+      )
+    }
+    const firstMove = motion.kind === 'visit' ? motion.visit.out : motion.move
+    const first = firstMove.phases[0]!
     paint(frameAt(first.kind, 0, first.ms, from, to, stage), stage)
     if (!(await ready(root, READY_BUDGET[motion.kind]))) return finish(true)
     if (ended) return
     parts.back.style.visibility = 'visible'
-    play(
-      (kind, u, ms) => paint(frameAt(kind, u, ms, from, to, stage), stage),
-      () => {
-        if (!to.page.surface) to.page = measurePage()
-      },
-    )
+    if (motion.kind !== 'visit') {
+      await playMove(motion.move, from, to)
+      return finish(true)
+    }
+    await playMove(motion.visit.out, from, to)
+    if (ended) return
+    arrived = true
+    setStaying(true)
+    motion.arrive(true)
+    flush()
+    paintCard(null)
+    const left = await motion.left
+    if (ended) return
+    setStaying(false)
+    skipping = false
+    stage.sheet = left ?? sheetRect()
+    stage.restore = true
+    restoreScroll = stage.scrolled
+    await playMove(motion.visit.back, to, from!)
+    finish(true)
   }
 
   onSettled(() => {
@@ -459,8 +565,34 @@ function RoomOverlay(props: { motion: RoomMotion }) {
             data-room-magnet
           />
         </div>
+        <Show when={motion.kind === 'visit'}>
+          <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[21] overflow-hidden">
+            <div ref={(el) => (parts.dim = el)} class="absolute inset-0 bg-ink opacity-0" />
+            <div
+              ref={(el) => (parts.card = el)}
+              class="absolute overflow-hidden border-[2.5px] border-b-0 border-ink bg-surface shadow-hard-sm"
+              style={{ display: 'none' }}
+              data-room-card
+            >
+              <div ref={(el) => (parts.stripe = el)} class="border-b-2 border-ink bg-accent" />
+            </div>
+            <div
+              ref={(el) => (parts.sheet = el)}
+              class="invisible absolute inset-x-0 bottom-0 mx-auto h-[min(88dvh,calc(100dvh-env(safe-area-inset-top)))] w-full max-w-xl"
+            />
+          </div>
+        </Show>
       </Show>
-      <div class="fixed inset-0 z-[25]" onPointerDown={() => finish(true)} data-room-skip />
+      <Show when={!staying()}>
+        <div
+          class="fixed inset-0 z-[25]"
+          onPointerDown={() => {
+            if (motion.kind === 'visit') skipping = true
+            else finish(true)
+          }}
+          data-room-skip
+        />
+      </Show>
     </>
   )
 }
@@ -525,10 +657,10 @@ function RoomScene(props: { room: RoomLayout; parts: Parts }) {
             />
             <div class="absolute" style={box(placed)} data-room-object={placed.id}>
               <img data-room-asset src={placed.object.src} alt="" draggable={false} class="absolute inset-0 size-full" />
-              <Show when={placed.object.entry?.surface === 'screen'}>
+              <Show when={placed.object.entry.surface === 'screen'}>
                 <TvScreen placed={placed} parts={props.parts} />
               </Show>
-              <Show when={placed.object.entry?.pin}>
+              <Show when={placed.object.entry.pin}>
                 {(pin) => (
                   <div
                     ref={(el) => (props.parts.patch = el)}
@@ -545,7 +677,19 @@ function RoomScene(props: { room: RoomLayout; parts: Parts }) {
                   </div>
                 )}
               </Show>
-              <Show when={placed.object.entry?.surface === 'book' && placed.object.entry}>
+              <Show when={placed.object.entry.surface === 'board' && placed.object.entry}>
+                {(entry) => (
+                  <div
+                    ref={(el) => (props.parts.boardCard = el)}
+                    class="absolute overflow-hidden rounded-[6%] border-[1.5px] border-ink bg-surface"
+                    style={fraction(inset(entry().rect, BOARD_CARD), placed.object.size)}
+                    data-board-card
+                  >
+                    <div class="h-[12%] border-b border-ink bg-accent" />
+                  </div>
+                )}
+              </Show>
+              <Show when={placed.object.entry.surface === 'book' && placed.object.entry}>
                 {(entry) => (
                   <div
                     ref={(el) => (props.parts.slot = el)}

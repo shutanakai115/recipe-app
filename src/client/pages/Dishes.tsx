@@ -133,7 +133,7 @@ export function DishesPage() {
           <h1 class="font-display text-[22px] text-surface [paint-order:stroke_fill] [-webkit-text-stroke:1.8px_var(--color-ink)]">
             料理の一覧
           </h1>
-          <a href="/dishes/new" class="-mr-1 flex min-h-11 items-center px-1 active:brightness-95">
+          <a href="/dishes/new" aria-label="料理を登録" class="-mr-1 flex min-h-11 items-center px-1 active:brightness-95">
             <span class="flex items-center gap-0.5 rounded-full border-2 border-ink bg-highlight px-2.5 py-0.5 text-xs font-black text-ink">
               <Icon name="plus" class="size-3.5 [stroke-width:3]" />
               料理

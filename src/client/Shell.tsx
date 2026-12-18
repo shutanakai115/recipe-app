@@ -2,7 +2,7 @@ import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { Show, onSettled } from 'solid-js'
 import { TabBar } from './components/TabBar'
-import { notice, signedOut } from './api'
+import { doneNote, notice, signedOut } from './api'
 import { SignedOutPage } from './pages/SignedOut'
 import { rememberAppEntry } from './back'
 import { applyUpdate, needRefresh, online } from './pwa'
@@ -43,6 +43,17 @@ export function Shell(props: { children: JSX.Element }) {
           <p
             role="alert"
             class="fixed inset-x-4 bottom-[calc(8rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-xl bg-red-700 px-4 py-3 text-sm text-white shadow-lg"
+          >
+            {message()}
+          </p>
+        )}
+      </Show>
+      <Show when={doneNote()}>
+        {(message) => (
+          <p
+            role="status"
+            class="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-xl border-2 border-ink bg-ink px-4 py-3 text-sm font-bold text-surface shadow-hard-sm"
+            data-done-note
           >
             {message()}
           </p>

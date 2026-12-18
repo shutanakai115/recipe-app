@@ -1,5 +1,5 @@
-import { For, Show, createMemo, createSignal, flush } from 'solid-js'
-import { daysAgoText, formatDay, localToday } from '~/lib/dates'
+import { For, Show, createMemo, createSignal, flush, untrack } from 'solid-js'
+import { addDays, daysAgoText, formatDay, localToday } from '~/lib/dates'
 import { DEFAULT_SORT, type SortKey, rankDishes } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
@@ -10,26 +10,88 @@ import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
 import { DishFinder } from './DishFinder'
 import { Icon } from './Icon'
-import { DASHED_ACTION, ERROR, HINT, LABEL, LIST, TEXT_ACTION } from './looks'
+import { DASHED_ACTION, ERROR, HINT, LABEL, LIST, TEXT_ACTION, toggleChip } from './looks'
 import { DishName, dishInitial } from './LinkBadge'
 import { Sheet } from './Sheet'
 import { SortTabs } from './SortTabs'
 import { CookCount, MealPicker } from './Tags'
 
 const SUGGEST_SHOWN = 3
+const QUICK_DAYS = 7
 
-export function PlaceDishSheet(props: { date: string; onClose: () => void }) {
+export type Placed = { date: string; meal: MealSlot; name: string }
+
+export function PlaceDishSheet(props: {
+  date: string
+  pickDay?: boolean
+  inRoom?: boolean
+  onClose: () => void
+  onPlaced?: (placed: Placed) => void
+}) {
   return (
-    <Sheet title={`${formatDay(props.date)}の献立に追加`} onClose={props.onClose}>
+    <Sheet
+      title={props.pickDay ? '献立に追加' : `${formatDay(props.date)}の献立に追加`}
+      inRoom={props.inRoom}
+      onClose={props.onClose}
+    >
       <Boundary>
-        <PlaceDish date={props.date} onDone={props.onClose} />
+        <PlaceDish
+          date={props.date}
+          pickDay={props.pickDay ?? false}
+          onDone={(placed) => {
+            props.onPlaced?.(placed)
+            props.onClose()
+          }}
+        />
       </Boundary>
     </Sheet>
   )
 }
 
-function PlaceDish(props: { date: string; onDone: () => void }) {
-  const data = createMemo(() => getChoices(props.date))
+export const shortDay = (day: string, today: string) =>
+  day === today ? '今日' : day === addDays(today, 1) ? '明日' : formatDay(day)
+
+function DayPicker(props: { value: string; onChange: (day: string) => void }) {
+  const today = localToday()
+  const first = untrack(() => props.value)
+  const quick = Array.from({ length: QUICK_DAYS }, (_, i) => addDays(today, i))
+  const days = quick.includes(first) ? quick : [first, ...quick]
+  return (
+    <fieldset class="flex flex-col gap-1.5" data-place-day>
+      <legend class={[LABEL, 'mb-1']}>作る日</legend>
+      <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <For each={days}>
+          {(day) => (
+            <button
+              type="button"
+              aria-pressed={props.value === day ? 'true' : 'false'}
+              class={toggleChip(props.value === day)}
+              onClick={() => props.onChange(day)}
+            >
+              {shortDay(day, today)}
+              <Show when={day === today || day === addDays(today, 1)}>
+                <span class="text-xs opacity-70">{formatDay(day)}</span>
+              </Show>
+            </button>
+          )}
+        </For>
+        <label class={[toggleChip(!days.includes(props.value)), 'gap-1 pr-1']}>
+          ほかの日
+          <input
+            type="date"
+            class="min-h-9 min-w-0 bg-transparent text-sm font-black outline-none"
+            value={props.value}
+            onInput={(e) => e.currentTarget.value && props.onChange(e.currentTarget.value)}
+          />
+        </label>
+      </div>
+    </fieldset>
+  )
+}
+
+function PlaceDish(props: { date: string; pickDay: boolean; onDone: (placed: Placed) => void }) {
+  const [date, setDate] = createSignal(untrack(() => props.date))
+  const data = createMemo(() => getChoices(date()))
   const today = localToday()
   const [query, setQuery] = createSignal('')
   const [tagIds, setTagIds] = createSignal<string[]>([])
@@ -73,15 +135,15 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     )
   }
 
-  const place = async (dish: { dishId: string } | { name: string }) => {
+  const place = async (dish: { dishId?: string; name: string }) => {
     if (busy()) return
     setBusy(true)
     setError(null)
+    const plannedOn = date()
+    const chosen = dish.dishId ? { dishId: dish.dishId } : { name: dish.name }
     try {
-      await send(() =>
-        client.api.plans.$post({ json: { plannedOn: props.date, meal: meal(), ...dish } }),
-      )
-      props.onDone()
+      await send(() => client.api.plans.$post({ json: { plannedOn, meal: meal(), ...chosen } }))
+      props.onDone({ date: plannedOn, meal: meal(), name: dish.name })
     } catch (e) {
       setError(errorMessage(e))
       setBusy(false)
@@ -92,6 +154,9 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
 
   return (
     <div class="flex flex-col gap-4">
+      <Show when={props.pickDay}>
+        <DayPicker value={date()} onChange={setDate} />
+      </Show>
       <MealPicker selected={meal()} onChange={setMeal} />
 
       <Show when={!searching() && data().suggestions.length > 0}>
@@ -119,7 +184,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                     type="button"
                     disabled={busy()}
                     class="flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[2.5px] border-ink bg-surface px-3 py-2 text-left shadow-hard-sm active:brightness-95"
-                    onClick={() => void place({ dishId: dish().id })}
+                    onClick={() => void place({ dishId: dish().id, name: dish().name })}
                   >
                     <ChoiceThumb dish={dish()} class="size-12" />
                     <span class="min-w-0 flex-1">
@@ -174,7 +239,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                     type="button"
                     disabled={busy()}
                     class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left active:bg-wall"
-                    onClick={() => void place({ dishId: dish().id })}
+                    onClick={() => void place({ dishId: dish().id, name: dish().name })}
                     data-choice={dish().name}
                   >
                     <ChoiceThumb dish={dish()} class="size-10" />
