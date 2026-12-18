@@ -15,7 +15,7 @@ import { LogPhotoActions, PhotoThumb } from '../components/Photo'
 import { PlanRow } from '../components/PlanRow'
 import { PickDaySheet } from '../components/PickDaySheet'
 import { MyReactionSheet } from '../components/ReactionSheet'
-import { TagChip } from '../components/Tags'
+import { CookCount, TagChip } from '../components/Tags'
 import type { LogEntry } from '~/worker/queries'
 
 export function DishPage() {
@@ -92,7 +92,9 @@ export function DishPage() {
         <section class="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-stone-200 bg-white p-3 text-center">
           <div>
             <p class="text-xs text-stone-500">作った回数</p>
-            <p class="text-lg font-semibold">{dish().count}回</p>
+            <p class="text-lg font-semibold">
+              <CookCount count={dish().count} />
+            </p>
           </div>
           <div>
             <p class="text-xs text-stone-500">最後</p>

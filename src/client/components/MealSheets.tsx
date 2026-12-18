@@ -4,9 +4,10 @@ import { formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import type { MealSlot } from '~/lib/meal-slots'
 import type { PlanFate } from '~/lib/meals'
+import { type ReactionChoice, splitReaction } from '~/lib/reactions'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
 import type { LogEntry, PlanEntry } from '~/worker/queries'
-import { client, errorMessage, getChoices, getMe, getMeal, send, showNotice } from '../api'
+import { client, errorMessage, getChoices, getMe, getMeal, getTags, send, showNotice } from '../api'
 import { type ResizedPhoto, resizePhoto, uploadLogPhoto } from '../photo-upload'
 import { Boundary } from './Boundary'
 import { Icon } from './Icon'
@@ -487,15 +488,19 @@ export function FinishMealSheet(props: { mealId: string; title: string; onClose:
   )
 }
 
-type Draft = { tagIds: string[]; comment: string }
+type Draft = ReactionChoice & { comment: string }
 
 function FinishMealForm(props: { mealId: string; onDone: () => void }) {
   const data = createMemo(() => getMeal(props.mealId))
   const me = createMemo(() => getMe())
   const myId = () => me().session.memberId
   const self = () => me().members.find((m) => m.id === myId())
+  const tags = createMemo(() => getTags())
   const mineOf = (log: LogEntry): Draft => ({
-    tagIds: log.reactions.filter((r) => r.memberId === myId()).map((r) => r.tagId),
+    ...splitReaction(
+      log.reactions.filter((r) => r.memberId === myId()).map((r) => r.tagId),
+      tags().tags,
+    ),
     comment: log.comments.find((c) => c.memberId === myId())?.comment ?? '',
   })
   const [drafts, setDrafts] = createSignal<Record<string, Draft>>({})
@@ -539,8 +544,8 @@ function FinishMealForm(props: { mealId: string; onDone: () => void }) {
             </div>
             <ReactionFields
               who={self()?.name ?? 'あなた'}
-              tagIds={draftOf(log()).tagIds}
-              onTags={(tagIds) => edit(log(), { tagIds })}
+              choice={draftOf(log())}
+              onChoice={(choice) => edit(log(), choice)}
               comment={draftOf(log()).comment}
               onComment={(comment) => edit(log(), { comment })}
               commentLabel="ひとこと"

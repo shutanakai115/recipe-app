@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal, flush } from 'solid-js'
 import { daysAgoText, formatDay, localToday } from '~/lib/dates'
-import { type SortKey, rankDishes } from '~/lib/dishes'
+import { DEFAULT_SORT, type SortKey, rankDishes } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
 import { DEFAULT_MEAL_SLOT, type MealSlot } from '~/lib/meal-slots'
@@ -13,7 +13,7 @@ import { Icon } from './Icon'
 import { DishName, dishInitial } from './LinkBadge'
 import { Sheet } from './Sheet'
 import { SortTabs } from './SortTabs'
-import { MealPicker } from './Tags'
+import { CookCount, MealPicker } from './Tags'
 
 const SUGGEST_SHOWN = 3
 
@@ -32,7 +32,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
   const today = localToday()
   const [query, setQuery] = createSignal('')
   const [tagIds, setTagIds] = createSignal<string[]>([])
-  const [sort, setSort] = createSignal<SortKey>('liked')
+  const [sort, setSort] = createSignal<SortKey>(DEFAULT_SORT)
   const [meal, setMeal] = createSignal<MealSlot>(DEFAULT_MEAL_SLOT)
   const [offset, setOffset] = createSignal(0)
   const [busy, setBusy] = createSignal(false)
@@ -87,8 +87,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
     }
   }
 
-  const detail = (d: DishSummary) =>
-    d.count === 0 ? '未記録' : `${d.count}回${d.lastCookedOn ? `・${daysAgoText(d.lastCookedOn, today)}` : ''}`
+  const detail = (d: DishSummary) => (d.lastCookedOn ? daysAgoText(d.lastCookedOn, today) : '未記録')
 
   return (
     <div class="flex flex-col gap-4">
@@ -109,7 +108,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
             </Show>
           </div>
           <p class="mb-2 text-xs text-stone-500">
-            リピありか最高が付いていて苦手の無い、2週間以上作っていない・前後1週間に予定の無い料理
+            点数が +1 以上で苦手の付いていない、2週間以上作っていない・前後1週間に予定の無い料理
           </p>
           <ul ref={(el) => (suggestList = el)} class="flex flex-col gap-2 [perspective:700px]">
             <For keyed={(item) => item.id} each={shown()}>
@@ -128,6 +127,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                       </span>
                       <span class="text-xs text-stone-500">{detail(dish())}</span>
                     </span>
+                    <CookCount count={dish().count} class="font-semibold" />
                   </button>
                 </li>
               )}
@@ -183,6 +183,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                       </span>
                       <span class="text-xs text-stone-500">{detail(dish())}</span>
                     </span>
+                    <CookCount count={dish().count} />
                   </button>
                 </li>
               )}

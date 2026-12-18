@@ -1,18 +1,18 @@
 import { Show, createMemo, createSignal } from 'solid-js'
-import { COMMENT_MAX } from '~/lib/log-input'
+import { COMMENT_MAX, type ReactionChoice, splitReaction } from '~/lib/reactions'
 import type { LogEntry } from '~/worker/queries'
 import { client, errorMessage, getMe, getTags, send } from '../api'
 import { Boundary } from './Boundary'
 import { LogReactions } from './LogReactions'
 import { Sheet } from './Sheet'
-import { TagPicker } from './Tags'
+import { RatingPicker, TagPicker } from './Tags'
 
 const inputClass =
   'w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500'
 
 export function ReactionFields(props: {
-  tagIds: string[]
-  onTags: (ids: string[]) => void
+  choice: ReactionChoice
+  onChoice: (choice: ReactionChoice) => void
   comment: string
   onComment: (text: string) => void
   who: string
@@ -20,7 +20,17 @@ export function ReactionFields(props: {
 }) {
   return (
     <>
-      <TagPicker kind="reaction" selected={props.tagIds} onChange={props.onTags} label={`${props.who}の反応`} />
+      <RatingPicker
+        selected={props.choice.ratingTagId}
+        onChange={(ratingTagId) => props.onChoice({ ...props.choice, ratingTagId })}
+        label={`${props.who}の評価`}
+      />
+      <TagPicker
+        kind="memo"
+        selected={props.choice.memoTagIds}
+        onChange={(memoTagIds) => props.onChoice({ ...props.choice, memoTagIds })}
+        label={`${props.who}のメモ(いくつでも)`}
+      />
       <label class="flex flex-col gap-1">
         <span class="text-sm font-medium text-stone-600">{props.commentLabel ?? `${props.who}のコメント`}</span>
         <textarea
@@ -56,8 +66,11 @@ function MyReactionForm(props: { log: LogEntry; onDone: () => void }) {
     reactions: props.log.reactions.filter((r) => r.memberId !== myId()),
     comments: props.log.comments.filter((c) => c.memberId !== myId()),
   })
-  const [tagIds, setTagIds] = createSignal<string[]>(() =>
-    props.log.reactions.filter((r) => r.memberId === myId()).map((r) => r.tagId),
+  const [choice, setChoice] = createSignal<ReactionChoice>(() =>
+    splitReaction(
+      props.log.reactions.filter((r) => r.memberId === myId()).map((r) => r.tagId),
+      tags().tags,
+    ),
   )
   const [comment, setComment] = createSignal(() => props.log.comments.find((c) => c.memberId === myId())?.comment ?? '')
   const [saving, setSaving] = createSignal(false)
@@ -72,7 +85,7 @@ function MyReactionForm(props: { log: LogEntry; onDone: () => void }) {
       await send(() =>
         client.api.logs[':id'].reaction.$put({
           param: { id: props.log.id },
-          json: { tagIds: tagIds(), comment: comment() },
+          json: { ...choice(), comment: comment() },
         }),
       )
       props.onDone()
@@ -91,8 +104,8 @@ function MyReactionForm(props: { log: LogEntry; onDone: () => void }) {
       </Show>
       <ReactionFields
         who={self()?.name ?? 'あなた'}
-        tagIds={tagIds()}
-        onTags={setTagIds}
+        choice={choice()}
+        onChoice={setChoice}
         comment={comment()}
         onComment={setComment}
       />
