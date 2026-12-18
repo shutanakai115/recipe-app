@@ -180,8 +180,7 @@ function AskCards(props: { today: string }) {
 type DayItem = { kind: 'plan'; plan: PlanEntry } | { kind: 'log'; log: LogEntry }
 const planOf = (item: DayItem) => (item.kind === 'plan' ? item.plan : null)
 const logOf = (item: DayItem) => (item.kind === 'log' ? item.log : null)
-const firstOpenPlanId = (items: DayItem[]) =>
-  items.flatMap((i) => (i.kind === 'plan' && i.plan.outcome === null ? [i.plan.id] : []))[0]
+const firstOpenPlanId = (items: DayItem[]) => items.map(planOf).find((p) => p !== null && p.outcome === null)?.id
 
 function DayCards(props: { day: string; today: string; onPlace: () => void }) {
   const data = createMemo(() => getDays(monthOf(props.day)), lastAnswer(getDays, monthOf(props.day)))
