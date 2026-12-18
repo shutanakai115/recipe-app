@@ -1,4 +1,5 @@
 import { revalidate } from '@solidjs/router'
+import type { JSX } from '@solidjs/web'
 import { Show, createSignal } from 'solid-js'
 import { formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
@@ -7,14 +8,13 @@ import { skipKind } from '~/lib/plans'
 import type { PlanEntry } from '~/worker/queries'
 import { client, errorMessage, send, showNotice } from '../api'
 import { vtName, waitFor, withViewTransition } from '../motion'
+import { Button } from './Button'
 import { ConfirmButton } from './ConfirmButton'
 import { MoveDayPicker, firstMoveDay } from './MoveDayPicker'
 import { ServingsStepper, Sheet } from './Sheet'
 import { MealPicker } from './Tags'
 
-const smallButton = 'min-h-11 rounded-lg px-3 text-sm active:bg-stone-100'
-
-export function PlanActions(props: { plan: PlanEntry }) {
+export function PlanActions(props: { plan: PlanEntry; children?: JSX.Element }) {
   const [mode, setMode] = createSignal<'idle' | 'servings' | 'meal'>('idle')
   const [moving, setMoving] = createSignal(false)
   const mealName = () => MEAL_SLOT_NAMES[props.plan.meal]
@@ -22,26 +22,21 @@ export function PlanActions(props: { plan: PlanEntry }) {
   return (
     <>
       <Show when={mode() === 'idle'}>
-        <div class="-ml-3 flex flex-wrap items-center">
-          <button
-            type="button"
-            class={[smallButton, 'text-stone-600']}
+        <div class="flex flex-wrap items-center gap-x-1.5">
+          {props.children}
+          <Button
+            size="chip"
             aria-label={`人数を変える(今は${props.plan.servings}人分)`}
             onClick={() => setMode('servings')}
           >
             {props.plan.servings}人分
-          </button>
-          <button
-            type="button"
-            class={[smallButton, 'text-stone-600']}
-            aria-label={`時間を変える(今は${mealName()})`}
-            onClick={() => setMode('meal')}
-          >
+          </Button>
+          <Button size="chip" aria-label={`時間を変える(今は${mealName()})`} onClick={() => setMode('meal')}>
             {mealName()}
-          </button>
-          <button type="button" class={[smallButton, 'text-stone-600']} onClick={() => setMoving(true)}>
+          </Button>
+          <Button size="chip" onClick={() => setMoving(true)}>
             ずらす・やめる
-          </button>
+          </Button>
         </div>
       </Show>
       <Show when={mode() === 'servings'}>
@@ -77,17 +72,12 @@ function ServingsEditor(props: { plan: PlanEntry; onDone: () => void }) {
   return (
     <div class="mt-1 flex flex-wrap items-center gap-2" role="group" aria-label="人数を変える">
       <ServingsStepper value={value()} onChange={setValue} />
-      <button
-        type="button"
-        disabled={busy()}
-        class="min-h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
-        onClick={() => void save()}
-      >
+      <Button variant="primary" disabled={busy()} onClick={() => void save()}>
         決める
-      </button>
-      <button type="button" class={[smallButton, 'text-stone-500']} onClick={() => props.onDone()}>
+      </Button>
+      <Button size="chip" onClick={() => props.onDone()}>
         やめる
-      </button>
+      </Button>
     </div>
   )
 }
@@ -104,9 +94,9 @@ function MealEditor(props: { plan: PlanEntry; onDone: () => void }) {
   return (
     <div class="mt-1 flex flex-col gap-1">
       <MealPicker selected={props.plan.meal} onChange={(meal) => void choose(meal)} />
-      <button type="button" class={[smallButton, 'self-start text-stone-500']} onClick={() => props.onDone()}>
+      <Button size="chip" class="self-start" onClick={() => props.onDone()}>
         やめる
-      </button>
+      </Button>
     </div>
   )
 }
