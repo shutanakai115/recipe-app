@@ -94,8 +94,10 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     const motion = props.motion
     if (motion.kind === 'open') {
       const tv = room.floor.find((o) => o.object.tab === '/')
+      world.style.visibility = 'hidden'
       if (!tv || !(await ready(root, OPEN.wait))) return end()
       if (skipped) return
+      world.style.visibility = ''
       const start: Camera = { x: 0, y: 0, scale: 1 }
       const close = cameraOn(screenCenter(tv), OPEN.scale, focus)
       running = [
