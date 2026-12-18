@@ -6,6 +6,7 @@ export type ReactionInput = { ratingTagId?: string | null; memoTagIds?: string[]
 export type ValidReaction = ReactionChoice & { comment: string | null }
 
 export const COMMENT_MAX = 500
+export const STALE_APP = 'アプリが古いままです。読み込み直してから、もう一度保存してください'
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
@@ -17,6 +18,7 @@ function parseRating(raw: unknown): Validation<string | null> {
 
 export function parseReaction(raw: unknown): Validation<ValidReaction> {
   if (!isRecord(raw)) return { ok: false, error: '入力が読めませんでした' }
+  if ('tagIds' in raw) return { ok: false, error: STALE_APP }
   const ratingTagId = parseRating(raw.ratingTagId)
   if (!ratingTagId.ok) return ratingTagId
   const memoTagIds = parseTagIds(raw.memoTagIds)

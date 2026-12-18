@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { COMMENT_MAX, parseReaction, pickRating, reactionTagIds, splitReaction } from './reactions'
+import { COMMENT_MAX, STALE_APP, parseReaction, pickRating, reactionTagIds, splitReaction } from './reactions'
 
 const tags = [
   { id: 'best', kind: 'rating' as const },
@@ -59,6 +59,11 @@ describe('振る舞い(B)', () => {
     for (const raw of [null, undefined, 'best', 1]) {
       expect(parseReaction(raw)).toEqual({ ok: false, error: '入力が読めませんでした' })
     }
+  })
+
+  test('B-010: 評価とメモを分ける前のアプリから送られた反応は、消さずに断り、読み込み直すよう伝える', () => {
+    expect(parseReaction({ tagIds: ['best'], comment: 'おいしい' })).toEqual({ ok: false, error: STALE_APP })
+    expect(parseReaction({ tagIds: [] })).toEqual({ ok: false, error: STALE_APP })
   })
 })
 
