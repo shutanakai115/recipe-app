@@ -1,16 +1,17 @@
 import { type Ingredient, parseIngredientList } from './ingredients'
 import { type Validation, parseReferenceUrl } from './log-input'
 import { parseServings } from './plans'
-import { type Tag, isDislikedTag, isLikedTag, parseTagIds } from './tags'
+import { type Tag, isDislikedTag, parseTagIds, ratingScore } from './tags'
 
 export const SORT_KEYS = ['liked', 'stale', 'count'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
+export const DEFAULT_SORT: SortKey = 'count'
 
 export type DishesSearch = { sort?: SortKey; q?: string; tags?: string; cook?: string }
 
 export function parseDishesSearch(search: Record<string, unknown>): DishesSearch {
   const sort = search.sort === 'rating' ? 'liked' : SORT_KEYS.find((k) => k === search.sort)
-  const q = typeof search.q === 'string' && search.q.trim() ? search.q.trim() : undefined
+  const q = typeof search.q === 'string' ? search.q.trim() : ''
   const tags = typeof search.tags === 'string' && search.tags ? search.tags : undefined
   const cook = typeof search.cook === 'string' && search.cook ? search.cook : undefined
   return {
@@ -27,7 +28,7 @@ export type ReactionCount = { tagId: string; name: string; count: number }
 
 export type ReactionSummary = {
   reactions: ReactionCount[]
-  liked: number
+  score: number
   disliked: boolean
 }
 
@@ -38,29 +39,30 @@ export function summarizeReactions(rows: ({ tagId: string } & Pick<Tag, 'name' |
     current.count++
     counts.set(tagId, current)
   }
+  const scores = rows.map(ratingScore).filter((s) => s !== null)
   return {
     reactions: [...counts.values()],
-    liked: rows.filter(isLikedTag).length,
+    score: scores.length === 0 ? 0 : scores.reduce((sum, s) => sum + s, 0) / scores.length,
     disliked: rows.some(isDislikedTag),
   }
 }
 
-type Rankable = { name: string; count: number; lastCookedOn: string | null; liked: number }
+type Rankable = { name: string; count: number; lastCookedOn: string | null; score: number }
 
 type Compare = (a: Rankable, b: Rankable) => number
 
-const byLikedDesc: Compare = (a, b) => b.liked - a.liked
+const byScoreDesc: Compare = (a, b) => b.score - a.score
 const byCountDesc: Compare = (a, b) => b.count - a.count
 const byLastAsc: Compare = (a, b) => (a.lastCookedOn ?? '').localeCompare(b.lastCookedOn ?? '')
 const byName: Compare = (a, b) => a.name.localeCompare(b.name, 'ja')
 
 const comparators: Record<SortKey, Compare[]> = {
-  liked: [byLikedDesc, byCountDesc, byName],
-  stale: [byLastAsc, byLikedDesc, byName],
-  count: [byCountDesc, byLikedDesc, byName],
+  liked: [byScoreDesc, byCountDesc, byName],
+  stale: [byLastAsc, byScoreDesc, byName],
+  count: [byCountDesc, byScoreDesc, byName],
 }
 
-export function rankDishes<T extends Rankable>(dishes: T[], sort: SortKey = 'liked'): T[] {
+export function rankDishes<T extends Rankable>(dishes: T[], sort: SortKey = DEFAULT_SORT): T[] {
   const order = comparators[sort]
   const compare: Compare = (a, b) => {
     for (const c of order) {

@@ -3,9 +3,9 @@ import { TAG_KIND_LABELS, parseTagIds, parseTagInput } from './tags'
 
 describe('タグを足す入力', () => {
   test('種類と名前(前後の空白を除き、続く空白は1つに)', () => {
-    expect(parseTagInput({ kind: 'reaction', name: '  ちょっと  辛い ' })).toEqual({
+    expect(parseTagInput({ kind: 'memo', name: '  ちょっと  辛い ' })).toEqual({
       ok: true,
-      value: { kind: 'reaction', name: 'ちょっと 辛い' },
+      value: { kind: 'memo', name: 'ちょっと 辛い' },
     })
   })
 
@@ -23,7 +23,7 @@ test('タグの id の並びは重ねず、省けば空', () => {
 })
 
 test('タグの種類の表示名', () => {
-  expect(TAG_KIND_LABELS).toEqual({ course: '品目', reaction: '反応' })
+  expect(TAG_KIND_LABELS).toEqual({ course: '品目', rating: '評価', memo: 'メモ' })
 })
 
 test('名前が文字でなければ、名前を入れるよう断る', () => {

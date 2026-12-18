@@ -4,9 +4,10 @@ import { DEFAULT_MEAL_SLOT, type MealSlot, parseMealSlot } from './meal-slots'
 
 export const SUGGEST_MIN_DAYS = 14
 export const SUGGEST_PLAN_GAP = 7
+export const SUGGEST_MIN_SCORE = 1
 
 export function suggestDishes<
-  T extends { id: string; name: string; liked: number; disliked: boolean; lastCookedOn: string | null },
+  T extends { id: string; name: string; score: number; disliked: boolean; lastCookedOn: string | null },
 >(dishes: T[], plans: { dishId: string; plannedOn: string }[], date: string): T[] {
   const nearby = new Set(
     plans
@@ -16,7 +17,7 @@ export function suggestDishes<
   return dishes
     .filter(
       (d) =>
-        d.liked > 0 &&
+        d.score >= SUGGEST_MIN_SCORE &&
         !d.disliked &&
         // Stryker disable next-line ConditionalExpression: daysBetween(null, date) is NaN, so the dish is excluded anyway
         d.lastCookedOn !== null &&
@@ -25,7 +26,7 @@ export function suggestDishes<
     )
     .sort(
       (a, b) =>
-        b.liked - a.liked ||
+        b.score - a.score ||
         (a.lastCookedOn ?? '').localeCompare(b.lastCookedOn ?? '') ||
         a.name.localeCompare(b.name, 'ja'),
     )
