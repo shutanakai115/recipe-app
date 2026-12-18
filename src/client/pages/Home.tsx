@@ -3,6 +3,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js'
 import { type CalendarView, monthOf, parseHomeSearch, shiftMonth } from '~/lib/calendar'
 import { addDays, agoLabel, formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
+import { photoUrl } from '~/lib/photos'
 import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import type { Tag } from '~/lib/tags'
 import { finishProgress, mealStatus, sameMeal } from '~/lib/meals'
@@ -179,6 +180,8 @@ function AskCards(props: { today: string }) {
 type DayItem = { kind: 'plan'; plan: PlanEntry } | { kind: 'log'; log: LogEntry }
 const planOf = (item: DayItem) => (item.kind === 'plan' ? item.plan : null)
 const logOf = (item: DayItem) => (item.kind === 'log' ? item.log : null)
+const firstOpenPlanId = (items: DayItem[]) =>
+  items.flatMap((i) => (i.kind === 'plan' && i.plan.outcome === null ? [i.plan.id] : []))[0]
 
 function DayCards(props: { day: string; today: string; onPlace: () => void }) {
   const data = createMemo(() => getDays(monthOf(props.day)), lastAnswer(getDays, monthOf(props.day)))
@@ -198,7 +201,7 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
       ...MEAL_SLOTS.map((slot) => ({ key: slot, slot, label: MEAL_SLOT_NAMES[slot], items: items().filter((i) => i.meal === slot) })),
       { key: '', slot: null, label: '時間なし', items: items().filter((i) => i.meal === null) },
     ]
-    return all.filter((g) => g.items.length > 0)
+    return all.filter((g) => g.items.length > 0).map((g) => ({ ...g, studioPlanId: firstOpenPlanId(g.items) }))
   })
 
   return (
@@ -220,7 +223,16 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
                   }
                 >
                   {(plan) => (
-                    <Show when={plan().outcome !== null} fallback={<PlanCard plan={plan()} past={props.day < props.today} />}>
+                    <Show
+                      when={plan().outcome !== null}
+                      fallback={
+                        <PlanCard
+                          plan={plan()}
+                          past={props.day < props.today}
+                          studio={plan().id === group().studioPlanId}
+                        />
+                      }
+                    >
                       <ClosedPlanCard plan={plan()} />
                     </Show>
                   )}
@@ -351,7 +363,7 @@ function MealFooter(props: {
   )
 }
 
-function DishThumb(props: { photoKey: string | null; name: string; url: string | null }) {
+function DishThumb(props: { photoKey: string | null; name: string; url: string | null; still?: boolean }) {
   return (
     <Show
       when={props.photoKey}
@@ -364,28 +376,58 @@ function DishThumb(props: { photoKey: string | null; name: string; url: string |
         </span>
       }
     >
-      {(key) => <PhotoThumb photoKey={key()} alt={dishLabel(props.name)} class="size-12 border-2 border-ink" />}
+      {(key) => (
+        <Show
+          when={props.still}
+          fallback={<PhotoThumb photoKey={key()} alt={dishLabel(props.name)} class="size-12 border-2 border-ink" />}
+        >
+          <img
+            src={photoUrl(key(), 'thumb')}
+            alt=""
+            loading="lazy"
+            class="size-12 shrink-0 rounded-lg border-2 border-ink object-cover"
+          />
+        </Show>
+      )}
     </Show>
   )
 }
 
-function PlanCard(props: { plan: PlanEntry; past: boolean }) {
+function PlanCard(props: { plan: PlanEntry; past: boolean; studio: boolean }) {
   const [reading, setReading] = createSignal(false)
   return (
     <Card
-      raised
+      raised={props.studio}
       class="overflow-hidden"
       data-plan-id={props.plan.id}
       data-planned-on={props.plan.plannedOn}
       style={{ 'view-transition-name': vtName('plan', props.plan.id) }}
     >
-      <StudioScene
-        dishId={props.plan.dishId}
-        dishName={props.plan.dishName}
-        referenceUrl={props.plan.referenceUrl}
-        photoKey={props.plan.photoKey}
-        onOpen={() => setReading(true)}
-      />
+      <Show
+        when={props.studio}
+        fallback={
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 px-1.5 pt-1.5 text-left"
+            aria-label={`${dishLabel(props.plan.dishName)}のレシピを見る`}
+            onClick={() => setReading(true)}
+            data-open-recipe
+          >
+            <DishThumb photoKey={props.plan.photoKey} name={props.plan.dishName} url={props.plan.referenceUrl} still />
+            <span class="min-w-0 flex-1 font-black break-words">
+              <DishName name={props.plan.dishName} url={props.plan.referenceUrl} />
+            </span>
+          </button>
+        }
+      >
+        <StudioScene
+          dishId={props.plan.dishId}
+          dishName={props.plan.dishName}
+          referenceUrl={props.plan.referenceUrl}
+          photoKey={props.plan.photoKey}
+          onOpen={() => setReading(true)}
+        />
+      </Show>
       <div class="flex flex-col px-3 pt-1 pb-1.5">
         <Show when={props.past}>
           <p class="pt-1.5">
