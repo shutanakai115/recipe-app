@@ -1,31 +1,34 @@
-import { Errored, For, Loading, Show, createMemo, createSignal, flush, onSettled } from 'solid-js'
-import { monthOf } from '~/lib/calendar'
-import { localToday } from '~/lib/dates'
-import { MEAL_SLOTS } from '~/lib/meal-slots'
-import { photoUrl } from '~/lib/photos'
+import { For, Show, createSignal, flush, onSettled } from 'solid-js'
+import { type PhaseKind, type Surface, phaseAt, totalMs } from '~/lib/room-moves'
 import { skyBand } from '~/lib/sky-band'
-import type { PlanEntry } from '~/worker/queries'
-import { getDays, lastAnswer } from '../api'
-import { dishInitial } from '../components/LinkBadge'
 import { Masthead } from '../components/Masthead'
-import { EASE_OUT } from '../motion'
 import { type RoomMotion, endRoomMotion, roomMotion } from './motion'
+import { type PageLook, type StagedPage, fadePage, stagePage } from './page-frame'
 import {
+  type Area,
   type Camera,
   type PlacedFloorObject,
+  ROOM_CAMERA,
+  type Rect,
   type RoomLayout,
-  cameraOn,
+  type RoomTab,
   cameraTransform,
-  centerOf,
+  ease,
+  fitAspect,
   fraction,
+  framing,
+  inset,
   layoutRoom,
-  screenCenter,
+  mixRect,
+  onto,
+  span,
+  travelVia,
+  within,
+  zoomBetween,
 } from './scene'
 import { SKIES } from './sky'
 
-const OPEN = { wait: 150, duration: 850, hold: 0.2, fadeFrom: 0.62, scale: 3.5 }
-const PAN = { wait: 120, fadeIn: 100, duration: 360, fadeOut: 140, scale: 2, dip: 1.7 }
-const SKIP_FADE = 120
+const READY_BUDGET = { launch: 300, move: 150 }
 
 export function RoomStage() {
   return (
@@ -35,7 +38,7 @@ export function RoomStage() {
   )
 }
 
-function measure(): RoomLayout | null {
+function measureRoom(): RoomLayout | null {
   const items = [...document.querySelectorAll<HTMLElement>('[data-tab-bar] ul > li')]
   const nav = document.querySelector<HTMLElement>('[data-tab-bar]')
   const list = nav?.querySelector('ul')
@@ -61,142 +64,379 @@ const ready = (root: HTMLElement, budget: number) =>
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), budget)),
   ])
 
-function RoomOverlay(props: { motion: RoomMotion }) {
-  const [layout, setLayout] = createSignal<RoomLayout | null>(null)
-  let root: HTMLDivElement | undefined
-  let world: HTMLDivElement | undefined
-  let running: Animation[] = []
-  let ended = false
-  let skipped = false
+type Side = {
+  placed: PlacedFloorObject
+  surface: Surface
+  rect: Rect
+  page: { surface: Rect | null; reveal: Rect | null }
+}
+type Stage = { area: Area; view: Rect; full: Rect; aspect: number; scrolled: number }
+type BookLook = { rect: Rect; angle: number }
+type Look = { page: PageLook; book: BookLook | null; beam?: Beam }
 
-  const end = () => {
+const HIDDEN: PageLook = { visible: false, clip: null, filter: null, opacity: 1 }
+const SHOWN: PageLook = { visible: true, clip: null, filter: null, opacity: 1 }
+
+type SurfaceMotion = {
+  pageRect: (side: Side, stage: Stage) => Rect
+  shot: (side: Side, stage: Stage) => Camera
+  look: (side: Side, stage: Stage, open: number, grow: number) => Look
+}
+
+const scaledInto = (target: Rect, local: Rect, stage: Stage): Rect => {
+  const k = target.w / local.w
+  return { x: target.x - local.x * k, y: target.y - local.y * k, w: stage.view.w * k, h: stage.view.h * k }
+}
+
+type Beam = { across: number; tall: number; glow: number }
+
+const beamAt = (open: number): Beam => ({
+  across: Math.max(0.03, span(open, 0, 0.3)),
+  tall: ease(span(open, 0.3, 1)),
+  glow: open > 0 && open < 1 ? 1 - ease(span(open, 0.3, 1)) : 0,
+})
+
+function crt(open: number, stage: Stage): PageLook {
+  if (open <= 0) return HIDDEN
+  if (open >= 1) return SHOWN
+  const { w: vw, h: vh } = stage.view
+  const { across, tall } = beamAt(open)
+  const line = vh * 0.012
+  const w = vw * across
+  const h = line + (vh - line) * tall
+  return {
+    visible: true,
+    clip: { x: (vw - w) / 2, y: (vh - h) / 2, w, h },
+    filter: `brightness(${1 + 3 * (1 - tall)}) saturate(${0.3 + 0.7 * tall})`,
+    opacity: 1,
+  }
+}
+
+const bookRect = (side: Side, stage: Stage): Rect => {
+  const h = side.placed.h * 0.62
+  return { x: side.placed.x + side.placed.w / 2, y: side.placed.y + side.placed.h / 2 - h / 2, w: h * stage.aspect, h }
+}
+
+const memoCard = (side: Side, stage: Stage): Rect => {
+  const card = side.page.surface ?? { x: 16, y: 80, w: stage.view.w - 32, h: stage.view.h }
+  const top = Math.max(card.y, 0)
+  return { x: card.x, y: top, w: card.w, h: Math.min(card.y + card.h, stage.view.h) - top }
+}
+
+const phoneImage = (side: Side, stage: Stage): Rect =>
+  side.page.surface ?? { x: stage.view.w - 132, y: 22, w: 116, h: 150 }
+
+const morph = (steps: Rect[], t: number): Rect | null => {
+  if (t >= 1) return null
+  const legs = steps.length - 1
+  const leg = Math.min(Math.floor(t * legs), legs - 1)
+  return mixRect(steps[leg]!, steps[leg + 1]!, ease(t * legs - leg))
+}
+
+const SURFACES: Record<Surface, SurfaceMotion> = {
+  screen: {
+    pageRect: (side, stage) => fitAspect(inset(side.rect, 0.04), stage.aspect),
+    shot: (side, stage) => framing(side.placed, 0.86, stage.area),
+    look: (_side, stage, open) => ({ page: crt(open, stage), book: null, beam: beamAt(open) }),
+  },
+  book: {
+    pageRect: bookRect,
+    shot: (side, stage) => {
+      const book = bookRect(side, stage)
+      return framing({ x: book.x - book.w, y: side.placed.y, w: book.w * 2, h: side.placed.h }, 0.92, stage.area)
+    },
+    look: (side, stage, open) => ({
+      page: open >= 0.45 ? SHOWN : HIDDEN,
+      book:
+        open > 0
+          ? {
+              rect: mixRect(side.rect, bookRect(side, stage), ease(span(open, 0, 0.45))),
+              angle: -180 * ease(span(open, 0.45, 1)),
+            }
+          : null,
+    }),
+  },
+  memo: {
+    pageRect: (side, stage) => scaledInto(side.rect, memoCard(side, stage), stage),
+    shot: (side, stage) => framing({ ...side.placed, h: side.placed.h * 0.4 }, 0.8, stage.area),
+    look: (side, stage, open, grow) => {
+      const card = memoCard(side, stage)
+      const memo = { ...card, h: (side.rect.h * card.w) / side.rect.w }
+      return {
+        page: { visible: open > 0, clip: morph([memo, card, stage.full], grow), filter: null, opacity: open },
+        book: null,
+      }
+    },
+  },
+  phone: {
+    pageRect: (side, stage) => scaledInto(side.rect, phoneImage(side, stage), stage),
+    shot: (side, stage) => pageCamera(side, stage),
+    look: (side, stage, _open, grow) => {
+      const image = phoneImage(side, stage)
+      const head = side.page.reveal ?? { x: 0, y: 0, w: stage.view.w, h: image.y + image.h + 24 }
+      return { page: { ...SHOWN, clip: morph([image, head, stage.full], grow) }, book: null }
+    },
+  },
+}
+
+const pageRectOf = (side: Side, stage: Stage) => SURFACES[side.surface].pageRect(side, stage)
+const shotOf = (side: Side, stage: Stage) => SURFACES[side.surface].shot(side, stage)
+const pageCamera = (side: Side, stage: Stage) => onto(pageRectOf(side, stage), stage.view)
+
+const pageTransform = (camera: Camera, rect: Rect, view: Rect) =>
+  `translate(${camera.x + camera.scale * rect.x - view.x}px, ${camera.y + camera.scale * rect.y - view.y}px) scale(${
+    (camera.scale * rect.w) / view.w
+  })`
+
+type Frame = { camera: Camera; side: Side | null; open: number; grow: number; scrolled: number }
+
+const lift = (rect: Rect | null, by: number) => rect && { ...rect, y: rect.y - by }
+
+const scrolledBy = (side: Side, by: number): Side =>
+  by === 0 ? side : { ...side, page: { surface: lift(side.page.surface, by), reveal: lift(side.page.reveal, by) } }
+
+function frameAt(kind: PhaseKind, u: number, from: Side | null, to: Side, stage: Stage): Frame {
+  const t = ease(u)
+  const still = { open: 1, grow: 1, scrolled: 0 }
+  switch (kind) {
+    case 'shrink': {
+      const back = stage.scrolled > 0 ? 0.45 : 0
+      const scrolled = back ? 1 - ease(span(u, 0, back)) : 0
+      const v = span(u, back, 1)
+      const side = scrolledBy(from!, stage.scrolled * scrolled)
+      return {
+        camera: zoomBetween(pageCamera(side, stage), shotOf(side, stage), ease(v)),
+        side,
+        ...still,
+        grow: 1 - v,
+        scrolled,
+      }
+    }
+    case 'close':
+      return { camera: shotOf(from!, stage), side: from, ...still, open: 1 - u, grow: 0 }
+    case 'travel':
+      return {
+        camera: from
+          ? travelVia(shotOf(from, stage), shotOf(to, stage), ROOM_CAMERA, t, stage.area)
+          : zoomBetween(ROOM_CAMERA, shotOf(to, stage), t),
+        side: null,
+        ...still,
+      }
+    case 'open':
+      return { camera: shotOf(to, stage), side: to, ...still, open: u, grow: 0 }
+    case 'grow':
+      return { camera: zoomBetween(shotOf(to, stage), pageCamera(to, stage), t), side: to, ...still, grow: u }
+    default:
+      return { camera: ROOM_CAMERA, side: null, ...still }
+  }
+}
+
+type Parts = {
+  back?: HTMLDivElement
+  front?: HTMLDivElement
+  book?: HTMLDivElement
+  cover?: HTMLDivElement
+  slot?: HTMLDivElement
+  beam?: HTMLDivElement
+}
+
+function RoomOverlay(props: { motion: RoomMotion }) {
+  const motion = props.motion
+  const fading = motion.move.phases[0]?.kind === 'fade-out'
+  const [layout, setLayout] = createSignal<RoomLayout | null>(null)
+  const parts: Parts = {}
+  let root: HTMLDivElement | undefined
+  let frame = 0
+  let ended = false
+  let turned = false
+  let page: StagedPage | null = null
+  if (motion.kind === 'launch') fadePage(0)
+
+  const finish = (arrive: boolean) => {
     if (ended) return
     ended = true
-    if (props.motion.kind === 'pan') props.motion.go()
+    cancelAnimationFrame(frame)
+    if (root) root.style.display = 'none'
+    if (parts.front) parts.front.style.display = 'none'
+    if (arrive && motion.kind === 'move') motion.go()
+    page?.release()
+    fadePage(null)
     endRoomMotion()
   }
 
-  const skip = () => {
-    if (ended || skipped || !root) return
-    skipped = true
-    for (const a of running) a.pause()
-    if (props.motion.kind === 'pan') props.motion.go()
-    const fade = root.animate([{ opacity: getComputedStyle(root).opacity }, { opacity: 0 }], {
-      duration: SKIP_FADE,
-      fill: 'forwards',
-    })
-    void fade.finished.then(end, end)
+  const turn = () => {
+    if (turned) return
+    turned = true
+    if (motion.kind === 'move') motion.go()
+    flush()
   }
 
-  const play = async (room: RoomLayout) => {
-    if (!root || !world) return end()
-    const focus = room.focus
-    const motion = props.motion
-    if (motion.kind === 'open') {
-      const tv = room.floor.find((o) => o.object.tab === '/')
-      world.style.visibility = 'hidden'
-      if (!tv || !(await ready(root, OPEN.wait))) return end()
-      if (skipped) return
-      world.style.visibility = ''
-      const start: Camera = { x: 0, y: 0, scale: 1 }
-      const close = cameraOn(screenCenter(tv), OPEN.scale, focus)
-      running = [
-        world.animate(
-          [
-            { transform: cameraTransform(start), offset: 0 },
-            { transform: cameraTransform(start), offset: OPEN.hold, easing: 'cubic-bezier(.55,0,.75,.45)' },
-            { transform: cameraTransform(close), offset: 1 },
-          ],
-          { duration: OPEN.duration, fill: 'forwards' },
-        ),
-        root.animate(
-          [
-            { opacity: 1, offset: 0 },
-            { opacity: 1, offset: OPEN.fadeFrom },
-            { opacity: 0, offset: 1 },
-          ],
-          { duration: OPEN.duration, fill: 'forwards' },
-        ),
-      ]
-      await Promise.all(running.map((a) => a.finished)).catch(() => undefined)
-      return end()
-    }
-    const from = room.floor.find((o) => o.object.tab === motion.from)
-    const to = room.floor.find((o) => o.object.tab === motion.to)
-    if (!from || !to || !(await ready(root, PAN.wait))) return end()
-    if (skipped) return
-    const a = centerOf(from)
-    const b = centerOf(to)
-    const startCam = cameraOn(a, PAN.scale, focus)
-    world.style.transform = cameraTransform(startCam)
-    const fadeIn = root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: PAN.fadeIn, fill: 'forwards' })
-    running = [fadeIn]
-    await fadeIn.finished.catch(() => undefined)
-    if (ended || skipped) return
-    motion.go()
-    const pan = world.animate(
-      [
-        { transform: cameraTransform(startCam) },
-        { transform: cameraTransform(cameraOn({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, PAN.dip, focus)) },
-        { transform: cameraTransform(cameraOn(b, PAN.scale, focus)) },
-      ],
-      { duration: PAN.duration, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' },
+  const measurePage = (): Side['page'] => ({
+    surface: page?.measure('[data-room-surface]') ?? null,
+    reveal: page?.measure('[data-room-reveal]') ?? null,
+  })
+
+  const sideOf = (room: RoomLayout, tab: RoomTab | null): Side | null => {
+    const placed = room.floor.find((o) => o.object.tab === tab)
+    const entry = placed?.object.entry
+    if (!placed || !entry) return null
+    return { placed, surface: entry.surface, rect: within(placed, entry.rect), page: { surface: null, reveal: null } }
+  }
+
+  const paint = (look: Frame, stage: Stage) => {
+    const transform = cameraTransform(look.camera)
+    for (const layer of [parts.back, parts.front]) if (layer) layer.style.transform = transform
+    const shown = look.side ? SURFACES[look.side.surface].look(look.side, stage, look.open, look.grow) : null
+    page?.place(
+      look.side ? pageTransform(look.camera, pageRectOf(look.side, stage), stage.view) : '',
+      shown?.page ?? HIDDEN,
     )
-    running = [pan]
-    await pan.finished.catch(() => undefined)
-    if (ended || skipped) return
-    const fadeOut = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: PAN.fadeOut, easing: EASE_OUT, fill: 'forwards' })
-    running = [fadeOut]
-    await fadeOut.finished.catch(() => undefined)
-    end()
+    page?.scrollBack(look.scrolled)
+    const beam = shown?.beam
+    if (parts.beam) {
+      parts.beam.style.opacity = String(beam?.glow ?? 0)
+      parts.beam.style.transform = beam ? `scale(${beam.across}, ${0.03 + 0.97 * beam.tall})` : ''
+    }
+    const book = shown?.book
+    if (parts.book && parts.cover && parts.slot) {
+      parts.book.style.display = book ? '' : 'none'
+      parts.slot.style.display = book ? '' : 'none'
+      if (book) {
+        Object.assign(parts.book.style, {
+          left: `${book.rect.x}px`,
+          top: `${book.rect.y}px`,
+          width: `${book.rect.w}px`,
+          height: `${book.rect.h}px`,
+          perspective: `${book.rect.w * 4}px`,
+        })
+        parts.cover.style.transform = `rotateY(${book.angle}deg)`
+      }
+    }
+  }
+
+  const play = (draw: (kind: PhaseKind, progress: number) => void, afterTurn: () => void) => {
+    const total = totalMs(motion.move)
+    const turnAt = motion.move.turnAt
+    let start: number | null = null
+    const tick = (now: number) => {
+      if (ended) return
+      start ??= now
+      const elapsed = now - start
+      const { index, progress } = phaseAt(motion.move, elapsed)
+      if (turnAt !== null && index >= turnAt) {
+        turn()
+        afterTurn()
+      }
+      draw(motion.move.phases[index]!.kind, progress)
+      if (elapsed >= total) return finish(true)
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+  }
+
+  const start = async () => {
+    if (fading) return play((kind, u) => fadePage(kind === 'fade-out' ? 1 - u : u), () => undefined)
+    const room = measureRoom()
+    page = stagePage()
+    if (!room || !page || !root || !parts.back) return finish(true)
+    setLayout(room)
+    flush()
+    const from = sideOf(room, motion.from)
+    const to = sideOf(room, motion.to)
+    if (!to || (motion.kind === 'move' && !from)) return finish(true)
+    if (from) from.page = measurePage()
+    const { view } = page
+    const stage: Stage = {
+      area: room.area,
+      view,
+      full: { x: 0, y: 0, w: view.w, h: view.h },
+      aspect: view.w / view.h,
+      scrolled: page.scrolled,
+    }
+    paint(frameAt(motion.move.phases[0]!.kind, 0, from, to, stage), stage)
+    if (!(await ready(root, READY_BUDGET[motion.kind]))) return finish(true)
+    if (ended) return
+    parts.back.style.visibility = 'visible'
+    play(
+      (kind, u) => paint(frameAt(kind, u, from, to, stage), stage),
+      () => {
+        if (!to.page.surface) to.page = measurePage()
+      },
+    )
   }
 
   onSettled(() => {
-    const frame = requestAnimationFrame(() => {
-      const room = measure()
-      if (!room) return end()
-      setLayout(room)
-      flush()
-      void play(room)
-    })
+    const raf = requestAnimationFrame(() => void start())
+    const abort = () => finish(false)
+    window.addEventListener('popstate', abort)
     return () => {
-      ended = true
-      cancelAnimationFrame(frame)
-      for (const a of running) a.cancel()
+      window.removeEventListener('popstate', abort)
+      cancelAnimationFrame(raf)
+      if (!ended) {
+        ended = true
+        cancelAnimationFrame(frame)
+        page?.release()
+        fadePage(null)
+      }
     }
   })
 
   return (
-    <div
-      ref={(el) => (root = el)}
-      aria-hidden="true"
-      class="fixed inset-0 z-[19] overflow-hidden bg-wall"
-      style={{ opacity: props.motion.kind === 'pan' ? 0 : 1 }}
-      onPointerDown={skip}
-      data-room={props.motion.kind}
-    >
-      <div ref={(el) => (world = el)} class="absolute inset-0 origin-top-left will-change-transform">
-        <Show when={layout()}>{(room) => <RoomScene room={room()} />}</Show>
+    <>
+      <Show when={!fading}>
+        <div
+          ref={(el) => (root = el)}
+          aria-hidden="true"
+          class="fixed inset-0 z-[17] overflow-hidden bg-wall"
+          data-room={motion.kind}
+        >
+          <div ref={(el) => (parts.back = el)} class="invisible absolute inset-0 origin-top-left">
+            <Show when={layout()}>{(room) => <RoomScene room={room()} parts={parts} />}</Show>
+          </div>
+        </div>
+        <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[19] overflow-hidden">
+          <div ref={(el) => (parts.front = el)} class="absolute inset-0 origin-top-left">
+            <Book parts={parts} />
+          </div>
+        </div>
+      </Show>
+      <div class="fixed inset-0 z-[25]" onPointerDown={() => finish(true)} data-room-skip />
+    </>
+  )
+}
+
+function Book(props: { parts: Parts }) {
+  return (
+    <div ref={(el) => (props.parts.book = el)} class="absolute" style={{ display: 'none' }} data-room-book>
+      <div
+        ref={(el) => (props.parts.cover = el)}
+        class="absolute inset-0 origin-left [transform-style:preserve-3d]"
+      >
+        <div class="absolute inset-0 rounded-[4%] border-[1.5px] border-ink bg-accent [backface-visibility:hidden]">
+          <div class="absolute inset-x-[16%] top-[18%] h-[12%] rounded-[2px] border border-ink bg-surface" />
+          <div class="absolute inset-x-[16%] bottom-[12%] h-[3%] bg-ink/60" />
+        </div>
+        <div class="absolute inset-0 rounded-[4%] border-[1.5px] border-ink bg-canvas [backface-visibility:hidden] [transform:rotateY(180deg)]" />
       </div>
     </div>
   )
 }
 
-function RoomScene(props: { room: RoomLayout }) {
+function RoomScene(props: { room: RoomLayout; parts: Parts }) {
   const sky = SKIES[skyBand(new Date().getHours())]
   return (
     <>
-      <div class="tile-wall absolute -inset-x-[600px] -top-[600px]" style={{ height: `${props.room.floorY + 600}px` }} />
+      <div class="tile-wall absolute -inset-x-[600px] -top-[600px]" style={{ height: `${props.room.wallY + 600}px` }} />
       <div
-        class="wood-counter absolute -inset-x-[600px] h-[1200px] border-t-[3px] border-ink"
-        style={{ top: `${props.room.floorY}px` }}
+        class="wood-counter absolute -inset-x-[600px] h-[1600px] border-t-[3px] border-ink"
+        style={{ top: `${props.room.wallY}px` }}
       />
       <div
         class="absolute"
         style={{
           left: `${props.room.sign.x}px`,
           top: `${props.room.sign.y}px`,
-          transform: `translate(-50%, -50%) scale(${props.room.unit * 1.3})`,
+          transform: `translate(-50%, -50%) scale(${props.room.sign.scale})`,
         }}
       >
         <Masthead />
@@ -225,8 +465,17 @@ function RoomScene(props: { room: RoomLayout }) {
             />
             <div class="absolute" style={box(placed)} data-room-object={placed.id}>
               <img data-room-asset src={placed.object.src} alt="" draggable={false} class="absolute inset-0 size-full" />
-              <Show when={placed.object.screen}>
-                <TvScreen placed={placed} />
+              <Show when={placed.object.entry?.surface === 'screen'}>
+                <TvScreen placed={placed} parts={props.parts} />
+              </Show>
+              <Show when={placed.object.entry?.surface === 'book' && placed.object.entry}>
+                {(entry) => (
+                  <div
+                    ref={(el) => (props.parts.slot = el)}
+                    class="absolute bg-ink"
+                    style={{ ...fraction(entry().rect, placed.object.size), display: 'none' }}
+                  />
+                )}
               </Show>
             </div>
           </>
@@ -236,14 +485,9 @@ function RoomScene(props: { room: RoomLayout }) {
   )
 }
 
-const box = (r: { x: number; y: number; w: number; h: number }) => ({
-  left: `${r.x}px`,
-  top: `${r.y}px`,
-  width: `${r.w}px`,
-  height: `${r.h}px`,
-})
+const box = (r: Rect) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` })
 
-function TvScreen(props: { placed: PlacedFloorObject }) {
+function TvScreen(props: { placed: PlacedFloorObject; parts: Parts }) {
   const object = () => props.placed.object
   const lamp = () => {
     const l = object().lamp
@@ -254,16 +498,15 @@ function TvScreen(props: { placed: PlacedFloorObject }) {
   return (
     <>
       <div
-        class="absolute overflow-hidden rounded-[16%/19%] bg-ink [container-type:size]"
-        style={fraction(object().screen!, object().size)}
+        class="absolute overflow-hidden rounded-[16%/19%] bg-ink"
+        style={fraction(object().entry!.rect, object().size)}
         data-tv-screen
       >
-        <Errored fallback={null}>
-          <Loading fallback={null}>
-            <TonightOnTv />
-          </Loading>
-        </Errored>
-        <div class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(0deg,rgb(0_0_0/0.2)_0_1px,transparent_1px_3px),radial-gradient(ellipse_at_center,transparent_55%,rgb(40_20_8/0.55)_100%)] shadow-[inset_0_0_6px_rgb(40_20_8/0.5)]" />
+        <div class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(0deg,rgb(255_255_255/0.04)_0_1px,transparent_1px_3px),radial-gradient(ellipse_at_center,rgb(90_110_100/0.35),transparent_75%)] shadow-[inset_0_0_6px_rgb(40_20_8/0.5)]" />
+        <div
+          ref={(el) => (props.parts.beam = el)}
+          class="absolute inset-x-[4%] inset-y-0 bg-[radial-gradient(ellipse_at_center,#fffef6_35%,rgb(255_250_225/0.6)_60%,transparent_75%)] opacity-0"
+        />
       </div>
       <Show when={lamp()}>
         {(style) => (
@@ -281,32 +524,5 @@ function TvScreen(props: { placed: PlacedFloorObject }) {
         )}
       </Show>
     </>
-  )
-}
-
-const slotOrder = (plan: PlanEntry) => (plan.meal === 'dinner' ? -1 : plan.meal ? MEAL_SLOTS.indexOf(plan.meal) : MEAL_SLOTS.length)
-
-function TonightOnTv() {
-  const today = localToday()
-  const data = createMemo(() => getDays(monthOf(today)), lastAnswer(getDays, monthOf(today)))
-  const plan = () =>
-    data()
-      .plans.filter((p) => p.plannedOn === today && p.outcome === null)
-      .sort((a, b) => slotOrder(a) - slotOrder(b) || Number(!a.photoKey) - Number(!b.photoKey))[0]
-  return (
-    <Show when={plan()}>
-      {(p) => (
-        <Show
-          when={p().photoKey}
-          fallback={
-            <span class="flex size-full items-center justify-center bg-chalkboard font-display text-[50cqh] text-surface">
-              {dishInitial(p().dishName, p().referenceUrl)}
-            </span>
-          }
-        >
-          {(key) => <img src={photoUrl(key(), 'thumb')} alt="" class="size-full object-cover" />}
-        </Show>
-      )}
-    </Show>
   )
 }

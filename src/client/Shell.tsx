@@ -8,6 +8,7 @@ import { rememberAppEntry } from './back'
 import { applyUpdate, needRefresh, online } from './pwa'
 import { RoomStage } from './room/Room'
 import { preloadRoom } from './room/motion'
+import { PageFrame } from './room/page-frame'
 
 export function Shell(props: { children: JSX.Element }) {
   const location = useLocation()
@@ -31,7 +32,7 @@ export function Shell(props: { children: JSX.Element }) {
                   : 'オフラインです。前に開いたときの内容を出しています。記録や変更は送れません'}
               </p>
             </Show>
-            {props.children}
+            <PageFrame>{props.children}</PageFrame>
             <TabBar />
             <RoomStage />
           </div>
