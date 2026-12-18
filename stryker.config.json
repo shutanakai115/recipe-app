@@ -25,6 +25,7 @@
     "src/lib/read-quota.ts",
     "src/lib/recipe-import.ts",
     "src/lib/recipe.ts",
+    "src/lib/sky-band.ts",
     "src/lib/tags.ts"
   ],
   "reporters": [

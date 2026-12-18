@@ -1,13 +1,4 @@
-export type SkyBand = 'morning' | 'day' | 'evening' | 'night'
-
-const BANDS: { from: number; band: SkyBand }[] = [
-  { from: 5, band: 'morning' },
-  { from: 11, band: 'day' },
-  { from: 16, band: 'evening' },
-  { from: 19, band: 'night' },
-]
-
-export const skyBand = (hour: number): SkyBand => BANDS.findLast((b) => hour >= b.from)?.band ?? 'night'
+import type { SkyBand } from '~/lib/sky-band'
 
 const dot = (x: number, y: number, r: number, color: string) =>
   `radial-gradient(circle at ${x}% ${y}%, ${color} ${r}px, transparent ${r + 0.6}px)`

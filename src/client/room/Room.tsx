@@ -3,6 +3,7 @@ import { monthOf } from '~/lib/calendar'
 import { localToday } from '~/lib/dates'
 import { MEAL_SLOTS } from '~/lib/meal-slots'
 import { photoUrl } from '~/lib/photos'
+import { skyBand } from '~/lib/sky-band'
 import type { PlanEntry } from '~/worker/queries'
 import { getDays, lastAnswer } from '../api'
 import { dishInitial } from '../components/LinkBadge'
@@ -20,7 +21,7 @@ import {
   layoutRoom,
   screenCenter,
 } from './scene'
-import { SKIES, skyBand } from './sky'
+import { SKIES } from './sky'
 
 const OPEN = { wait: 150, duration: 850, hold: 0.2, fadeFrom: 0.62, scale: 5 }
 const PAN = { wait: 120, fadeIn: 100, duration: 360, fadeOut: 140, scale: 2, dip: 1.7 }
