@@ -40,7 +40,6 @@ export async function resizePhoto(
       PHOTO_LONG_SIDE,
       cropFor(img.naturalWidth, img.naturalHeight),
     )
-    // Canvas downscaling straight from a large image looks coarser than from the shrunk one
     const thumb = await drawJpeg(full.canvas, full.canvas.width, full.canvas.height, THUMB_LONG_SIDE)
     return { full: full.blob, thumb: thumb.blob }
   } finally {

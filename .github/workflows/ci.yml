@@ -25,6 +25,8 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: コメント
+        run: pnpm lint
       - name: 型検査
         run: pnpm typecheck
       - name: テスト

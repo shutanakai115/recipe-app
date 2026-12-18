@@ -1,0 +1,5 @@
+{
+  "jsPlugins": ["./lint/no-comments.js"],
+  "categories": { "correctness": "off" },
+  "rules": { "jisui/no-comments": "error" }
+}

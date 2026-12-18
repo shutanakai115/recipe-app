@@ -33,7 +33,6 @@ function Step(props: { n: number; children: JSX.Element }) {
   )
 }
 
-// iOS home-screen apps do not share cookies with Safari
 export function InstallGuide(props: { kind: GuideKind; code: string; onUseInBrowser: () => void }) {
   const promptInstall = async () => {
     const event = installPrompt()

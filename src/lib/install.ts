@@ -1,4 +1,3 @@
-// iOS home-screen web apps keep cookies separate from Safari.
 export type InstallGuide =
   | 'standalone'
   | 'ios-safari'

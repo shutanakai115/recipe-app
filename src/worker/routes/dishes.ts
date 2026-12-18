@@ -54,7 +54,6 @@ const setCourseTags = (db: Db, dishId: string, tagIds: string[]) => [
   ...(tagIds.length > 0 ? [db.insert(dishTags).values(tagIds.map((tagId) => ({ dishId, tagId })))] : []),
 ]
 
-// D1 rejects a statement that binds more than 100 values
 const D1_MAX_BOUND = 100
 
 function insertAll<T, S extends { toSQL: () => { params: unknown[] } }>(rows: T[], statement: (part: T[]) => S): S[] {

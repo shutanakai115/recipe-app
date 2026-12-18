@@ -15,7 +15,6 @@ export const [installed, setInstalled] = createSignal(false)
 
 let updateServiceWorker: ((reload?: boolean) => Promise<void>) | undefined
 
-// beforeinstallprompt fires once right after load
 export function startPwa() {
   updateServiceWorker = registerSW({ onNeedRefresh: () => setNeedRefresh(true) })
   addEventListener('online', () => setOnline(true))
