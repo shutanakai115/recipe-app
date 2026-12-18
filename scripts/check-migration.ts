@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { MIGRATIONS_DIR, d1Exec, d1Migrate, d1Select } from './cf.ts'
 
 const LAST_BEFORE = 9
+const LAST_BEFORE_RATINGS = 19
 const dir = resolve('.cloudflare/migcheck')
 const migrations = resolve(dir, 'migrations')
 const state = resolve(dir, 'state')
@@ -34,9 +35,18 @@ for (const fixture of ['seed-0009.sql', 'prod-shape-0009.sql']) {
 }
 dump('before.json')
 
-copy((n) => n > LAST_BEFORE)
-const applied = JSON.parse(d1Migrate('--local', migrations, state)) as { name: string }[]
-console.log(applied.map((m) => m.name).join('\n'))
+const migrate = () => {
+  const applied = JSON.parse(d1Migrate('--local', migrations, state)) as { name: string }[]
+  console.log(applied.map((m) => m.name).join('\n'))
+}
+
+copy((n) => n > LAST_BEFORE && n <= LAST_BEFORE_RATINGS)
+migrate()
+d1Exec('--local', readFileSync('scripts/migration-check/reactions-0019.sql', 'utf8'), state)
+dump('before-ratings.json')
+
+copy((n) => n > LAST_BEFORE_RATINGS)
+migrate()
 dump('after.json')
 
 const compare = spawnSync('pnpm', ['exec', 'vitest', 'run', '--config', 'scripts/migration-check/vitest.config.ts'], {

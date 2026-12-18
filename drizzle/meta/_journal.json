@@ -141,6 +141,13 @@
       "when": 1797385178994,
       "tag": "0019_tag_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797610268940,
+      "tag": "0020_rating_memo_tags",
+      "breakpoints": true
     }
   ]
 }
