@@ -16,8 +16,8 @@ export function SegmentedTabs<T extends string>(props: {
     >
       <For each={props.options}>
         {(option) => (
-          <SegmentedControlItem value={option.value} class="group flex min-h-11 items-center outline-none">
-            <span class="border-y-2 border-ink px-3.5 text-xs leading-5 font-black group-first-of-type:rounded-l-full group-first-of-type:border-l-2 group-last-of-type:rounded-r-full group-last-of-type:border-r-2 group-focus-visible:outline-2 group-focus-visible:outline-accent group-data-checked:bg-ink group-data-checked:text-surface">
+          <SegmentedControlItem value={option.value} class="group flex min-h-11 min-w-11 items-center outline-none">
+            <span class="flex-1 border-y-2 border-ink px-3.5 text-center text-xs leading-5 font-black group-first-of-type:rounded-l-full group-first-of-type:border-l-2 group-last-of-type:rounded-r-full group-last-of-type:border-r-2 group-focus-visible:outline-2 group-focus-visible:outline-accent group-data-checked:bg-ink group-data-checked:text-surface">
               {option.label}
             </span>
           </SegmentedControlItem>
