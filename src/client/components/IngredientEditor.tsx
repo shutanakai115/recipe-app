@@ -3,11 +3,13 @@ import { type KnownIngredient, suggestIngredients } from '~/lib/ingredient-catal
 import { needsReading, splitIngredientText } from '~/lib/ingredient-reading'
 import { type Ingredient, type IngredientRow, ingredientToRow } from '~/lib/ingredients'
 import { getIngredientCatalog } from '../api'
+import { Button } from './Button'
 import { Icon } from './Icon'
 import { IngredientReadSheet, type ReadRows } from './IngredientReadSheet'
+import { FIELD, HINT, NOTE } from './looks'
 
 const cell =
-  'min-h-11 min-w-0 rounded-lg border border-stone-300 bg-white px-2 text-base outline-none focus:border-brand-500'
+  'min-h-11 min-w-0 rounded-lg border-2 border-ink bg-surface px-2 text-base font-bold text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent'
 
 export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows: IngredientRow[]) => void }) {
   const [line, setLine] = createSignal('')
@@ -55,7 +57,7 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
   return (
     <div class="flex flex-col gap-2" ref={(el) => (root = el)}>
       <Show when={props.rows.length > 0}>
-        <div class="grid grid-cols-[1fr_4.75rem_4.25rem_2.75rem] gap-1.5 text-xs text-stone-500" aria-hidden="true">
+        <div class="grid grid-cols-[1fr_4.75rem_4.25rem_2.75rem] gap-1.5 text-xs font-black text-ink/60" aria-hidden="true">
           <span>名前</span>
           <span>量</span>
           <span>単位</span>
@@ -88,7 +90,7 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
                 <button
                   type="button"
                   aria-label={`${row().name || `${i + 1}行目`}を消す`}
-                  class="flex size-11 items-center justify-center rounded-lg text-lg text-stone-400 active:bg-stone-100"
+                  class="flex size-11 items-center justify-center rounded-full text-ink/55 active:bg-ink/10"
                   onClick={() => remove(i)}
                 >
                   <Icon name="x" class="size-5" />
@@ -98,22 +100,18 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
           </For>
         </ul>
       </Show>
-      <button
-        type="button"
-        class="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-violet-300 bg-violet-50 px-3 text-sm font-semibold text-violet-700 active:bg-violet-100"
-        onClick={() => setSheet({ text: '', readNow: false })}
-      >
+      <Button variant="dashed" class="bg-wall" onClick={() => setSheet({ text: '', readNow: false })}>
         <Icon name="sparkles" class="size-4" />
         レシピの材料をまとめて貼って読み取る
-      </button>
-      <p class="-mt-1 text-xs text-stone-500">材料欄やインスタの説明文をそのまま貼ると、AI が名前・量・単位に分けます</p>
+      </Button>
+      <p class={[HINT, '-mt-1']}>材料欄やインスタの説明文をそのまま貼ると、AI が名前・量・単位に分けます</p>
       <div class="flex gap-2">
         <input
           aria-label="材料を1行ずつ入れる"
           placeholder="1つずつ入れる(例: 豚バラ肉 200g)"
           autocomplete="off"
           enterkeyhint="enter"
-          class="min-h-11 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500"
+          class={[FIELD, 'min-h-11']}
           value={line()}
           onInput={(e) => setLine(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -128,18 +126,13 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
             setSheet({ text, readNow: true })
           }}
         />
-        <button
-          type="button"
-          disabled={!line().trim()}
-          class="min-h-11 shrink-0 rounded-xl border border-brand-500 px-4 text-sm font-semibold text-brand-600 active:bg-brand-50 disabled:border-stone-300 disabled:text-stone-400"
-          onClick={() => void addText(line())}
-        >
+        <Button class="shrink-0" disabled={!line().trim()} onClick={() => void addText(line())}>
           足す
-        </button>
+        </Button>
       </div>
       <Show when={readNote()}>
         {(note) => (
-          <p class="flex items-start gap-1.5 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-800" role="status">
+          <p class={[NOTE, 'flex items-start gap-1.5']} role="status">
             <Icon name="sparkles" class="mt-0.5 size-4" />
             <span class="min-w-0 flex-1">{note()}</span>
           </p>
@@ -160,7 +153,7 @@ export function IngredientEditor(props: { rows: IngredientRow[]; onChange: (rows
           <Suggestions typed={line()} listed={props.rows.map((r) => r.name)} onPick={pick} />
         </Loading>
       </Errored>
-      <p class="text-xs text-stone-500">1行ずつ入れると名前・量・単位に分けます</p>
+      <p class={HINT}>1行ずつ入れると名前・量・単位に分けます</p>
     </div>
   )
 }
@@ -176,13 +169,13 @@ function Suggestions(props: { typed: string; listed: string[]; onPick: (known: K
             <li>
               <button
                 type="button"
-                class="flex min-h-11 items-center gap-1.5 rounded-full border border-brand-500 bg-white px-3 text-sm active:bg-brand-50"
+                class="flex min-h-11 items-center gap-1.5 rounded-full border-2 border-ink bg-surface px-3 text-sm active:brightness-95"
                 data-ingredient-suggestion={known().name}
                 onClick={() => props.onPick(known())}
               >
-                <span class="font-medium text-stone-800">{known().name}</span>
+                <span class="font-black text-ink">{known().name}</span>
                 <Show when={known().unit}>
-                  <span class="text-xs text-stone-500">{known().unit}</span>
+                  <span class="text-xs font-bold text-ink/60">{known().unit}</span>
                 </Show>
               </button>
             </li>

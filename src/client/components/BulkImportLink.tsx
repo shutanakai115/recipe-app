@@ -6,7 +6,7 @@ export function BulkImportLink(props: { onOpen: (to: string) => void }) {
   return (
     <a
       href={HREF}
-      class="flex min-h-12 items-center gap-2 rounded-xl border border-pink-200 bg-pink-50 px-3 text-sm font-semibold text-pink-700 active:bg-pink-100"
+      class="flex min-h-12 items-center gap-2 rounded-[14px] border-2 border-ink bg-highlight/45 px-3 text-sm font-black text-ink active:brightness-95"
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
         event.preventDefault()

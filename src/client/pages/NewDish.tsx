@@ -6,7 +6,9 @@ import { client, send } from '../api'
 import { Title } from '../components/Boundary'
 import { BulkImportLink } from '../components/BulkImportLink'
 import { DishForm } from '../components/DishForm'
+import { Button } from '../components/Button'
 import { Icon } from '../components/Icon'
+import { HINT } from '../components/looks'
 import { PickDay } from '../components/PickDaySheet'
 import { clearNewDishDraft, loadNewDishDraft, saveNewDishDraft } from '../new-dish-draft'
 import { type ResizedPhoto, uploadDishPhoto } from '../photo-upload'
@@ -79,19 +81,15 @@ export function NewDishFlow(props: { sharedUrl: string; onFinish: (to: string) =
     >
       {(dish) => (
         <section class="flex flex-col gap-3" data-dish-saved>
-          <p class="text-lg font-bold">「{dishLabel(dish().name)}」を登録しました</p>
+          <p class="font-display text-lg leading-snug">「{dishLabel(dish().name)}」を登録しました</p>
           <Show when={dish().photoError}>
-            <p class="text-sm text-amber-800">写真は送れませんでした。料理の編集から付け直してください</p>
+            <p class="text-sm font-black text-accent">写真は送れませんでした。料理の編集から付け直してください</p>
           </Show>
-          <p class="text-sm text-stone-500">献立に追加しますか。あとでなら、まだ作っていない料理として残ります</p>
+          <p class={[HINT, 'text-sm']}>献立に追加しますか。あとでなら、まだ作っていない料理として残ります</p>
           <PickDay dishId={dish().id} onDone={(date) => props.onFinish(`/?day=${date}`)} />
-          <button
-            type="button"
-            class="min-h-12 rounded-xl border border-stone-300 font-semibold text-stone-700 active:bg-stone-50"
-            onClick={() => props.onFinish(`/dishes/${encodeURIComponent(dish().id)}`)}
-          >
+          <Button size="lg" onClick={() => props.onFinish(`/dishes/${encodeURIComponent(dish().id)}`)}>
             あとで
-          </button>
+          </Button>
         </section>
       )}
     </Show>
