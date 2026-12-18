@@ -18,7 +18,7 @@ describe('振る舞い(B)', () => {
 
   test('B-002: テレビは消え、本は閉じ、メモは扉に戻る。電話のページは受話器の絵に巻き戻るだけで、閉じる段は無い', () => {
     expect(ms(roomMove(tv, phone, false), 'close')).toBe(220)
-    expect(ms(roomMove(shelf, phone, false), 'close')).toBe(320)
+    expect(ms(roomMove(shelf, phone, false), 'close')).toBe(440)
     expect(ms(roomMove(fridge, phone, false), 'close')).toBe(140)
     expect(kinds(roomMove(phone, tv, false))).toEqual(['shrink', 'travel', 'open', 'grow'])
   })
@@ -45,7 +45,8 @@ describe('振る舞い(B)', () => {
 
   test('B-006: タブの移動は、1.2秒から1.8秒で終わる', () => {
     expect(totalMs(roomMove(tv, shelf, false)!)).toBe(1700)
-    expect(totalMs(roomMove(phone, fridge, false)!)).toBe(1440)
+    expect(totalMs(roomMove(phone, fridge, false)!)).toBe(1560)
+    expect(totalMs(roomMove(shelf, tv, false)!)).toBe(1800)
   })
 
   test('B-007: いまのタブをもう一度押しても、動かない', () => {

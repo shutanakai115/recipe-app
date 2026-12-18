@@ -5,8 +5,8 @@ export type Phase = { kind: PhaseKind; ms: number }
 export type RoomMove = { phases: Phase[]; turnAt: number | null }
 export type Stop = { surface: Surface; column: number }
 
-const SHRINK: Record<Surface, number> = { screen: 300, book: 300, memo: 380, phone: 420 }
-const CLOSE: Record<Surface, number> = { screen: 220, book: 320, memo: 140, phone: 0 }
+const SHRINK: Record<Surface, number> = { screen: 300, book: 300, memo: 380, phone: 540 }
+const CLOSE: Record<Surface, number> = { screen: 220, book: 440, memo: 140, phone: 0 }
 const OPEN: Record<Surface, number> = { screen: 280, book: 400, memo: 140, phone: 0 }
 const GROW: Record<Surface, number> = { screen: 380, book: 380, memo: 480, phone: 480 }
 const travelMs = (columns: number) => 360 + 40 * columns

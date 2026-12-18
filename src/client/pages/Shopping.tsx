@@ -98,6 +98,7 @@ export function ShoppingPage() {
         <span
           aria-hidden="true"
           class="absolute -top-3.5 left-1/2 -ml-3.5 size-7 rounded-full border-[2.5px] border-ink bg-accent"
+          data-room-pin
         />
         <p class="mb-3 text-xs text-stone-500">
           {shoppingRange() === 'week' ? '今週(土曜まで)' : '今日から先'}の、まだ作っていない献立の材料です。献立を足すと増え、やめると減ります

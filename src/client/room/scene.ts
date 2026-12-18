@@ -10,7 +10,7 @@ type FloorObject = Asset & {
   tab: RoomTab
   row: 'back' | 'front'
   height: { ofRoom: number; ofColumn: number }
-  entry: { surface: Surface; rect: Rect } | null
+  entry: { surface: Surface; rect: Rect; pin?: { rect: Rect; behind: string; edge: { y: number; h: number } } } | null
   lamp?: { cx: number; cy: number; r: number }
 }
 
@@ -50,7 +50,11 @@ export const FLOOR_OBJECTS: FloorObject[] = [
     size: [540, 1182],
     row: 'back',
     height: { ofRoom: 0.41, ofColumn: 4 },
-    entry: { surface: 'memo', rect: { x: 232, y: 119, w: 154, h: 157 } },
+    entry: {
+      surface: 'memo',
+      rect: { x: 232, y: 119, w: 154, h: 157 },
+      pin: { rect: { x: 278, y: 83, w: 68, h: 68 }, behind: '#f5e7d3', edge: { y: 114, h: 9 } },
+    },
   },
   {
     id: 'phone',

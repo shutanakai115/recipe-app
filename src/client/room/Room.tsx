@@ -68,11 +68,12 @@ type Side = {
   placed: PlacedFloorObject
   surface: Surface
   rect: Rect
-  page: { surface: Rect | null; reveal: Rect | null }
+  pin: Rect | null
+  page: { surface: Rect | null; reveal: Rect | null; pin: Rect | null }
 }
 type Stage = { area: Area; view: Rect; full: Rect; aspect: number; scrolled: number }
 type BookLook = { rect: Rect; angle: number }
-type Look = { page: PageLook; book: BookLook | null; beam?: Beam }
+type Look = { page: PageLook; book: BookLook | null; beam?: Beam; pin?: Rect | null }
 
 const HIDDEN: PageLook = { visible: false, clip: null, filter: null, opacity: 1 }
 const SHOWN: PageLook = { visible: true, clip: null, filter: null, opacity: 1 }
@@ -117,6 +118,11 @@ const bookRect = (side: Side, stage: Stage): Rect => {
   return { x: side.placed.x + side.placed.w / 2, y: side.placed.y + side.placed.h / 2 - h / 2, w: h * stage.aspect, h }
 }
 
+const intoPage = (room: Rect, page: Rect, stage: Stage): Rect => {
+  const k = stage.view.w / page.w
+  return { x: (room.x - page.x) * k, y: (room.y - page.y) * k, w: room.w * k, h: room.h * k }
+}
+
 const memoCard = (side: Side, stage: Stage): Rect => {
   const card = side.page.surface ?? { x: 16, y: 80, w: stage.view.w - 32, h: stage.view.h }
   const top = Math.max(card.y, 0)
@@ -126,12 +132,21 @@ const memoCard = (side: Side, stage: Stage): Rect => {
 const phoneImage = (side: Side, stage: Stage): Rect =>
   side.page.surface ?? { x: stage.view.w - 132, y: 22, w: 116, h: 150 }
 
+const reach = (a: Rect, b: Rect) =>
+  Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.x + a.w - b.x - b.w), Math.abs(a.y + a.h - b.y - b.h))
+
 const morph = (steps: Rect[], t: number): Rect | null => {
   if (t >= 1) return null
-  const legs = steps.length - 1
-  const leg = Math.min(Math.floor(t * legs), legs - 1)
-  return mixRect(steps[leg]!, steps[leg + 1]!, ease(t * legs - leg))
+  const legs = steps.slice(1).map((to, i) => ({ from: steps[i]!, to, length: reach(steps[i]!, to) }))
+  let left = ease(t) * legs.reduce((sum, leg) => sum + leg.length, 0)
+  for (const leg of legs) {
+    if (left < leg.length) return mixRect(leg.from, leg.to, left / leg.length)
+    left -= leg.length
+  }
+  return steps.at(-1)!
 }
+
+const coverAngle = (shut: number) => (-180 / Math.PI) * Math.acos(1 - 2 * ease(shut))
 
 const SURFACES: Record<Surface, SurfaceMotion> = {
   screen: {
@@ -151,7 +166,7 @@ const SURFACES: Record<Surface, SurfaceMotion> = {
         open > 0
           ? {
               rect: mixRect(side.rect, bookRect(side, stage), ease(span(open, 0, 0.45))),
-              angle: -180 * ease(span(open, 0.45, 1)),
+              angle: coverAngle(span(open, 0.45, 1)),
             }
           : null,
     }),
@@ -165,6 +180,10 @@ const SURFACES: Record<Surface, SurfaceMotion> = {
       return {
         page: { visible: open > 0, clip: morph([memo, card, stage.full], grow), filter: null, opacity: open },
         book: null,
+        pin:
+          open > 0 && side.pin && side.page.pin
+            ? mixRect(intoPage(side.pin, SURFACES.memo.pageRect(side, stage), stage), side.page.pin, ease(grow))
+            : null,
       }
     },
   },
@@ -193,14 +212,21 @@ type Frame = { camera: Camera; side: Side | null; open: number; grow: number; sc
 const lift = (rect: Rect | null, by: number) => rect && { ...rect, y: rect.y - by }
 
 const scrolledBy = (side: Side, by: number): Side =>
-  by === 0 ? side : { ...side, page: { surface: lift(side.page.surface, by), reveal: lift(side.page.reveal, by) } }
+    by === 0
+    ? side
+    : {
+        ...side,
+        page: { surface: lift(side.page.surface, by), reveal: lift(side.page.reveal, by), pin: lift(side.page.pin, by) },
+      }
 
-function frameAt(kind: PhaseKind, u: number, from: Side | null, to: Side, stage: Stage): Frame {
+const REWIND_MS = 160
+
+function frameAt(kind: PhaseKind, u: number, ms: number, from: Side | null, to: Side, stage: Stage): Frame {
   const t = ease(u)
   const still = { open: 1, grow: 1, scrolled: 0 }
   switch (kind) {
     case 'shrink': {
-      const back = stage.scrolled > 0 ? 0.45 : 0
+      const back = stage.scrolled > 0 ? Math.min(0.45, REWIND_MS / ms) : 0
       const scrolled = back ? 1 - ease(span(u, 0, back)) : 0
       const v = span(u, back, 1)
       const side = scrolledBy(from!, stage.scrolled * scrolled)
@@ -238,6 +264,8 @@ type Parts = {
   cover?: HTMLDivElement
   slot?: HTMLDivElement
   beam?: HTMLDivElement
+  pin?: HTMLDivElement
+  patch?: HTMLDivElement
 }
 
 function RoomOverlay(props: { motion: RoomMotion }) {
@@ -274,13 +302,20 @@ function RoomOverlay(props: { motion: RoomMotion }) {
   const measurePage = (): Side['page'] => ({
     surface: page?.measure('[data-room-surface]') ?? null,
     reveal: page?.measure('[data-room-reveal]') ?? null,
+    pin: page?.measure('[data-room-pin]') ?? null,
   })
 
   const sideOf = (room: RoomLayout, tab: RoomTab | null): Side | null => {
     const placed = room.floor.find((o) => o.object.tab === tab)
     const entry = placed?.object.entry
     if (!placed || !entry) return null
-    return { placed, surface: entry.surface, rect: within(placed, entry.rect), page: { surface: null, reveal: null } }
+    return {
+      placed,
+      surface: entry.surface,
+      rect: within(placed, entry.rect),
+      pin: entry.pin ? within(placed, entry.pin.rect) : null,
+      page: { surface: null, reveal: null, pin: null },
+    }
   }
 
   const paint = (look: Frame, stage: Stage) => {
@@ -292,6 +327,23 @@ function RoomOverlay(props: { motion: RoomMotion }) {
       shown?.page ?? HIDDEN,
     )
     page?.scrollBack(look.scrolled)
+    if (parts.pin) {
+      const pin = shown?.pin
+      const base = look.side?.page.pin
+      parts.pin.style.display = pin ? '' : 'none'
+      if (parts.patch) parts.patch.style.display = pin ? '' : 'none'
+      if (pin && base && look.side) {
+        const rect = pageRectOf(look.side, stage)
+        const k = (look.camera.scale * rect.w) / stage.view.w
+        Object.assign(parts.pin.style, {
+          width: `${base.w}px`,
+          height: `${base.h}px`,
+          transform: `translate(${look.camera.x + look.camera.scale * rect.x + k * pin.x}px, ${
+            look.camera.y + look.camera.scale * rect.y + k * pin.y
+          }px) scale(${(k * pin.w) / base.w})`,
+        })
+      }
+    }
     const beam = shown?.beam
     if (parts.beam) {
       parts.beam.style.opacity = String(beam?.glow ?? 0)
@@ -314,7 +366,7 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     }
   }
 
-  const play = (draw: (kind: PhaseKind, progress: number) => void, afterTurn: () => void) => {
+  const play = (draw: (kind: PhaseKind, progress: number, ms: number) => void, afterTurn: () => void) => {
     const total = totalMs(motion.move)
     const turnAt = motion.move.turnAt
     let start: number | null = null
@@ -327,7 +379,8 @@ function RoomOverlay(props: { motion: RoomMotion }) {
         turn()
         afterTurn()
       }
-      draw(motion.move.phases[index]!.kind, progress)
+      const phase = motion.move.phases[index]!
+      draw(phase.kind, progress, phase.ms)
       if (elapsed >= total) return finish(true)
       frame = requestAnimationFrame(tick)
     }
@@ -353,12 +406,13 @@ function RoomOverlay(props: { motion: RoomMotion }) {
       aspect: view.w / view.h,
       scrolled: page.scrolled,
     }
-    paint(frameAt(motion.move.phases[0]!.kind, 0, from, to, stage), stage)
+    const first = motion.move.phases[0]!
+    paint(frameAt(first.kind, 0, first.ms, from, to, stage), stage)
     if (!(await ready(root, READY_BUDGET[motion.kind]))) return finish(true)
     if (ended) return
     parts.back.style.visibility = 'visible'
     play(
-      (kind, u) => paint(frameAt(kind, u, from, to, stage), stage),
+      (kind, u, ms) => paint(frameAt(kind, u, ms, from, to, stage), stage),
       () => {
         if (!to.page.surface) to.page = measurePage()
       },
@@ -398,6 +452,12 @@ function RoomOverlay(props: { motion: RoomMotion }) {
           <div ref={(el) => (parts.front = el)} class="absolute inset-0 origin-top-left">
             <Book parts={parts} />
           </div>
+          <div
+            ref={(el) => (parts.pin = el)}
+            class="absolute top-0 left-0 origin-top-left rounded-full border-[2.5px] border-ink bg-accent"
+            style={{ display: 'none' }}
+            data-room-magnet
+          />
         </div>
       </Show>
       <div class="fixed inset-0 z-[25]" onPointerDown={() => finish(true)} data-room-skip />
@@ -467,6 +527,23 @@ function RoomScene(props: { room: RoomLayout; parts: Parts }) {
               <img data-room-asset src={placed.object.src} alt="" draggable={false} class="absolute inset-0 size-full" />
               <Show when={placed.object.entry?.surface === 'screen'}>
                 <TvScreen placed={placed} parts={props.parts} />
+              </Show>
+              <Show when={placed.object.entry?.pin}>
+                {(pin) => (
+                  <div
+                    ref={(el) => (props.parts.patch = el)}
+                    class="absolute scale-[1.04] overflow-hidden rounded-full"
+                    style={{ ...fraction(pin().rect, placed.object.size), background: pin().behind, display: 'none' }}
+                  >
+                    <div
+                      class="absolute inset-x-0 bg-ink"
+                      style={{
+                        top: `${((pin().edge.y - pin().rect.y) / pin().rect.h) * 100}%`,
+                        height: `${(pin().edge.h / pin().rect.h) * 100}%`,
+                      }}
+                    />
+                  </div>
+                )}
               </Show>
               <Show when={placed.object.entry?.surface === 'book' && placed.object.entry}>
                 {(entry) => (
