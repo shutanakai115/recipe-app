@@ -354,7 +354,7 @@ function DayFace(props: Day) {
     <div
       data-has-photo={photoKey() ? '' : undefined}
       data-plan={plan() ? (missed() ? 'missed' : 'planned') : undefined}
-      class={['flex flex-col items-center gap-0.5 py-0.5', props.disabled ? 'opacity-40' : '']}
+      class={['flex flex-col items-center gap-0.5 pt-0.5 pb-2', props.disabled ? 'opacity-40' : '']}
     >
       <span class={['text-[10px] leading-3 font-black tabular-nums', isToday() ? 'text-accent' : 'text-ink/70']}>
         {dayNumber()}
@@ -364,7 +364,7 @@ function DayFace(props: Day) {
           'relative flex size-9.5 items-center justify-center rounded-full text-[13px] font-black text-ink',
           ring(),
           isToday() ? 'bg-highlight' : 'bg-surface',
-          props.selected ? 'shadow-hard-sm outline-2 outline-offset-2 outline-accent' : '',
+          props.selected ? 'shadow-[0_0_0_2px_var(--color-canvas),0_0_0_4.5px_var(--color-accent)]' : '',
         ]}
       >
         <Show when={photoKey()}>
@@ -387,7 +387,7 @@ function DayFace(props: Day) {
           </span>
         </Show>
         <Show when={props.logs.length + props.plans.length > 1}>
-          <span class="absolute -right-1.5 -bottom-1 rounded-full border-[1.5px] border-ink bg-ink px-1 text-[9px] leading-3 text-surface">
+          <span class="absolute -bottom-2 left-1/2 min-w-4 -translate-x-1/2 rounded-full border-[1.5px] border-surface bg-ink px-1 text-center text-[9px] leading-3 text-surface">
             {props.logs.length + props.plans.length}
           </span>
         </Show>
