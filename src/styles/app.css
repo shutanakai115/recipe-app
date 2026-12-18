@@ -13,7 +13,7 @@
   --palette-chalkboard: #3d4a3c;
 }
 
-@theme inline {
+@theme static {
   --color-ink: var(--palette-ink);
   --color-canvas: var(--palette-paper);
   --color-surface: var(--palette-card);
@@ -25,8 +25,8 @@
   --color-counter: var(--palette-walnut);
   --color-chalkboard: var(--palette-chalkboard);
 
-  --shadow-hard: 3px 3px 0 var(--palette-ink);
-  --shadow-hard-sm: 2px 2px 0 var(--palette-ink);
+  --shadow-hard: 3px 3px 0 var(--color-ink);
+  --shadow-hard-sm: 2px 2px 0 var(--color-ink);
 }
 
 @theme {
@@ -42,15 +42,15 @@
 
 @utility tile-wall {
   background:
-    linear-gradient(--theme(--color-grout) 2px, transparent 2px) 0 0 / 26px 26px,
-    linear-gradient(90deg, --theme(--color-grout) 2px, transparent 2px) 0 0 / 26px 26px,
-    --theme(--color-wall);
+    linear-gradient(var(--color-grout) 2px, transparent 2px) 0 0 / 26px 26px,
+    linear-gradient(90deg, var(--color-grout) 2px, transparent 2px) 0 0 / 26px 26px,
+    var(--color-wall);
 }
 
 @utility wood-counter {
   background:
     repeating-linear-gradient(90deg, transparent 0 38px, rgb(90 45 15 / 0.25) 38px 40px),
-    --theme(--color-counter);
+    var(--color-counter);
 }
 
 @utility crt-screen {
