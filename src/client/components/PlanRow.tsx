@@ -10,6 +10,7 @@ import { client, errorMessage, send, showNotice } from '../api'
 import { vtName, waitFor, withViewTransition } from '../motion'
 import { Button } from './Button'
 import { ConfirmButton } from './ConfirmButton'
+import { ERROR, HINT, LABEL } from './looks'
 import { MoveDayPicker, firstMoveDay } from './MoveDayPicker'
 import { ServingsStepper, Sheet } from './Sheet'
 import { MealPicker } from './Tags'
@@ -156,20 +157,15 @@ function NotMadeSheet(props: { plan: PlanEntry; onClose: () => void }) {
     <Sheet title={`${formatDay(props.plan.plannedOn)} ${dishLabel(props.plan.dishName)}`} onClose={props.onClose}>
       <div class="flex flex-col gap-5">
         <section class="flex flex-col gap-2" aria-label="別の日にずらす">
-          <h3 class="text-sm font-semibold text-stone-600">別の日にずらす</h3>
+          <h3 class={LABEL}>別の日にずらす</h3>
           <MoveDayPicker value={date()} onChange={setDate} />
-          <button
-            type="button"
-            disabled={busy()}
-            class="min-h-11 rounded-xl bg-brand-600 px-4 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
-            onClick={() => void move()}
-          >
+          <Button variant="primary" size="lg" disabled={busy()} onClick={() => void move()}>
             {formatDay(date())}にずらす
-          </button>
+          </Button>
         </section>
         <section class="flex flex-col gap-2" aria-label="やめる">
-          <h3 class="text-sm font-semibold text-stone-600">やめる</h3>
-          <p class="text-sm text-stone-600">
+          <h3 class={LABEL}>やめる</h3>
+          <p class={[HINT, 'text-sm']}>
             {skipKind(props.plan.plannedOn, today) === 'delete'
               ? 'この予定を消します。買い物リストのこの料理の材料も外れます'
               : '「作らなかった」として残します(あとで取り消せます)'}
@@ -177,14 +173,14 @@ function NotMadeSheet(props: { plan: PlanEntry; onClose: () => void }) {
           <ConfirmButton
             label="やめる"
             confirmLabel="やめる"
-            class="self-start border border-red-300 bg-white text-red-700"
+            class="self-start border-2 border-ink bg-surface"
             onConfirm={async () => {
               await stop()
               props.onClose()
             }}
           />
         </section>
-        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+        <Show when={error()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>
       </div>
     </Sheet>
   )

@@ -3,7 +3,9 @@ import { INGREDIENT_TEXT_MAX, type ReadFailure, needsReading, splitIngredientTex
 import { READS_PER_DAY } from '~/lib/read-quota'
 import type { Ingredient } from '~/lib/ingredients'
 import { askIngredientModel } from '../api'
+import { Button } from './Button'
 import { Icon } from './Icon'
+import { FIELD, HINT, NOTE } from './looks'
 import { Sheet } from './Sheet'
 
 const FAILURE_NOTES: Record<ReadFailure, string> = {
@@ -57,16 +59,16 @@ export function IngredientReadSheet(props: {
           rows="8"
           placeholder={'例:\n豚バラ肉 200g\nしょうゆ・みりん 各大さじ2\n\nレシピの材料欄やインスタの説明文をそのまま貼れます'}
           disabled={reading()}
-          class="w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500 disabled:text-stone-400"
+          class={FIELD}
           value={text()}
           onInput={(e) => setText(e.currentTarget.value)}
         />
-        <p class="text-xs text-stone-500">
+        <p class={HINT}>
           見出し・作り方・ハッシュタグが混じっていてもかまいません。AI が材料だけを名前・量・単位に分けます
         </p>
         <Show when={note()}>
           {(message) => (
-            <p class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+            <p class={NOTE} role="status">
               {message()}
             </p>
           )}
@@ -74,21 +76,16 @@ export function IngredientReadSheet(props: {
         <Show
           when={!reading()}
           fallback={
-            <p class="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-violet-700" role="status">
+            <p class="flex min-h-11 items-center justify-center gap-2 text-sm font-black text-ink" role="status">
               <Icon name="sparkles" class="size-4 animate-pulse motion-reduce:animate-none" />
               AI が材料を分けています…
             </p>
           }
         >
-          <button
-            type="button"
-            disabled={!text().trim() || usedUp()}
-            class="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 font-semibold text-white active:bg-brand-600 disabled:bg-stone-300"
-            onClick={() => void read()}
-          >
+          <Button variant="primary" size="lg" disabled={!text().trim() || usedUp()} onClick={() => void read()}>
             <Icon name="sparkles" class="size-4" />
             {usedUp() ? '今日はもう AI で読めません' : note() ? 'もう一度読み取る' : 'AI で読み取る'}
-          </button>
+          </Button>
         </Show>
       </div>
     </Sheet>
