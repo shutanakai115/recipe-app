@@ -23,7 +23,7 @@ import {
 } from './scene'
 import { SKIES } from './sky'
 
-const OPEN = { wait: 150, duration: 850, hold: 0.2, fadeFrom: 0.62, scale: 5 }
+const OPEN = { wait: 150, duration: 850, hold: 0.2, fadeFrom: 0.62, scale: 3.5 }
 const PAN = { wait: 120, fadeIn: 100, duration: 360, fadeOut: 140, scale: 2, dip: 1.7 }
 const SKIP_FADE = 120
 
