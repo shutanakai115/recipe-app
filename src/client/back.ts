@@ -1,7 +1,7 @@
 import { appEntryDepth, canGoBack } from '~/lib/back'
 
-// _depth is an undocumented field @solidjs/router writes into history.state
 const KEY = 'app-entry-depth'
+// _depth is an undocumented field @solidjs/router writes into history.state
 const depthNow = (): number => (window.history.state?._depth as number | undefined) ?? 0
 
 let entryDepth = 0

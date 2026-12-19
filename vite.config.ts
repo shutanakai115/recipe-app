@@ -4,6 +4,8 @@ import viteSolid from '@solidjs/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const hasCloudflareLogin = !process.env.CI
+
 export default defineConfig({
   server: {
     port: 3210,
@@ -14,8 +16,7 @@ export default defineConfig({
   },
   plugins: [
     tailwindcss(),
-    // CI has no Cloudflare login; there the AI binding stays local and every call fails
-    cloudflare({ remoteBindings: !process.env.CI }),
+    cloudflare({ remoteBindings: hasCloudflareLogin }),
     viteSolid(),
     ...VitePWA({
       registerType: 'prompt',
