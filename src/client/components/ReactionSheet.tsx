@@ -3,12 +3,11 @@ import { COMMENT_MAX, type ReactionChoice, splitReaction } from '~/lib/reactions
 import type { LogEntry } from '~/worker/queries'
 import { client, errorMessage, getMe, getTags, send } from '../api'
 import { Boundary } from './Boundary'
+import { Button } from './Button'
 import { LogReactions } from './LogReactions'
+import { BOX, ERROR, FIELD, LABEL } from './looks'
 import { Sheet } from './Sheet'
 import { RatingPicker, TagPicker } from './Tags'
-
-const inputClass =
-  'w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500'
 
 export function ReactionFields(props: {
   choice: ReactionChoice
@@ -32,11 +31,11 @@ export function ReactionFields(props: {
         label={`${props.who}のメモ(いくつでも)`}
       />
       <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">{props.commentLabel ?? `${props.who}のコメント`}</span>
+        <span class={LABEL}>{props.commentLabel ?? `${props.who}のコメント`}</span>
         <textarea
           rows={2}
           maxlength={COMMENT_MAX}
-          class={inputClass}
+          class={FIELD}
           value={props.comment}
           onInput={(e) => props.onComment(e.currentTarget.value)}
         />
@@ -98,7 +97,7 @@ function MyReactionForm(props: { log: LogEntry; onDone: () => void }) {
   return (
     <form class="flex flex-col gap-4" onSubmit={submit}>
       <Show when={others().reactions.length + others().comments.length > 0}>
-        <section class="rounded-xl border border-stone-200 bg-white px-3 py-2" aria-label="ほかの人の反応">
+        <section class={[BOX, 'px-3 py-2']} aria-label="ほかの人の反応">
           <LogReactions log={others()} members={me().members} tags={tags().tags} />
         </section>
       </Show>
@@ -109,14 +108,10 @@ function MyReactionForm(props: { log: LogEntry; onDone: () => void }) {
         comment={comment()}
         onComment={setComment}
       />
-      <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
-      <button
-        type="submit"
-        disabled={saving()}
-        class="min-h-12 rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
-      >
+      <Show when={error()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>
+      <Button type="submit" variant="primary" size="lg" disabled={saving()}>
         {saving() ? '保存中…' : '保存する'}
-      </button>
+      </Button>
     </form>
   )
 }

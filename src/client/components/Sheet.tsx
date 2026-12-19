@@ -14,15 +14,17 @@ export function Sheet(props: { title: string; onClose: () => void; children: JSX
 
   return (
     <Drawer open={open()} onOpenChange={setOpen} onOpenChangeComplete={(isOpen) => isOpen || props.onClose()}>
-      <DrawerBackdrop class="bg-stone-900/40" />
+      <DrawerBackdrop class="bg-ink/45" />
       {/* iOS keeps dvh at full height under the keyboard; the drawer sets --available-height to the room above it. */}
       <DrawerContent
         initialFocus="content"
-        class="mx-auto flex max-h-[min(88dvh,calc(var(--available-height,100dvh)-env(safe-area-inset-top)))] w-full max-w-xl flex-col rounded-t-2xl bg-stone-50 outline-none"
+        class="mx-auto flex max-h-[min(88dvh,calc(var(--available-height,100dvh)-env(safe-area-inset-top)))] w-full max-w-xl flex-col overflow-hidden rounded-t-[22px] border-[2.5px] border-b-0 border-ink bg-surface text-ink outline-none"
       >
-        <div class="mb-2 flex items-center justify-between gap-2 px-4 pt-2">
-          <DrawerTitle class="min-w-0 truncate text-lg font-bold">{props.title}</DrawerTitle>
-          <DrawerClose class="min-h-11 shrink-0 rounded-lg px-3 text-sm text-stone-500 active:bg-stone-100">
+        <div aria-hidden="true" class="h-2 shrink-0 border-b-2 border-ink bg-accent" />
+        <div aria-hidden="true" class="mx-auto mt-1.5 h-1.25 w-11 shrink-0 rounded-full bg-ink/35" />
+        <div class="mb-2 flex items-center justify-between gap-2 pr-2 pl-4">
+          <DrawerTitle class="min-w-0 truncate font-display text-lg leading-tight">{props.title}</DrawerTitle>
+          <DrawerClose class="min-h-11 shrink-0 rounded-full px-3 text-sm font-black text-ink/65 active:bg-ink/10">
             閉じる
           </DrawerClose>
         </div>
@@ -41,7 +43,7 @@ export function ServingsStepper(props: {
   max?: number
 }) {
   const button =
-    'flex size-11 items-center justify-center rounded-full border border-stone-300 bg-white text-xl text-stone-700 active:bg-stone-100 disabled:opacity-40'
+    'flex size-11 items-center justify-center rounded-full border-2 border-ink bg-surface text-ink active:brightness-95 disabled:opacity-35'
   return (
     <div class="flex items-center gap-2" role="group" aria-label={props.label ?? '人数'}>
       <button
@@ -53,7 +55,7 @@ export function ServingsStepper(props: {
       >
         <Icon name="minus" class="size-5" />
       </button>
-      <span class="min-w-14 text-center font-semibold tabular-nums" data-servings>
+      <span class="min-w-14 text-center font-display text-lg tabular-nums" data-servings>
         {props.value}人分
       </span>
       <button

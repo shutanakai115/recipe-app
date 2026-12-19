@@ -56,7 +56,7 @@ export function ConfirmButton(props: {
       fallback={
         <button
           type="button"
-          class={['min-h-11 rounded-lg px-3 text-sm text-red-600 active:bg-red-50', props.class]}
+          class={['min-h-11 rounded-full px-3 text-sm font-black text-accent active:bg-accent/10', props.class]}
           onClick={arm}
         >
           {props.label}
@@ -68,7 +68,7 @@ export function ConfirmButton(props: {
           type="button"
           aria-disabled={!ready() || busy() ? 'true' : undefined}
           class={[
-            'min-h-11 rounded-lg bg-red-600 px-3 text-sm font-semibold text-white transition-opacity',
+            'min-h-11 rounded-full border-2 border-ink bg-accent px-3 text-sm font-black text-surface shadow-hard-sm transition-opacity',
             { 'opacity-60': !ready() || busy() },
           ]}
           onClick={run}
@@ -77,7 +77,7 @@ export function ConfirmButton(props: {
         </button>
         <button
           type="button"
-          class="min-h-11 rounded-lg px-3 text-sm text-stone-500 active:bg-stone-100"
+          class="min-h-11 rounded-full px-3 text-sm font-bold text-ink/65 active:bg-ink/10"
           onClick={disarm}
         >
           やめる

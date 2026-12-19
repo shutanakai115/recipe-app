@@ -3,38 +3,28 @@ import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import { pickRating } from '~/lib/reactions'
 import { TAG_KIND_LABELS, TAG_NAME_MAX, type Tag, type TagKind } from '~/lib/tags'
 import { client, errorMessage, getTags, send } from '../api'
+import { Button } from './Button'
 import { Icon, type IconName } from './Icon'
+import { ERROR, FIELD, HINT, LABEL } from './looks'
 
-type Tone = { on: string; off: string; still: string }
+type Tone = { on: string; still: string }
 
+const OFF = 'border-ink/35 bg-surface text-ink/80'
 const kindIcon: Record<TagKind, IconName> = { course: 'utensils', rating: 'heart', memo: 'pencil' }
 const tone: Record<TagKind, Tone> = {
-  rating: {
-    on: 'border-amber-500 bg-amber-50 font-semibold text-amber-800',
-    off: 'border-amber-200 bg-white text-stone-600',
-    still: 'bg-amber-50 text-amber-800',
-  },
-  memo: {
-    on: 'border-sky-600 bg-sky-50 font-semibold text-sky-800',
-    off: 'border-sky-200 bg-white text-stone-600',
-    still: 'bg-sky-50 text-sky-800',
-  },
-  course: {
-    on: 'border-emerald-600 bg-emerald-50 font-semibold text-emerald-800',
-    off: 'border-emerald-200 bg-white text-stone-600',
-    still: 'bg-emerald-50 text-emerald-800',
-  },
+  rating: { on: 'border-ink bg-highlight text-ink', still: 'bg-highlight/60' },
+  memo: { on: 'border-ink bg-ink text-surface', still: 'bg-ink/10' },
+  course: { on: 'border-ink bg-done text-surface', still: 'bg-done/25' },
 }
-const mealTone: Tone = {
-  on: 'border-stone-600 bg-stone-100 font-semibold text-stone-800',
-  off: 'border-stone-300 bg-white text-stone-600',
-  still: 'bg-stone-100 text-stone-700',
-}
+const mealTone: Tone = { on: 'border-ink bg-accent text-surface', still: 'bg-accent/15' }
 
 export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number }) {
   return (
     <span
-      class={['inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs', tone[props.tag.kind].still]}
+      class={[
+        'inline-flex items-center gap-1 rounded-full border-[1.5px] border-ink/60 px-2 py-px text-xs font-bold text-ink',
+        tone[props.tag.kind].still,
+      ]}
       data-tag-kind={props.tag.kind}
     >
       <Icon name={kindIcon[props.tag.kind]} class="size-3" />
@@ -48,9 +38,9 @@ export function TagChip(props: { tag: Pick<Tag, 'kind' | 'name'>; count?: number
 
 export function CookCount(props: { count: number; class?: string }) {
   return (
-    <Show when={props.count > 0} fallback={<span class="text-stone-300">–</span>}>
+    <Show when={props.count > 0} fallback={<span class="text-ink/30">–</span>}>
       <span
-        class={['inline-flex items-center gap-0.5 whitespace-nowrap tabular-nums text-stone-600', props.class]}
+        class={['inline-flex items-center gap-0.5 font-bold whitespace-nowrap tabular-nums text-ink/70', props.class]}
         aria-label={`作った回数 ${props.count}回`}
         data-cook-count={props.count}
       >
@@ -77,8 +67,8 @@ function ChipButton(props: {
       aria-label={props.label}
       data-tag-kind={props.kind}
       class={[
-        'flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm',
-        props.selected ? props.tone.on : props.tone.off,
+        'flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 text-sm font-black',
+        props.selected ? props.tone.on : OFF,
       ]}
       onClick={() => props.onClick()}
     >
@@ -110,7 +100,7 @@ export function TagButton(props: {
 export function MealPicker(props: { selected: MealSlot; onChange: (meal: MealSlot) => void }) {
   return (
     <fieldset class="flex flex-col gap-1.5">
-      <legend class="mb-1 text-sm font-medium text-stone-600">時間</legend>
+      <legend class={[LABEL, 'mb-1']}>時間</legend>
       <div class="flex flex-wrap gap-2">
         <For each={MEAL_SLOTS}>
           {(meal) => (
@@ -133,7 +123,7 @@ export function RatingPicker(props: { selected: string | null; onChange: (id: st
   const tags = createMemo(() => getTags())
   return (
     <fieldset class="flex flex-col gap-1.5">
-      <legend class="mb-1 text-sm font-medium text-stone-600">{props.label}</legend>
+      <legend class={[LABEL, 'mb-1']}>{props.label}</legend>
       <div class="flex flex-wrap gap-2">
         <For keyed={(t) => t.id} each={tags().tags.filter((t) => t.kind === 'rating')}>
           {(tag) => (
@@ -186,7 +176,7 @@ export function TagPicker(props: {
 
   return (
     <fieldset class="flex flex-col gap-1.5">
-      <legend class="mb-1 text-sm font-medium text-stone-600">{props.label}</legend>
+      <legend class={[LABEL, 'mb-1']}>{props.label}</legend>
       <div class="flex flex-wrap gap-2">
         <For keyed={(t) => t.id} each={ofKind()}>
           {(tag) => <TagButton tag={tag()} selected={props.selected.includes(tag().id)} onClick={() => toggle(tag().id)} />}
@@ -194,7 +184,7 @@ export function TagPicker(props: {
         <Show when={!adding()}>
           <button
             type="button"
-            class="flex min-h-11 items-center gap-1 rounded-full border border-dashed border-stone-300 px-3 text-sm text-stone-500 active:bg-stone-100"
+            class="flex min-h-11 items-center gap-1 rounded-full border-2 border-dashed border-ink/40 px-3 text-sm font-bold text-ink/70 active:bg-ink/10"
             onClick={() => setAdding(true)}
           >
             <Icon name="plus" class="size-4" />
@@ -210,20 +200,16 @@ export function TagPicker(props: {
             placeholder="タグの名前"
             maxlength={TAG_NAME_MAX}
             enterkeyhint="done"
-            class="w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500"
+            class={FIELD}
             value={name()}
             onInput={(e) => setName(e.currentTarget.value)}
           />
-          <button
-            type="submit"
-            disabled={busy() || !name().trim()}
-            class="min-h-11 shrink-0 rounded-xl bg-brand-600 px-4 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
-          >
+          <Button type="submit" variant="primary" class="shrink-0" disabled={busy() || !name().trim()}>
             足す
-          </button>
+          </Button>
           <button
             type="button"
-            class="min-h-11 shrink-0 rounded-lg px-2 text-sm text-stone-500 active:bg-stone-100"
+            class="min-h-11 shrink-0 rounded-full px-2 text-sm font-bold text-ink/65 active:bg-ink/10"
             onClick={() => {
               setAdding(false)
               setName('')
@@ -233,9 +219,9 @@ export function TagPicker(props: {
             やめる
           </button>
         </form>
-        <p class="text-xs text-stone-500">足したタグは名前を直せません。消すのは設定からです</p>
+        <p class={HINT}>足したタグは名前を直せません。消すのは設定からです</p>
       </Show>
-      <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+      <Show when={error()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>
     </fieldset>
   )
 }

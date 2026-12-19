@@ -12,7 +12,7 @@ export function PhotoThumb(props: { photoKey: string; alt: string; class?: strin
       <button
         type="button"
         aria-label={`${props.alt}の写真を大きく見る`}
-        class={['shrink-0 overflow-hidden rounded-lg bg-stone-200', props.class ?? 'size-14']}
+        class={['shrink-0 overflow-hidden rounded-lg bg-wall', props.class ?? 'size-14']}
         onClick={() => setOpen(true)}
       >
         <img
@@ -27,17 +27,17 @@ export function PhotoThumb(props: { photoKey: string; alt: string; class?: strin
           <div
             role="dialog"
             aria-label={props.alt}
-            class="fixed inset-0 z-40 flex items-center justify-center bg-black/85 p-3"
+            class="fixed inset-0 z-40 flex items-center justify-center bg-ink/90 p-3"
             onClick={() => setOpen(false)}
           >
             <img
               src={photoUrl(props.photoKey, 'full')}
               alt={props.alt}
-              class="max-h-full max-w-full rounded-lg object-contain"
+              class="max-h-full max-w-full rounded-xl border-[2.5px] border-surface object-contain"
             />
             <button
               type="button"
-              class="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] min-h-11 rounded-full bg-white/90 px-4 text-sm"
+              class="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] min-h-11 rounded-full border-2 border-ink bg-surface px-4 text-sm font-black text-ink"
             >
               閉じる
             </button>
@@ -57,7 +57,7 @@ export function PhotoPicker(props: {
   return (
     <label
       class={[
-        'inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-sm font-medium text-brand-600 active:bg-brand-50',
+        'inline-flex min-h-11 cursor-pointer items-center rounded-full px-2 text-sm font-black text-ink underline decoration-ink/40 decoration-2 underline-offset-4 active:bg-ink/10',
         { 'pointer-events-none opacity-50': !!props.disabled },
       ]}
     >
@@ -110,7 +110,7 @@ export function LogPhotoActions(props: { logId: string; photoKey: string | null 
           onConfirm={() => attempt(() => removeLogPhoto(props.logId, props.photoKey))}
         />
       </Show>
-      <Show when={error()}>{(message) => <p class="w-full text-xs text-red-600">{message()}</p>}</Show>
+      <Show when={error()}>{(message) => <p class="w-full text-xs font-black text-accent">{message()}</p>}</Show>
     </div>
   )
 }

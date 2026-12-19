@@ -18,18 +18,18 @@ export function LogReactions(props: { log: LogEntry; members: Member[]; tags: Ta
         <For keyed={(m) => m.id} each={people()}>
           {(member) => (
             <li class="flex flex-wrap items-center gap-1 text-sm" data-reaction-member={member().id}>
-              <span class="mr-0.5 text-xs font-semibold text-stone-600">{member().name}</span>
+              <span class="mr-0.5 text-xs font-black text-ink/70">{member().name}</span>
               <For keyed={(t) => t.id} each={tagsOf(member().id)}>
                 {(tag) => <TagChip tag={tag()} />}
               </For>
               <Show when={props.log.comments.find((c) => c.memberId === member().id)}>
-                {(c) => <span class="min-w-0 break-words text-stone-600">「{c().comment}」</span>}
+                {(c) => <span class="min-w-0 break-words text-ink/75">「{c().comment}」</span>}
               </Show>
             </li>
           )}
         </For>
         <Show when={props.log.comment}>
-          <li class="text-sm text-stone-500">{props.log.comment}</li>
+          <li class="text-sm text-ink/60">{props.log.comment}</li>
         </Show>
       </ul>
     </Show>
@@ -39,7 +39,7 @@ export function LogReactions(props: { log: LogEntry; members: Member[]; tags: Ta
 export function LogCooks(props: { cooks: string[]; members: Member[] }) {
   return (
     <Show when={props.cooks.length > 0}>
-      <p class="text-xs text-stone-500" data-cooks>
+      <p class="text-xs text-ink/60" data-cooks>
         作った人 {props.cooks.map((id) => nameIn(props.members, id)).join('・')}
       </p>
     </Show>

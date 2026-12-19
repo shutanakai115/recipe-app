@@ -9,8 +9,13 @@ import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
 import { Icon } from './Icon'
 import { dishInitial } from './LinkBadge'
+import { SegmentedTabs } from './SegmentedTabs'
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土']
+const VIEWS = [
+  { value: 'week', label: '週' },
+  { value: 'month', label: '月' },
+] as const satisfies readonly { value: CalendarView; label: string }[]
 
 const DRAG_START_PX = 8
 const FLIP_RATIO = 0.22
@@ -135,20 +140,6 @@ export function Calendar(props: {
     void snap(-viewport.clientWidth, dir)
   }
 
-  const toggle = (view: CalendarView, label: string) => (
-    <button
-      type="button"
-      aria-pressed={props.view === view ? 'true' : 'false'}
-      class={[
-        'min-h-10 rounded-lg px-4',
-        props.view === view ? 'bg-white font-semibold shadow-sm' : 'text-stone-600',
-      ]}
-      onClick={() => props.onView(view)}
-    >
-      {label}
-    </button>
-  )
-
   return (
     <section aria-label="カレンダー">
       <div class="mb-2 flex items-center justify-between gap-2">
@@ -156,27 +147,24 @@ export function Calendar(props: {
           <button
             type="button"
             aria-label={props.view === 'week' ? '前の週' : '前の月'}
-            class="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-lg text-stone-600 active:bg-stone-100"
+            class="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink active:bg-ink/10"
             onClick={() => step(-1)}
           >
             <Icon name="chevronLeft" class="size-5" />
           </button>
-          <h2 class="truncate text-base font-bold tabular-nums" data-calendar-title>
+          <h2 class="truncate text-sm font-black tabular-nums" data-calendar-title>
             {heading()}
           </h2>
           <button
             type="button"
             aria-label={props.view === 'week' ? '次の週' : '次の月'}
-            class="flex size-11 shrink-0 items-center justify-center rounded-lg text-lg text-stone-600 active:bg-stone-100"
+            class="flex size-11 shrink-0 items-center justify-center rounded-full text-ink active:bg-ink/10"
             onClick={() => step(1)}
           >
             <Icon name="chevronRight" class="size-5" />
           </button>
         </div>
-        <div class="flex shrink-0 rounded-xl bg-stone-200 p-1 text-sm" role="group" aria-label="カレンダーの表示">
-          {toggle('week', '週')}
-          {toggle('month', '月')}
-        </div>
+        <SegmentedTabs label="カレンダーの表示" value={props.view} options={VIEWS} onChange={(view) => props.onView(view)} />
       </div>
 
       <div
@@ -225,7 +213,7 @@ function useDays(months: () => string[]) {
 }
 
 const weekdayClass = (i: number) =>
-  ['pb-1 font-medium', i === 0 ? 'text-red-500' : i === 6 ? 'text-sky-600' : 'text-stone-500']
+  ['pb-1 text-[10px] font-black', i === 0 ? 'text-accent' : i === 6 ? 'text-sky-700' : 'text-ink/60']
 
 type GridProps = { today: string; day: string; minDay?: string; onSelect: (day: string, empty: boolean) => void }
 
@@ -311,7 +299,7 @@ function MonthGrid(props: GridProps & { month: string }) {
                 aria-label={dayLabel(dayOf(cell.date))}
                 data-day={cell.date}
                 draggable={false}
-                class="rounded-lg p-0 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                class="rounded-lg p-0 outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 onClick={() => cell.date === props.day && select(cell.date)}
               >
                 <DayFace {...dayOf(cell.date)} />
@@ -355,66 +343,54 @@ function DayFace(props: Day) {
   const dayNumber = () => Number(props.date.slice(8))
   const plan = () => planOnly(props)
   const missed = () => isMissed(props)
+  const ring = () => {
+    if (props.logs.length > 0) return 'border-[2.5px] border-solid border-ink'
+    if (!plan()) return 'border-2 border-dashed border-ink/25'
+    return missed() ? 'border-2 border-solid border-ink/35' : 'border-2 border-dashed border-ink'
+  }
 
   return (
     <div
       data-has-photo={photoKey() ? '' : undefined}
       data-plan={plan() ? (missed() ? 'missed' : 'planned') : undefined}
-      class={[
-        'relative flex aspect-square min-h-11 flex-col overflow-hidden rounded-lg border',
-        props.disabled ? 'opacity-40' : '',
-        props.selected
-          ? 'border-brand-600 ring-2 ring-brand-500'
-          : plan()
-            ? missed()
-              ? 'border-dashed border-stone-300 bg-white'
-              : isToday()
-                ? 'border-dashed border-brand-600 bg-brand-50'
-                : 'border-dashed border-brand-500 bg-white'
-            : isToday()
-              ? 'border-brand-500 bg-brand-50'
-              : 'border-stone-200 bg-white',
-      ]}
+      class={['flex flex-col items-center gap-0.5 pt-0.5 pb-2', props.disabled ? 'opacity-40' : '']}
     >
-      <Show when={photoKey()}>
-        {(key) => (
-          <img
-            src={photoUrl(key(), 'thumb')}
-            alt=""
-            loading="lazy"
-            draggable={false}
-            class="absolute inset-0 size-full object-cover"
-          />
-        )}
-      </Show>
-      <span
-        class={[
-          'relative z-1 m-0.5 self-start rounded px-1 text-[11px] leading-4 tabular-nums',
-          isToday() ? 'bg-brand-600 font-bold text-white' : photoKey() ? 'bg-white/85 text-stone-700' : 'text-stone-500',
-        ]}
-      >
+      <span class={['text-[10px] leading-3 font-black tabular-nums', isToday() ? 'text-accent' : 'text-ink/70']}>
         {dayNumber()}
       </span>
-      <Show when={!photoKey() && props.logs.length > 0}>
-        <span class="relative flex flex-1 items-center justify-center pb-1 text-sm font-semibold text-brand-700">
+      <span
+        class={[
+          'relative flex size-9.5 items-center justify-center rounded-full text-[13px] font-black text-ink',
+          ring(),
+          isToday() ? 'bg-highlight' : 'bg-surface',
+          props.selected ? 'shadow-[0_0_0_2px_var(--color-canvas),0_0_0_4.5px_var(--color-accent)]' : '',
+        ]}
+      >
+        <Show when={photoKey()}>
+          {(key) => (
+            <img
+              src={photoUrl(key(), 'thumb')}
+              alt=""
+              loading="lazy"
+              draggable={false}
+              class="absolute inset-0 size-full rounded-full object-cover"
+            />
+          )}
+        </Show>
+        <Show when={!photoKey() && props.logs.length > 0}>
           {dishInitial(props.logs[0]!.dishName, props.logs[0]!.referenceUrl)}
-        </span>
-      </Show>
-      <Show when={plan()}>
-        <span
-          class={[
-            'relative flex flex-1 items-center justify-center pb-1 text-sm',
-            missed() ? 'text-stone-400 line-through' : 'text-brand-600',
-          ]}
-        >
-          {dishInitial(props.plans[0]!.dishName, props.plans[0]!.referenceUrl)}
-        </span>
-      </Show>
-      <Show when={props.logs.length + props.plans.length > 1}>
-        <span class="absolute bottom-0.5 right-0.5 rounded bg-stone-900/60 px-1 text-[10px] leading-4 text-white">
-          {props.logs.length + props.plans.length}
-        </span>
-      </Show>
+        </Show>
+        <Show when={plan()}>
+          <span class={missed() ? 'line-through opacity-40' : ''}>
+            {dishInitial(props.plans[0]!.dishName, props.plans[0]!.referenceUrl)}
+          </span>
+        </Show>
+        <Show when={props.logs.length + props.plans.length > 1}>
+          <span class="absolute -bottom-2 left-1/2 min-w-4 -translate-x-1/2 rounded-full border-[1.5px] border-surface bg-ink px-1 text-center text-[9px] leading-3 text-surface">
+            {props.logs.length + props.plans.length}
+          </span>
+        </Show>
+      </span>
     </div>
   )
 }

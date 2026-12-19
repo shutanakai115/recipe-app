@@ -3,13 +3,17 @@ import { For, Show, createMemo, createSignal } from 'solid-js'
 import { type CalendarView, monthOf, parseHomeSearch, shiftMonth } from '~/lib/calendar'
 import { addDays, agoLabel, formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
+import { photoUrl } from '~/lib/photos'
 import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import type { Tag } from '~/lib/tags'
 import { finishProgress, mealStatus, sameMeal } from '~/lib/meals'
 import type { LogEntry, MealEntry, Member, PlanEntry } from '~/worker/queries'
 import { client, errorMessage, getDays, getMe, getMealsToAsk, getTags, lastAnswer, send, showNotice } from '../api'
 import { Boundary, Title } from '../components/Boundary'
+import { Button } from '../components/Button'
 import { Calendar } from '../components/Calendar'
+import { Card } from '../components/Card'
+import { Chip } from '../components/Chip'
 import { Icon } from '../components/Icon'
 import { DishName, dishInitial } from '../components/LinkBadge'
 import { LogCooks, LogReactions } from '../components/LogReactions'
@@ -19,6 +23,7 @@ import { PlaceDishSheet } from '../components/PlaceDishSheet'
 import { PlanActions } from '../components/PlanRow'
 import { MyReactionSheet } from '../components/ReactionSheet'
 import { RecipeSheet } from '../components/RecipeSheet'
+import { StudioScene } from '../components/Studio'
 import { vtName } from '../motion'
 
 const dayTitle = (day: string, today: string) => {
@@ -49,25 +54,9 @@ export function HomePage() {
   return (
     <main class="px-4 pt-4">
       <Title text="予定" />
-      <div class="mb-4">
+      <Masthead />
+      <div class="mb-3">
         <Calendar day={day()} today={today} view={view()} onSelect={tapDay} onView={setView} onFlip={flip} />
-      </div>
-      <div class="mb-3 flex items-center justify-between gap-2">
-        <h1 class="min-w-0 truncate text-xl font-bold">
-          {dayTitle(day(), today)}
-          <Show when={dayTitle(day(), today) !== formatDay(day())}>
-            <span class="ml-2 text-sm font-normal text-stone-500">{formatDay(day())}</span>
-          </Show>
-        </h1>
-        <Show when={day() !== today}>
-          <button
-            type="button"
-            class="flex min-h-11 shrink-0 items-center px-3 text-sm font-semibold text-brand-600"
-            onClick={() => select(today)}
-          >
-            今日へ
-          </button>
-        </Show>
       </div>
 
       <Show when={day() === today}>
@@ -76,6 +65,20 @@ export function HomePage() {
         </Boundary>
       </Show>
 
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h1 class="flex min-w-0 items-baseline gap-2 truncate">
+          <span class="font-display text-lg">{dayTitle(day(), today)}</span>
+          <Show when={dayTitle(day(), today) !== formatDay(day())}>
+            <span class="text-xs font-bold text-ink/70">{formatDay(day())}</span>
+          </Show>
+        </h1>
+        <Show when={day() !== today}>
+          <Button size="chip" onClick={() => select(today)}>
+            今日へ
+          </Button>
+        </Show>
+      </div>
+
       <Boundary>
         <DayCards day={day()} today={today} onPlace={() => setPlacing(true)} />
       </Boundary>
@@ -83,7 +86,33 @@ export function HomePage() {
       <Show when={placing()}>
         <PlaceDishSheet date={day()} onClose={() => setPlacing(false)} />
       </Show>
+
+      <div aria-hidden="true" class="crt-screen fixed inset-0 z-10 mx-auto max-w-xl" />
     </main>
+  )
+}
+
+function Masthead() {
+  return (
+    <header class="mb-3 flex items-end justify-between gap-2">
+      <p
+        role="img"
+        aria-label="uMaクッキング"
+        class="flex items-baseline font-display text-[25px] leading-none text-surface [paint-order:stroke_fill] [text-shadow:3px_3px_0_var(--color-accent)] [-webkit-text-stroke:2px_var(--color-ink)]"
+      >
+        <span>u</span>
+        <span class="inline-block [transform:rotate(180deg)_translateY(-3px)] [text-shadow:-3px_-3px_0_var(--color-accent)]">
+          W
+        </span>
+        <span>a</span>
+        <span class="ml-0.75 text-xl">クッキング</span>
+      </p>
+      <svg aria-hidden="true" viewBox="0 0 24 24" stroke-width="1.8" class="mb-0.5 size-3.25 text-ink opacity-60">
+        <path d="M3 12 Q12 4 21 12 Q12 20 3 12Z" fill="none" stroke="currentColor" />
+        <path d="M3 12 Q12 4 21 12Z" fill="currentColor" />
+        <circle cx="15" cy="14" r="2.6" fill="currentColor" />
+      </svg>
+    </header>
   )
 }
 
@@ -97,34 +126,36 @@ function AskCards(props: { today: string }) {
   const label = (m: { date: string; meal: MealSlot }) => `${agoLabel(m.date, props.today)}の${mealLabel(m.meal)}`
   return (
     <Show when={asks().length + data().finish.length > 0}>
-      <section class="mb-4 flex flex-col gap-3" aria-label="前の日の食事" data-ask>
+      <section class="mb-3 flex flex-col gap-3" aria-label="前の日の食事" data-ask>
         <For keyed={(m) => `${m.date}|${m.meal}`} each={asks()}>
           {(meal) => (
-            <article class="rounded-2xl border border-amber-300 bg-amber-50 p-3" data-ask-meal={meal().date}>
-              <p class="font-semibold text-stone-800">{label(meal())}はどうだった？</p>
-              <p class="mb-2 text-sm text-stone-600">{meal().plans.map((p) => dishLabel(p.dishName)).join('・')}</p>
-              <button
-                type="button"
-                class="flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700"
-                onClick={() => setAnswering(meal())}
-              >
+            <Card raised class="flex items-center gap-2.5 py-2 pr-2 pl-3" data-ask-meal={meal().date}>
+              <div class="min-w-0 flex-1">
+                <p class="text-[10px] font-black text-ink/65">おたより</p>
+                <p class="mt-0.5 font-display text-[15px] leading-snug">{label(meal())}はどうだった？</p>
+                <p class="text-xs break-words text-ink/70">{meal().plans.map((p) => dishLabel(p.dishName)).join('・')}</p>
+              </div>
+              <Button variant="accent" class="shrink-0" onClick={() => setAnswering(meal())}>
                 答える
-              </button>
-            </article>
+              </Button>
+            </Card>
           )}
         </For>
         <For keyed={(m) => m.id} each={data().finish}>
           {(meal) => (
-            <article class="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3" data-ask-finish={meal().id}>
-              <p class="min-w-0 flex-1 font-semibold text-stone-800">{label(meal())}のごちそうさまがまだです</p>
-              <button
-                type="button"
-                class="min-h-11 shrink-0 rounded-xl bg-brand-600 px-4 font-semibold text-white active:bg-brand-700"
+            <Card raised class="flex items-center gap-2.5 py-2 pr-2 pl-3" data-ask-finish={meal().id}>
+              <div class="min-w-0 flex-1">
+                <p class="text-[10px] font-black text-ink/65">おたより</p>
+                <p class="mt-0.5 font-display text-[15px] leading-snug">{label(meal())}のごちそうさまがまだです</p>
+              </div>
+              <Button
+                variant="accent"
+                class="shrink-0"
                 onClick={() => setFinishing({ id: meal().id, title: `${label(meal())}のごちそうさま` })}
               >
                 ごちそうさま
-              </button>
-            </article>
+              </Button>
+            </Card>
           )}
         </For>
       </section>
@@ -149,6 +180,7 @@ function AskCards(props: { today: string }) {
 type DayItem = { kind: 'plan'; plan: PlanEntry } | { kind: 'log'; log: LogEntry }
 const planOf = (item: DayItem) => (item.kind === 'plan' ? item.plan : null)
 const logOf = (item: DayItem) => (item.kind === 'log' ? item.log : null)
+const firstOpenPlanId = (items: DayItem[]) => items.map(planOf).find((p) => p !== null && p.outcome === null)?.id
 
 function DayCards(props: { day: string; today: string; onPlace: () => void }) {
   const data = createMemo(() => getDays(monthOf(props.day)), lastAnswer(getDays, monthOf(props.day)))
@@ -168,17 +200,16 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
       ...MEAL_SLOTS.map((slot) => ({ key: slot, slot, label: MEAL_SLOT_NAMES[slot], items: items().filter((i) => i.meal === slot) })),
       { key: '', slot: null, label: '時間なし', items: items().filter((i) => i.meal === null) },
     ]
-    return all.filter((g) => g.items.length > 0)
+    return all.filter((g) => g.items.length > 0).map((g) => ({ ...g, studioPlanId: firstOpenPlanId(g.items) }))
   })
 
   return (
-    <section aria-label={`${formatDay(props.day)}の献立`} data-day-cards={props.day} class="flex flex-col gap-3">
+    <section aria-label={`${formatDay(props.day)}の献立`} data-day-cards={props.day} class="flex flex-col gap-4">
       <For keyed={(g) => g.key} each={groups()}>
         {(group) => (
-          <section class="flex flex-col gap-2" aria-label={group().label} data-meal-group={group().label}>
-            <h2 class="flex items-center gap-1 text-sm font-semibold text-stone-600">
-              <Icon name="clock" class="size-4 text-stone-400" />
-              {group().label}
+          <section class="flex flex-col gap-2.5" aria-label={group().label} data-meal-group={group().label}>
+            <h2 class="self-start">
+              <Chip>{group().slot ? `${group().label}のコーナー` : group().label}</Chip>
             </h2>
             <For keyed={(item) => (item.kind === 'plan' ? item.plan.id : item.log.id)} each={group().items}>
               {(item) => (
@@ -191,7 +222,16 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
                   }
                 >
                   {(plan) => (
-                    <Show when={plan().outcome !== null} fallback={<PlanCard plan={plan()} past={props.day < props.today} />}>
+                    <Show
+                      when={plan().outcome !== null}
+                      fallback={
+                        <PlanCard
+                          plan={plan()}
+                          past={props.day < props.today}
+                          studio={plan().id === group().studioPlanId}
+                        />
+                      }
+                    >
                       <ClosedPlanCard plan={plan()} />
                     </Show>
                   )}
@@ -216,19 +256,15 @@ function DayCards(props: { day: string; today: string; onPlace: () => void }) {
           </section>
         )}
       </For>
-      <button
-        type="button"
-        class="flex min-h-14 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-brand-500 bg-white px-4 py-3 font-semibold text-brand-600 active:bg-brand-50"
-        onClick={() => props.onPlace()}
-      >
-        <span class="flex items-center gap-1">
-          <Icon name="plus" class="size-5" />
-          献立に追加
-        </span>
+      <div class="flex flex-col items-center gap-1">
         <Show when={items().length === 0}>
-          <span class="text-xs font-normal text-stone-500">この日の予定はまだありません</span>
+          <p class="text-xs font-bold text-ink/60">この日の予定はまだありません</p>
         </Show>
-      </button>
+        <Button variant="dashed" onClick={() => props.onPlace()}>
+          <Icon name="plus" class="size-4" />
+          献立に追加
+        </Button>
+      </div>
     </section>
   )
 }
@@ -254,45 +290,40 @@ function MealFooter(props: {
   return (
     <>
       <Show when={status() === 'open' && props.plans.length > 0}>
-        <button
-          type="button"
-          class="flex min-h-12 items-center justify-center rounded-xl bg-brand-600 text-lg font-semibold text-white active:bg-brand-700"
+        <Button
+          variant="primary"
+          size="lg"
+          class="w-full"
           onClick={() => setSheet('start')}
           data-start-meal-button={props.label}
         >
           {props.label}をいただきます
-        </button>
+        </Button>
       </Show>
       <Show when={props.meal}>
         {(meal) => (
           <div class="flex flex-col gap-1" data-meal-id={meal().id}>
-            <button
-              type="button"
-              class={[
-                'flex min-h-12 items-center justify-center rounded-xl text-lg font-semibold active:bg-brand-700',
-                mine() ? 'border border-brand-500 bg-white text-brand-700' : 'bg-brand-600 text-white',
-              ]}
+            <Button
+              variant={mine() ? 'secondary' : 'primary'}
+              size="lg"
+              class="w-full"
               onClick={() => setSheet('finish')}
               data-finish-meal-button
             >
               {mine() ? 'ごちそうさまを直す' : 'ごちそうさま'}
-            </button>
+            </Button>
             <div class="flex items-center justify-between gap-2">
-              <p class="min-w-0 text-sm text-stone-600" data-finish-progress>
+              <p class="min-w-0 text-sm text-ink/70" data-finish-progress>
                 ごちそうさま：
                 {progress().done.length > 0 ? progress().done.map(nameOf).join('・') : 'まだ誰も'}
                 <Show when={progress().remaining > 0}>
-                  <span class="text-stone-500"> ・ あと{progress().remaining}人</span>
+                  <span> ・ あと{progress().remaining}人</span>
                 </Show>
               </p>
-              <button
-                type="button"
-                class="flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-brand-600 active:bg-brand-50"
-                onClick={() => setSheet('add')}
-              >
-                <Icon name="plus" class="size-4" />
+              <Button size="chip" onClick={() => setSheet('add')}>
+                <Icon name="plus" class="size-3.5" />
                 料理を足す
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -331,54 +362,86 @@ function MealFooter(props: {
   )
 }
 
-function DishThumb(props: { photoKey: string | null; name: string; url: string | null }) {
+function DishThumb(props: { photoKey: string | null; name: string; url: string | null; still?: boolean }) {
   return (
     <Show
       when={props.photoKey}
       fallback={
         <span
           aria-hidden="true"
-          class="flex size-16 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-xl font-semibold text-brand-700"
+          class="flex size-12 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-ink/55 bg-wall font-display text-xl text-ink/55"
         >
           {dishInitial(props.name, props.url)}
         </span>
       }
     >
-      {(key) => <PhotoThumb photoKey={key()} alt={dishLabel(props.name)} class="size-16 rounded-xl" />}
+      {(key) => (
+        <Show
+          when={props.still}
+          fallback={<PhotoThumb photoKey={key()} alt={dishLabel(props.name)} class="size-12 border-2 border-ink" />}
+        >
+          <img
+            src={photoUrl(key(), 'thumb')}
+            alt=""
+            loading="lazy"
+            class="size-12 shrink-0 rounded-lg border-2 border-ink object-cover"
+          />
+        </Show>
+      )}
     </Show>
   )
 }
 
-function PlanCard(props: { plan: PlanEntry; past: boolean }) {
+function PlanCard(props: { plan: PlanEntry; past: boolean; studio: boolean }) {
   const [reading, setReading] = createSignal(false)
   return (
-    <article
-      class="rounded-2xl border border-dashed border-stone-300 bg-white p-3"
+    <Card
+      raised={props.studio}
+      class="overflow-hidden"
       data-plan-id={props.plan.id}
       data-planned-on={props.plan.plannedOn}
       style={{ 'view-transition-name': vtName('plan', props.plan.id) }}
     >
-      <button
-        type="button"
-        class="mb-2 flex w-full items-start gap-3 text-left"
-        aria-label={`${dishLabel(props.plan.dishName)}のレシピを見る`}
-        onClick={() => setReading(true)}
-        data-open-recipe
+      <Show
+        when={props.studio}
+        fallback={
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 px-1.5 pt-1.5 text-left"
+            aria-label={`${dishLabel(props.plan.dishName)}のレシピを見る`}
+            onClick={() => setReading(true)}
+            data-open-recipe
+          >
+            <DishThumb photoKey={props.plan.photoKey} name={props.plan.dishName} url={props.plan.referenceUrl} still />
+            <span class="min-w-0 flex-1 font-black break-words">
+              <DishName name={props.plan.dishName} url={props.plan.referenceUrl} />
+            </span>
+          </button>
+        }
       >
-        <DishThumb photoKey={props.plan.photoKey} name={props.plan.dishName} url={props.plan.referenceUrl} />
-        <span class="min-w-0 flex-1">
-          <span class="block text-xs text-stone-500">{props.past ? 'まだ状態が付いていない予定' : '予定'}</span>
-          <span class="block text-xl font-bold break-words text-stone-900">
-            <DishName name={props.plan.dishName} url={props.plan.referenceUrl} />
-          </span>
-          <span class="block text-sm text-stone-500">{props.plan.servings}人分</span>
-          <Show when={props.plan.note}>
-            <span class="block text-sm text-stone-500">{props.plan.note}</span>
-          </Show>
-        </span>
-        <Icon name="chevronRight" class="size-5 shrink-0 self-center text-stone-400" />
-      </button>
-      <PlanActions plan={props.plan} />
+        <StudioScene
+          dishId={props.plan.dishId}
+          dishName={props.plan.dishName}
+          referenceUrl={props.plan.referenceUrl}
+          photoKey={props.plan.photoKey}
+          onOpen={() => setReading(true)}
+        />
+      </Show>
+      <div class="flex flex-col px-3 pt-1 pb-1.5">
+        <Show when={props.past}>
+          <p class="pt-1.5">
+            <Chip tone="highlight">まだ状態が付いていない予定</Chip>
+          </p>
+        </Show>
+        <Show when={props.plan.note}>
+          <p class="pt-1.5 text-sm break-words text-ink/70">{props.plan.note}</p>
+        </Show>
+        <PlanActions plan={props.plan}>
+          <Button size="chip" onClick={() => setReading(true)}>
+            材料とレシピ
+          </Button>
+        </PlanActions>
+      </div>
       <Show when={reading()}>
         <RecipeSheet
           dishId={props.plan.dishId}
@@ -387,7 +450,7 @@ function PlanCard(props: { plan: PlanEntry; past: boolean }) {
           onClose={() => setReading(false)}
         />
       </Show>
-    </article>
+    </Card>
   )
 }
 
@@ -404,30 +467,25 @@ function ClosedPlanCard(props: { plan: PlanEntry }) {
     }
   }
   return (
-    <article
-      class="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-100/70 px-3 py-2"
+    <Card
+      class="flex items-center gap-2.5 py-0.5 pr-1.5 pl-3"
       data-plan-id={props.plan.id}
       data-planned-on={props.plan.plannedOn}
       data-outcome={props.plan.outcome}
     >
-      <div class="min-w-0 flex-1">
-        <p class="text-xs text-stone-500">
+      <div class="min-w-0 flex-1 py-1.5">
+        <p class="text-[10px] font-black text-ink/60">
           {props.plan.outcome === 'skipped' ? '作らなかった' : '別の料理を作った(記録なし)'}
         </p>
-        <p class="truncate text-stone-500 line-through">
+        <p class="truncate text-sm font-bold text-ink/50 line-through">
           <DishName name={props.plan.dishName} url={props.plan.referenceUrl} />
         </p>
       </div>
-      <button
-        type="button"
-        disabled={busy()}
-        class="flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-3 text-sm text-stone-600 active:bg-stone-200"
-        onClick={() => void undo()}
-      >
-        <Icon name="undo" class="size-4" />
+      <Button size="chip" disabled={busy()} onClick={() => void undo()}>
+        <Icon name="undo" class="size-3.5" />
         取り消す
-      </button>
-    </article>
+      </Button>
+    </Card>
   )
 }
 
@@ -438,36 +496,28 @@ function LogCard(props: { log: LogEntry; members: Member[]; tags: Tag[] }) {
     props.log.reactions.some((r) => r.memberId === me().session.memberId) ||
     props.log.comments.some((c) => c.memberId === me().session.memberId)
   return (
-    <article class="rounded-2xl border border-stone-200 bg-white p-3" data-log-id={props.log.id}>
-      <div class="flex items-start gap-3">
-        <DishThumb photoKey={props.log.photoKey} name={props.log.dishName} url={props.log.referenceUrl} />
-        <div class="min-w-0 flex-1">
-          <p class="flex items-center gap-1 text-xs font-semibold text-emerald-700">
-            {props.log.mealId && !props.log.planned ? '予定になかった料理' : '作った'}
-            <Icon name="check" class="size-3.5" />
-          </p>
+    <Card class="flex items-start gap-2.5 py-1.5 pr-2.5 pl-1.5" data-log-id={props.log.id}>
+      <DishThumb photoKey={props.log.photoKey} name={props.log.dishName} url={props.log.referenceUrl} />
+      <div class="min-w-0 flex-1">
+        <div class="flex items-start gap-2">
           <a
             href={`/dishes/${encodeURIComponent(props.log.dishId)}`}
-            class="block text-xl font-bold break-words text-stone-900"
+            class="flex min-h-12 min-w-0 flex-1 items-center font-black break-words"
           >
             <DishName name={props.log.dishName} url={props.log.referenceUrl} />
           </a>
-          <LogReactions log={props.log} members={props.members} tags={props.tags} />
-          <LogCooks cooks={props.log.cooks} members={props.members} />
-          <Show when={!props.log.mealId}>
-            <div class="-ml-3 flex flex-wrap items-center">
-              <button
-                type="button"
-                class="min-h-11 rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
-                onClick={() => setReacting(true)}
-                data-my-reaction
-              >
-                {mine() ? '自分の反応を直す' : '自分の反応を付ける'}
-              </button>
-            </div>
-          </Show>
-          <LogPhotoActions logId={props.log.id} photoKey={props.log.photoKey} />
+          <Chip tone="done" class="mt-3.5 shrink-0">
+            {props.log.mealId && !props.log.planned ? '予定になかった料理' : '作った'}
+          </Chip>
         </div>
+        <LogReactions log={props.log} members={props.members} tags={props.tags} />
+        <LogCooks cooks={props.log.cooks} members={props.members} />
+        <Show when={!props.log.mealId}>
+          <Button size="chip" onClick={() => setReacting(true)} data-my-reaction>
+            {mine() ? '自分の反応を直す' : '自分の反応を付ける'}
+          </Button>
+        </Show>
+        <LogPhotoActions logId={props.log.id} photoKey={props.log.photoKey} />
       </div>
       <Show when={reacting()}>
         <MyReactionSheet
@@ -476,6 +526,6 @@ function LogCard(props: { log: LogEntry; members: Member[]; tags: Tag[] }) {
           onClose={() => setReacting(false)}
         />
       </Show>
-    </article>
+    </Card>
   )
 }

@@ -10,6 +10,7 @@ import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
 import { DishFinder } from './DishFinder'
 import { Icon } from './Icon'
+import { DASHED_ACTION, ERROR, HINT, LABEL, LIST, TEXT_ACTION } from './looks'
 import { DishName, dishInitial } from './LinkBadge'
 import { Sheet } from './Sheet'
 import { SortTabs } from './SortTabs'
@@ -96,18 +97,18 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
       <Show when={!searching() && data().suggestions.length > 0}>
         <section aria-label="おすすめ">
           <div class="mb-1 flex items-center justify-between">
-            <h3 class="text-sm font-semibold text-stone-600">おすすめ</h3>
+            <h3 class={LABEL}>おすすめ</h3>
             <Show when={data().suggestions.length > SUGGEST_SHOWN}>
               <button
                 type="button"
-                class="min-h-11 rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
+                class={TEXT_ACTION}
                 onClick={() => void nextSuggestions()}
               >
                 ほかの候補
               </button>
             </Show>
           </div>
-          <p class="mb-2 text-xs text-stone-500">
+          <p class={[HINT, 'mb-2']}>
             点数が +1 以上で苦手の付いていない、2週間以上作っていない・前後1週間に予定の無い料理
           </p>
           <ul ref={(el) => (suggestList = el)} class="flex flex-col gap-2 [perspective:700px]">
@@ -117,17 +118,17 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
                   <button
                     type="button"
                     disabled={busy()}
-                    class="flex min-h-14 w-full items-center gap-3 rounded-xl border border-brand-100 bg-white px-3 py-2 text-left active:bg-brand-50"
+                    class="flex min-h-14 w-full items-center gap-3 rounded-[14px] border-[2.5px] border-ink bg-surface px-3 py-2 text-left shadow-hard-sm active:brightness-95"
                     onClick={() => void place({ dishId: dish().id })}
                   >
                     <ChoiceThumb dish={dish()} class="size-12" />
                     <span class="min-w-0 flex-1">
-                      <span class="block truncate text-lg font-semibold">
+                      <span class="block truncate font-display text-base">
                         <DishName name={dish().name} url={dish().referenceUrl} />
                       </span>
-                      <span class="text-xs text-stone-500">{detail(dish())}</span>
+                      <span class="text-xs font-bold text-ink/60">{detail(dish())}</span>
                     </span>
-                    <CookCount count={dish().count} class="font-semibold" />
+                    <CookCount count={dish().count} />
                   </button>
                 </li>
               )}
@@ -149,7 +150,7 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
           <button
             type="button"
             disabled={busy()}
-            class="mt-2 flex min-h-12 w-full items-center gap-1 rounded-xl border border-dashed border-brand-500 bg-brand-50 px-3 text-left font-semibold text-brand-700"
+            class={[DASHED_ACTION, 'mt-2']}
             onClick={() => void place({ name: q() })}
           >
             <Icon name="plus" class="size-4" />「{q()}」を新しい料理として追加
@@ -157,31 +158,31 @@ function PlaceDish(props: { date: string; onDone: () => void }) {
         </Show>
       </section>
 
-      <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+      <Show when={error()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>
 
       <section aria-label="全部の料理">
-        <h3 class="mb-1 text-sm font-semibold text-stone-600">{searching() ? 'さがした料理' : '全部の料理'}</h3>
+        <h3 class={[LABEL, 'mb-1']}>{searching() ? 'さがした料理' : '全部の料理'}</h3>
         <div class="mb-2">
           <SortTabs value={sort()} onChange={setSort} />
         </div>
-        <Show when={matches().length > 0} fallback={<p class="py-2 text-sm text-stone-400">見つかりませんでした</p>}>
-          <ul class="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white" data-choices>
+        <Show when={matches().length > 0} fallback={<p class={[HINT, 'py-2']}>見つかりませんでした</p>}>
+          <ul class={LIST} data-choices>
             <For keyed={(item) => item.id} each={matches()}>
               {(dish) => (
                 <li>
                   <button
                     type="button"
                     disabled={busy()}
-                    class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left active:bg-stone-50"
+                    class="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left active:bg-wall"
                     onClick={() => void place({ dishId: dish().id })}
                     data-choice={dish().name}
                   >
                     <ChoiceThumb dish={dish()} class="size-10" />
                     <span class="min-w-0 flex-1">
-                      <span class="block truncate font-medium">
+                      <span class="block truncate font-black">
                         <DishName name={dish().name} url={dish().referenceUrl} />
                       </span>
-                      <span class="text-xs text-stone-500">{detail(dish())}</span>
+                      <span class="text-xs font-bold text-ink/60">{detail(dish())}</span>
                     </span>
                     <CookCount count={dish().count} />
                   </button>
@@ -202,7 +203,10 @@ function ChoiceThumb(props: { dish: DishSummary; class: string }) {
       fallback={
         <span
           aria-hidden="true"
-          class={['flex shrink-0 items-center justify-center rounded-lg bg-brand-50 font-semibold text-brand-700', props.class]}
+          class={[
+            'flex shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-ink/55 bg-wall font-display text-ink/55',
+            props.class,
+          ]}
         >
           {dishInitial(props.dish.name, props.dish.referenceUrl)}
         </span>
@@ -214,7 +218,7 @@ function ChoiceThumb(props: { dish: DishSummary; class: string }) {
           alt=""
           loading="lazy"
           data-choice-photo
-          class={['shrink-0 rounded-lg bg-stone-200 object-cover', props.class]}
+          class={['shrink-0 rounded-lg border-2 border-ink bg-wall object-cover', props.class]}
         />
       )}
     </Show>

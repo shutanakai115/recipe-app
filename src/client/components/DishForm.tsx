@@ -9,14 +9,13 @@ import { photoUrl } from '~/lib/photos'
 import { errorMessage, getDishes, importImage, importRecipe } from '../api'
 import { type ResizedPhoto, resizePhoto } from '../photo-upload'
 import { Boundary } from './Boundary'
+import { Button } from './Button'
 import { IngredientEditor } from './IngredientEditor'
 import { LinkBadge } from './LinkBadge'
+import { ERROR, FIELD, HINT, LABEL, NOTE } from './looks'
 import { PhotoPicker } from './Photo'
 import { ServingsStepper } from './Sheet'
 import { TagPicker } from './Tags'
-
-const inputClass =
-  'w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500'
 
 export type PhotoChange = FormPhotoChange<ResizedPhoto>
 
@@ -234,11 +233,11 @@ export function DishForm(props: {
   return (
     <form class="flex flex-col gap-5" onSubmit={submit}>
       <Show when={props.onClear}>
-        <div class="flex items-center justify-between gap-2 rounded-xl bg-brand-50 py-1 pl-3 pr-1 text-sm text-brand-700">
-          <span class="font-medium">前の続きです</span>
+        <div class={[NOTE, 'flex items-center justify-between gap-2 py-1 pr-1 pl-3']}>
+          <span>前の続きです</span>
           <button
             type="button"
-            class="min-h-11 rounded-lg px-3 font-semibold active:bg-brand-100"
+            class="min-h-11 rounded-full px-3 font-black active:bg-ink/10"
             onClick={() => props.onClear?.()}
           >
             クリア
@@ -247,21 +246,17 @@ export function DishForm(props: {
       </Show>
 
       <div class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">参考リンク</span>
-        <button
-          type="button"
-          class="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-brand-500 bg-brand-50 font-semibold text-brand-700 active:bg-brand-100"
-          onClick={() => void pasteLink()}
-        >
+        <span class={LABEL}>参考リンク</span>
+        <Button variant="accent" size="lg" class="mb-1" onClick={() => void pasteLink()}>
           {props.pasteLabel ?? 'コピーしたリンクを貼る'}
-        </button>
-        <Show when={pasteNote()}>{(note) => <p class="text-xs text-amber-800">{note()}</p>}</Show>
+        </Button>
+        <Show when={pasteNote()}>{(note) => <p class={[HINT, 'text-ink']}>{note()}</p>}</Show>
         <input
           type="url"
           inputmode="url"
           aria-label="参考リンク"
           placeholder="https://"
-          class={inputClass}
+          class={FIELD}
           value={url()}
           onInput={(e) => onUrlInput(e.currentTarget.value)}
         />
@@ -272,7 +267,7 @@ export function DishForm(props: {
             </div>
           )}
         </Show>
-        <Show when={linkError()}>{(message) => <p class="text-xs text-red-600">{message()}</p>}</Show>
+        <Show when={linkError()}>{(message) => <p class={[ERROR, 'text-xs']}>{message()}</p>}</Show>
         <Show when={props.onOpenRegistered && !saving() && linkUrl()}>
           {(link) => (
             <Errored fallback={null}>
@@ -283,14 +278,14 @@ export function DishForm(props: {
           )}
         </Show>
         <Show when={importing()}>
-          <p class="text-xs text-stone-500" role="status">
+          <p class={HINT} role="status">
             レシピを読んでいます…
           </p>
         </Show>
         <Show when={importNote()}>
           {(note) => (
             <p
-              class={['text-xs font-medium', note().filled ? 'text-emerald-700' : 'text-stone-500']}
+              class={['text-xs font-black', note().filled ? 'text-done' : 'text-ink/60']}
               role="status"
               data-imported
             >
@@ -301,32 +296,32 @@ export function DishForm(props: {
       </div>
 
       <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">料理名(リンクがあれば、あとでもよい)</span>
+        <span class={LABEL}>料理名(リンクがあれば、あとでもよい)</span>
         <input
           maxlength={100}
           placeholder="例: 回鍋肉"
-          class={inputClass}
+          class={FIELD}
           value={name()}
           onInput={(e) => setName(e.currentTarget.value)}
         />
       </label>
 
       <div class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">写真(レシピの一場面のスクショなど)</span>
+        <span class={LABEL}>写真(レシピの一場面のスクショなど)</span>
         <div class="flex items-center gap-3">
           <Show
             when={shownPhoto()}
             fallback={
               <span
                 aria-hidden="true"
-                class="flex size-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-stone-300 bg-white text-xs text-stone-400"
+                class="flex size-20 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-ink/45 bg-wall text-xs font-bold text-ink/50"
               >
                 写真なし
               </span>
             }
           >
             {(src) => (
-              <img src={src()} alt="料理の写真" class="size-20 shrink-0 rounded-xl bg-stone-200 object-cover" data-dish-form-photo />
+              <img src={src()} alt="料理の写真" class="size-20 shrink-0 rounded-xl border-2 border-ink bg-wall object-cover" data-dish-form-photo />
             )}
           </Show>
           <div class="flex flex-wrap items-center gap-x-1">
@@ -338,7 +333,7 @@ export function DishForm(props: {
             <Show when={shownPhoto() && !photoBusy()}>
               <button
                 type="button"
-                class="min-h-11 rounded-lg px-2 text-sm text-stone-500 active:bg-stone-100"
+                class="min-h-11 rounded-full px-2 text-sm font-black text-accent active:bg-accent/10"
                 onClick={removePhoto}
               >
                 写真を外す
@@ -353,7 +348,7 @@ export function DishForm(props: {
       </Boundary>
 
       <div class="flex items-center justify-between gap-2">
-        <span class="text-sm font-medium text-stone-600">何人分のレシピ</span>
+        <span class={LABEL}>何人分のレシピ</span>
         <ServingsStepper
           value={servings()}
           onChange={(value) => {
@@ -365,24 +360,20 @@ export function DishForm(props: {
       </div>
 
       <div class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">材料({servings()}人分。あとからでもよい)</span>
+        <span class={LABEL}>材料({servings()}人分。あとからでもよい)</span>
         <IngredientEditor rows={rows()} onChange={setRows} />
       </div>
 
       <label class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-stone-600">作り方</span>
-        <textarea rows={3} class={inputClass} value={memo()} onInput={(e) => setMemo(e.currentTarget.value)} />
+        <span class={LABEL}>作り方</span>
+        <textarea rows={3} class={FIELD} value={memo()} onInput={(e) => setMemo(e.currentTarget.value)} />
       </label>
 
-      <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+      <Show when={error()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>
 
-      <button
-        type="submit"
-        disabled={saving() || photoBusy() || (!name().trim() && !url().trim())}
-        class="min-h-12 rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300"
-      >
+      <Button type="submit" variant="primary" size="lg" disabled={saving() || photoBusy() || (!name().trim() && !url().trim())}>
         {saving() ? '保存中…' : props.submitLabel}
-      </button>
+      </Button>
     </form>
   )
 }
@@ -395,7 +386,7 @@ function RegisteredDishes(props: { link: string; name: string; onOpen: (id: stri
       {(dish) => (
         <a
           href={`/dishes/${encodeURIComponent(dish().id)}`}
-          class="text-xs font-medium text-amber-800 underline"
+          class="text-xs font-black text-accent underline"
           data-registered
           onClick={(event) => {
             event.preventDefault()

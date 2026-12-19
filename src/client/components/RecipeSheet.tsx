@@ -9,6 +9,7 @@ import { Boundary } from './Boundary'
 import { Icon } from './Icon'
 import { ReferenceLink } from './LinkBadge'
 import { LogReactions } from './LogReactions'
+import { HINT, LABEL, LIST, SUBLABEL, TEXT_ACTION } from './looks'
 import { Sheet } from './Sheet'
 
 export function RecipeSheet(props: { dishId: string; dishName: string; servings: number; onClose: () => void }) {
@@ -47,19 +48,19 @@ function Recipe(props: { dishId: string; servings: number }) {
           <img
             src={photoUrl(key(), 'thumb')}
             alt=""
-            class="aspect-[4/3] max-h-56 w-full rounded-xl bg-stone-200 object-cover"
+            class="aspect-[4/3] max-h-56 w-full rounded-[14px] border-[2.5px] border-ink bg-wall object-cover"
           />
         )}
       </Show>
 
       <Show when={impressions().length > 0}>
         <section data-impressions>
-          <h3 class="mb-1.5 text-sm font-semibold text-stone-600">前回までの感想</h3>
-          <ul class="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white">
+          <h3 class={[LABEL, 'mb-1.5']}>前回までの感想</h3>
+          <ul class={LIST}>
             <For keyed={(l) => l.id} each={visibleImpressions(impressions(), expanded())}>
               {(log) => (
                 <li class="px-3 py-2" data-impression={log().cookedOn}>
-                  <p class="text-xs font-semibold text-stone-500">{agoLabel(log().cookedOn, todayInJapan())}</p>
+                  <p class="text-xs font-black text-ink/60">{agoLabel(log().cookedOn, todayInJapan())}</p>
                   <LogReactions log={log()} members={me().members} tags={tags().tags} />
                 </li>
               )}
@@ -69,7 +70,7 @@ function Recipe(props: { dishId: string; servings: number }) {
             <button
               ref={(el) => (toggleButton = el)}
               type="button"
-              class="mt-1 min-h-11 rounded-lg px-1 text-sm font-semibold text-brand-600"
+              class={[TEXT_ACTION, 'mt-1']}
               onClick={toggle}
               data-impressions-toggle
             >
@@ -80,24 +81,24 @@ function Recipe(props: { dishId: string; servings: number }) {
       </Show>
 
       <section>
-        <h3 class="mb-1.5 text-sm font-semibold text-stone-600">
-          材料<span class="ml-2 text-xs font-normal text-stone-500">この予定の{props.servings}人分</span>
+        <h3 class={[LABEL, 'mb-1.5']}>
+          材料<span class={SUBLABEL}>この予定の{props.servings}人分</span>
         </h3>
         <Show
           when={scaled().length > 0}
-          fallback={<p class="text-sm text-stone-400">材料はまだありません</p>}
+          fallback={<p class={HINT}>材料はまだありません</p>}
         >
-          <ul class="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white" data-ingredients>
+          <ul class={LIST} data-ingredients>
             <For each={scaled()}>
               {(item) => (
                 <li class="flex items-baseline justify-between gap-3 px-3 py-2 text-sm">
-                  <span class="min-w-0 break-words">
+                  <span class="min-w-0 font-bold break-words">
                     {item.name}
                     <Show when={item.note}>
-                      <span class="ml-1 text-xs text-stone-500">({item.note})</span>
+                      <span class="ml-1 text-xs font-medium text-ink/60">({item.note})</span>
                     </Show>
                   </span>
-                  <span class="shrink-0 tabular-nums text-stone-600">{amountLabel(item.amount, item.unit)}</span>
+                  <span class="shrink-0 font-black tabular-nums text-ink/80">{amountLabel(item.amount, item.unit)}</span>
                 </li>
               )}
             </For>
@@ -107,7 +108,7 @@ function Recipe(props: { dishId: string; servings: number }) {
 
       <Show when={dish().memo}>
         <section>
-          <h3 class="mb-1.5 text-sm font-semibold text-stone-600">作り方</h3>
+          <h3 class={[LABEL, 'mb-1.5']}>作り方</h3>
           <p class="whitespace-pre-wrap text-sm">{dish().memo}</p>
         </section>
       </Show>
@@ -116,10 +117,10 @@ function Recipe(props: { dishId: string; servings: number }) {
 
       <a
         href={`/dishes/${encodeURIComponent(props.dishId)}`}
-        class="flex min-h-12 items-center justify-between rounded-xl border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-700 active:bg-stone-50"
+        class="flex min-h-12 items-center justify-between rounded-full border-[2.5px] border-ink bg-surface px-4 text-sm font-black text-ink active:brightness-95"
       >
         料理のページへ(編集・これまでの記録)
-        <Icon name="chevronRight" class="size-4 text-stone-400" />
+        <Icon name="chevronRight" class="size-4" />
       </a>
     </div>
   )

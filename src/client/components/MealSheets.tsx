@@ -10,19 +10,16 @@ import type { LogEntry, PlanEntry } from '~/worker/queries'
 import { client, errorMessage, getChoices, getMe, getMeal, getTags, send, showNotice } from '../api'
 import { type ResizedPhoto, resizePhoto, uploadLogPhoto } from '../photo-upload'
 import { Boundary } from './Boundary'
+import { Button } from './Button'
 import { Icon } from './Icon'
 import { DishName } from './LinkBadge'
 import { MoveDayPicker, firstMoveDay } from './MoveDayPicker'
 import { PhotoPicker, PhotoThumb } from './Photo'
+import { BOX, DASHED_ACTION, ERROR, LABEL, LIST, NOTE, TEXT_ACTION, toggleChip } from './looks'
 import { ReactionFields } from './ReactionSheet'
 import { Sheet } from './Sheet'
+import { TextInput } from './TextInput'
 
-const primary =
-  'min-h-12 rounded-xl bg-brand-600 font-semibold text-white active:bg-brand-700 disabled:bg-stone-300'
-const choice = (on: boolean) => [
-  'flex min-h-11 items-center gap-1 rounded-full border px-4 text-sm',
-  on ? 'border-brand-500 bg-brand-50 font-semibold text-brand-700' : 'border-stone-300 bg-white text-stone-600',
-]
 
 type DishRef = { dishId: string } | { name: string }
 
@@ -71,7 +68,7 @@ function PhotoSlot(props: { photos: ReturnType<typeof usePhotos>; key: string; d
   const photo = () => props.photos.photos()[props.key]
   return (
     <div class="flex items-center gap-2">
-      <Show when={photo()}>{(p) => <img src={p().preview} alt="" class="size-12 rounded-lg object-cover" />}</Show>
+      <Show when={photo()}>{(p) => <img src={p().preview} alt="" class="size-12 rounded-lg border-2 border-ink object-cover" />}</Show>
       <PhotoPicker
         label={props.photos.busy() === props.key ? '縮小しています…' : photo() ? '撮り直す' : '写真を撮る'}
         disabled={props.disabled || props.photos.busy() !== null}
@@ -80,7 +77,7 @@ function PhotoSlot(props: { photos: ReturnType<typeof usePhotos>; key: string; d
       <Show when={photo()}>
         <button
           type="button"
-          class="min-h-11 rounded-lg px-2 text-sm text-stone-500 active:bg-stone-100"
+          class="min-h-11 rounded-full px-2 text-sm font-bold text-ink/65 active:bg-ink/10"
           onClick={() => props.photos.drop(props.key)}
         >
           外す
@@ -110,38 +107,34 @@ function DishPicker(props: { date: string; exclude: string[]; onPick: (picked: P
   }
   return (
     <div class="flex flex-col gap-2" data-dish-picker>
-      <input
+      <TextInput
+        icon="search"
         type="search"
         aria-label="予定にない料理"
         placeholder="料理名でさがす・新しい名前"
         autocomplete="off"
-        class="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500"
         value={text()}
-        onInput={(e) => setText(e.currentTarget.value)}
+        onValueChange={(value) => setText(value)}
       />
       <Show when={q() && !known()}>
-        <section class="flex flex-col gap-2 rounded-xl border border-dashed border-brand-500 bg-brand-50 p-3" data-new-dish-choice>
-          <p class="text-sm font-semibold text-brand-800">「{q()}」は料理の一覧にありません</p>
-          <button
-            type="button"
-            class="flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-2 text-sm font-semibold text-white active:bg-brand-700"
-            onClick={() => done({ key: `name:${q()}`, ref: { name: q() }, label: q() })}
-          >
+        <section class={[NOTE, 'flex flex-col gap-2 border-dashed p-3']} data-new-dish-choice>
+          <p class="text-sm font-black">「{q()}」は料理の一覧にありません</p>
+          <Button variant="primary" onClick={() => done({ key: `name:${q()}`, ref: { name: q() }, label: q() })}>
             料理として追加する
-          </button>
+          </Button>
         </section>
       </Show>
       <Show when={matches().length > 0}>
-        <ul class="max-h-60 divide-y divide-stone-200 overflow-y-auto rounded-xl border border-stone-200 bg-white">
+        <ul class={[LIST, 'max-h-60 overflow-y-auto']}>
           <For keyed={(d) => d.id} each={matches()}>
             {(dish) => (
               <li>
                 <button
                   type="button"
-                  class="flex min-h-12 w-full items-center px-3 py-2 text-left active:bg-stone-50"
+                  class="flex min-h-12 w-full items-center px-3 py-2 text-left active:bg-wall"
                   onClick={() => done({ key: `dish:${dish().id}`, ref: { dishId: dish().id }, label: dishLabel(dish().name) })}
                 >
-                  <span class="min-w-0 truncate font-medium">
+                  <span class="min-w-0 truncate font-black">
                     <DishName name={dish().name} url={dish().referenceUrl} />
                   </span>
                 </button>
@@ -163,16 +156,16 @@ function AddedList(props: {
   return (
     <For keyed={(a) => a.key} each={props.added}>
       {(item) => (
-        <li class="flex flex-col gap-1 rounded-xl border border-stone-200 bg-white px-3 py-2" data-added-dish={item().label}>
+        <li class={[BOX, 'flex flex-col gap-1 px-3 py-2']} data-added-dish={item().label}>
           <div class="flex items-center justify-between gap-2">
-            <span class="min-w-0 font-semibold break-words">
+            <span class="min-w-0 font-black break-words">
               {item().label}
-              <span class="ml-2 text-xs font-normal text-stone-500">予定になかった料理</span>
+              <span class="ml-2 text-xs font-bold text-ink/60">予定になかった料理</span>
             </span>
             <button
               type="button"
               aria-label={`${item().label}を外す`}
-              class="flex size-11 shrink-0 items-center justify-center rounded-lg text-stone-500 active:bg-stone-100"
+              class="flex size-11 shrink-0 items-center justify-center rounded-full text-ink/65 active:bg-ink/10"
               onClick={() => props.onRemove(item().key)}
             >
               <Icon name="x" class="size-4" />
@@ -190,14 +183,14 @@ function CooksPicker(props: { cooks: string[]; onToggle: (id: string) => void })
   const activeMembers = createMemo(() => me().members.filter((m) => !m.archived))
   return (
     <fieldset class="flex flex-col gap-1">
-      <legend class="mb-1 text-sm font-medium text-stone-600">作った人</legend>
+      <legend class={[LABEL, 'mb-1']}>作った人</legend>
       <div class="flex flex-wrap gap-2">
         <For keyed={(m) => m.id} each={activeMembers()}>
           {(member) => (
             <button
               type="button"
               aria-pressed={props.cooks.includes(member().id) ? 'true' : 'false'}
-              class={choice(props.cooks.includes(member().id))}
+              class={toggleChip(props.cooks.includes(member().id))}
               onClick={() => props.onToggle(member().id)}
             >
               <Show when={props.cooks.includes(member().id)}>
@@ -295,11 +288,11 @@ function StartMealForm(props: {
   return (
     <form class="flex flex-col gap-4" onSubmit={submit} data-start-meal>
       <section class="flex flex-col gap-2" aria-label="作ったもの">
-        <h3 class="text-sm font-semibold text-stone-600">作ったものに印</h3>
+        <h3 class={LABEL}>作ったものに印</h3>
         <ul class="flex flex-col gap-2">
           <For keyed={(p) => p.id} each={props.plans}>
             {(plan) => (
-              <li class="flex flex-col gap-1 rounded-xl border border-stone-200 bg-white px-3 py-2" data-meal-plan={plan().id}>
+              <li class={[BOX, 'flex flex-col gap-1 px-3 py-2']} data-meal-plan={plan().id}>
                 <button
                   type="button"
                   aria-pressed={fateOf(plan().id) ? 'false' : 'true'}
@@ -308,15 +301,15 @@ function StartMealForm(props: {
                 >
                   <span
                     class={[
-                      'flex size-6 shrink-0 items-center justify-center rounded-md border',
-                      fateOf(plan().id) ? 'border-stone-300 bg-white' : 'border-brand-600 bg-brand-600 text-white',
+                      'flex size-6 shrink-0 items-center justify-center rounded-md border-2 border-ink',
+                      fateOf(plan().id) ? 'bg-surface' : 'bg-accent text-surface',
                     ]}
                   >
                     <Show when={!fateOf(plan().id)}>
                       <Icon name="check" class="size-4" />
                     </Show>
                   </span>
-                  <span class={['min-w-0 font-semibold break-words', fateOf(plan().id) ? 'text-stone-400 line-through' : '']}>
+                  <span class={['min-w-0 font-black break-words', fateOf(plan().id) ? 'text-ink/40 line-through' : '']}>
                     {dishLabel(plan().dishName)}
                   </span>
                 </button>
@@ -330,7 +323,7 @@ function StartMealForm(props: {
                         <button
                           type="button"
                           aria-pressed={fate().fate === 'move' ? 'true' : 'false'}
-                          class={choice(fate().fate === 'move')}
+                          class={toggleChip(fate().fate === 'move')}
                           onClick={() => setFate(plan().id, { fate: 'move', to: firstMoveDay(props.date, today) })}
                         >
                           別の日にずらす
@@ -338,7 +331,7 @@ function StartMealForm(props: {
                         <button
                           type="button"
                           aria-pressed={fate().fate === 'stop' ? 'true' : 'false'}
-                          class={choice(fate().fate === 'stop')}
+                          class={toggleChip(fate().fate === 'stop')}
                           onClick={() => setFate(plan().id, { fate: 'stop' })}
                         >
                           やめる
@@ -349,7 +342,7 @@ function StartMealForm(props: {
                           <>
                             <button
                               type="button"
-                              class="min-h-11 self-start rounded-lg px-1 text-sm font-semibold text-brand-600"
+                              class={[TEXT_ACTION, 'self-start']}
                               onClick={() => setChoosingDay(choosingDay() === plan().id ? null : plan().id)}
                             >
                               {formatDay(to())}にずらす(日を選ぶ)
@@ -382,11 +375,7 @@ function StartMealForm(props: {
         <Show
           when={adding()}
           fallback={
-            <button
-              type="button"
-              class="flex min-h-11 items-center gap-1 self-start rounded-lg px-1 text-sm font-semibold text-brand-600"
-              onClick={() => setAdding(true)}
-            >
+            <button type="button" class={[DASHED_ACTION, 'min-h-11']} onClick={() => setAdding(true)}>
               <Icon name="plus" class="size-4" />
               予定にないものを作った
             </button>
@@ -407,10 +396,10 @@ function StartMealForm(props: {
         <CooksPicker cooks={cooks()} onToggle={(id) => setCooks((prev) => toggleId(prev, id))} />
       </Show>
 
-      <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
-      <button type="submit" disabled={saving() || photos.busy() !== null} class={primary}>
+      <Show when={error()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>
+      <Button type="submit" variant="primary" size="lg" disabled={saving() || photos.busy() !== null}>
         {saving() ? '送っています…' : makesMeal() ? 'いただきます' : '作らなかった'}
-      </button>
+      </Button>
     </form>
   )
 }
@@ -468,10 +457,15 @@ export function AddDishesSheet(props: {
           <Show when={added().length > 0}>
             <CooksPicker cooks={cooks()} onToggle={(id) => setCooks((prev) => toggleId(prev, id))} />
           </Show>
-          <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
-          <button type="button" disabled={saving() || added().length === 0 || photos.busy() !== null} class={primary} onClick={() => void save()}>
+          <Show when={error()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>
+          <Button
+            variant="primary"
+            size="lg"
+            disabled={saving() || added().length === 0 || photos.busy() !== null}
+            onClick={() => void save()}
+          >
             {saving() ? '送っています…' : '足す'}
-          </button>
+          </Button>
         </div>
       </Boundary>
     </Sheet>
@@ -532,15 +526,15 @@ function FinishMealForm(props: { mealId: string; onDone: () => void }) {
 
   return (
     <form class="flex flex-col gap-4" onSubmit={submit} data-finish-meal>
-      <p class="text-sm text-stone-600">{self()?.name ?? 'あなた'}の分です。どれも空のまま送れます</p>
+      <p class="text-sm font-bold text-ink/70">{self()?.name ?? 'あなた'}の分です。どれも空のまま送れます</p>
       <For keyed={(l) => l.id} each={data().logs}>
         {(log) => (
-          <section class="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-3" data-finish-log={log().id}>
+          <section class={[BOX, 'flex flex-col gap-3 p-3']} data-finish-log={log().id}>
             <div class="flex items-center gap-3">
               <Show when={log().photoKey}>
-                {(key) => <PhotoThumb photoKey={key()} alt={dishLabel(log().dishName)} class="size-12 rounded-lg" />}
+                {(key) => <PhotoThumb photoKey={key()} alt={dishLabel(log().dishName)} class="size-12 rounded-lg border-2 border-ink" />}
               </Show>
-              <h3 class="min-w-0 font-semibold break-words">{dishLabel(log().dishName)}</h3>
+              <h3 class="min-w-0 font-display text-base break-words">{dishLabel(log().dishName)}</h3>
             </div>
             <ReactionFields
               who={self()?.name ?? 'あなた'}
@@ -553,10 +547,10 @@ function FinishMealForm(props: { mealId: string; onDone: () => void }) {
           </section>
         )}
       </For>
-      <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
-      <button type="submit" disabled={saving()} class={primary}>
+      <Show when={error()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>
+      <Button type="submit" variant="primary" size="lg" disabled={saving()}>
         {saving() ? '送っています…' : sent() ? 'ごちそうさまを直す' : 'ごちそうさま'}
-      </button>
+      </Button>
     </form>
   )
 }
