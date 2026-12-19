@@ -1,15 +1,22 @@
 import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { Show } from 'solid-js'
+import { Show, onSettled } from 'solid-js'
 import { TabBar } from './components/TabBar'
-import { notice, signedOut } from './api'
+import { doneNote, notice, signedOut } from './api'
 import { SignedOutPage } from './pages/SignedOut'
 import { rememberAppEntry } from './back'
 import { applyUpdate, needRefresh, online } from './pwa'
+import { RoomStage } from './room/Room'
+import { preloadRoom } from './room/motion'
+import { PageFrame } from './room/page-frame'
 
 export function Shell(props: { children: JSX.Element }) {
   const location = useLocation()
   rememberAppEntry()
+  onSettled(() => {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 500))
+    idle(preloadRoom)
+  })
   return (
     <>
       <Show when={location.pathname !== '/join'} fallback={props.children}>
@@ -25,8 +32,9 @@ export function Shell(props: { children: JSX.Element }) {
                   : 'オフラインです。前に開いたときの内容を出しています。記録や変更は送れません'}
               </p>
             </Show>
-            {props.children}
+            <PageFrame>{props.children}</PageFrame>
             <TabBar />
+            <RoomStage />
           </div>
         </Show>
       </Show>
@@ -35,6 +43,17 @@ export function Shell(props: { children: JSX.Element }) {
           <p
             role="alert"
             class="fixed inset-x-4 bottom-[calc(8rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-xl bg-red-700 px-4 py-3 text-sm text-white shadow-lg"
+          >
+            {message()}
+          </p>
+        )}
+      </Show>
+      <Show when={doneNote()}>
+        {(message) => (
+          <p
+            role="status"
+            class="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-xl border-2 border-ink bg-ink px-4 py-3 text-sm font-bold text-surface shadow-hard-sm"
+            data-done-note
           >
             {message()}
           </p>

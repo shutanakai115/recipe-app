@@ -13,7 +13,8 @@
 ## How to get to it (user POV)
 
 - タブ「料理」(`/dishes`)。
-- 下部の真ん中のボタン「料理を登録」は、今の画面の上に dialog「料理を登録」を開く(URL は変わらない)。一覧の見出しの横のリンク「料理」は `/dishes/new` に移る。
+- 料理を登録する入り口は、一覧の見出しの横のリンク「料理を登録」(見た目は「＋ 料理」)だけ。`/dishes/new` に移る。共有シートの `/record?url=` も `/dishes/new?url=` に着く。
+- 下部の真ん中のボタンは「献立に追加」で、登録ではない(`plan.md`)。そこで知らない名前を足すと、名前だけの料理ができて一覧に出る。詳しくはあとで料理のページの「編集」から足す。
 - 予定の「<料理名>のレシピを見る」で開くシートの「料理のページへ(編集・これまでの記録)」、買い物の料理名のリンク。
 
 ## Driving it with e2e MCP
@@ -24,7 +25,7 @@ Preconditions: seed 直後。料理は10件(麻婆豆腐・豚の生姜焼き・
 - **並べ替え**: `screen.getByRole('button', 'ご無沙汰').tap()`。「ご無沙汰」が `[pressed]` になり、作っていない回鍋肉(「未記録」)が最後に来る。URL に `sort=stale` が付く。
 - **検索**: `screen.getByRole('searchbox', '料理をさがす').fill('<語>')`。残る行は `observe` で確かめる。
 - **詳細**: 行のリンク(名前は料理名で始まる)を `screen.getByRole('link').filter({ hasText: '肉じゃが' }).tap()`。`/dishes/d_demo_04` に移る。
-- **登録**: `screen.getByRole('navigation').getByRole('button', '料理を登録').tap()` → `const d = screen.getByRole('dialog', '料理を登録')` → `d.getByRole('textbox', '料理名(リンクがあれば、あとでもよい)').fill('テスト丼')` → `d.getByRole('button', '主菜').tap()` → `d.getByRole('button', '登録する').tap()`。「「テスト丼」を登録しました」と作る日の選び方が出る。`getByRole('button', 'あとで').tap()` で `/dishes/<新しい id>` に移り、見出し「テスト丼」「この料理の予定」「作った記録」が出る。
+- **登録**: `screen.getByRole('main').getByRole('link', '料理を登録').tap()` で `/dishes/new` に移る → `const d = screen.getByRole('main')` → `d.getByRole('textbox', '料理名(リンクがあれば、あとでもよい)').fill('テスト丼')` → `d.getByRole('button', '主菜').tap()` → `d.getByRole('button', '登録する').tap()`。「「テスト丼」を登録しました」と作る日の選び方が出る。`getByRole('button', 'あとで').tap()` で `/dishes/<新しい id>` に移り、見出し「テスト丼」「この料理の予定」「作った記録」が出る。
 - **証拠**: 前と後のスクショと、`SELECT count(*) FROM dishes WHERE household_id = 'hh_demo'`(10 → 11)。2026-12-16 に通しで確かめた。
 
 ## Gotchas

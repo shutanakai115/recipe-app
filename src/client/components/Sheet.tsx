@@ -1,24 +1,34 @@
 import type { JSX } from '@solidjs/web'
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from '@ui-sdk/solid/drawer'
-import { createSignal, onSettled } from 'solid-js'
+import { createSignal, onSettled, untrack } from 'solid-js'
 import { Icon } from './Icon'
 
-export function Sheet(props: { title: string; onClose: () => void; children: JSX.Element }) {
-  const [open, setOpen] = createSignal(false)
+export function Sheet(props: { title: string; onClose: () => void; inRoom?: boolean; children: JSX.Element }) {
+  const inRoom = untrack(() => props.inRoom ?? false)
+  const [open, setOpen] = createSignal(inRoom)
 
   // A drawer that is open when it mounts skips its entrance animation.
   onSettled(() => {
+    if (inRoom) return
     const frame = requestAnimationFrame(() => setOpen(true))
     return () => cancelAnimationFrame(frame)
   })
 
   return (
-    <Drawer open={open()} onOpenChange={setOpen} onOpenChangeComplete={(isOpen) => isOpen || props.onClose()}>
+    <Drawer
+      open={open()}
+      onOpenChange={(next) => (next || !inRoom ? setOpen(next) : props.onClose())}
+      onOpenChangeComplete={(isOpen) => isOpen || props.onClose()}
+    >
       <DrawerBackdrop class="bg-ink/45" />
       {/* iOS keeps dvh at full height under the keyboard; the drawer sets --available-height to the room above it. */}
       <DrawerContent
         initialFocus="content"
-        class="mx-auto flex max-h-[min(88dvh,calc(var(--available-height,100dvh)-env(safe-area-inset-top)))] w-full max-w-xl flex-col overflow-hidden rounded-t-[22px] border-[2.5px] border-b-0 border-ink bg-surface text-ink outline-none"
+        class={[
+          'mx-auto flex max-h-[min(88dvh,calc(var(--available-height,100dvh)-env(safe-area-inset-top)))] w-full max-w-xl flex-col overflow-hidden rounded-t-[22px] border-[2.5px] border-b-0 border-ink bg-surface text-ink outline-none',
+          inRoom && 'h-[min(88dvh,calc(var(--available-height,100dvh)-env(safe-area-inset-top)))]',
+        ]}
+        data-room-sheet={inRoom ? '' : undefined}
       >
         <div aria-hidden="true" class="h-2 shrink-0 border-b-2 border-ink bg-accent" />
         <div aria-hidden="true" class="mx-auto mt-1.5 h-1.25 w-11 shrink-0 rounded-full bg-ink/35" />

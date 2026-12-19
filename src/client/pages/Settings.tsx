@@ -64,7 +64,22 @@ export function SettingsPage() {
   return (
     <main class="px-4 pt-4">
       <Title text="設定" />
-      <h1 class="mb-1 text-xl font-bold">設定</h1>
+      <header class="wood-counter relative -mx-4 -mt-4 mb-4 h-47 border-b-[3px] border-ink" data-room-reveal>
+        <h1 class="absolute top-5 left-4 font-display text-[26px] text-surface [paint-order:stroke_fill] [-webkit-text-stroke:2px_var(--color-ink)]">
+          設定
+        </h1>
+        <span
+          aria-hidden="true"
+          class="absolute top-41.75 right-5.75 h-2.25 w-25.5 rounded-[50%] bg-[radial-gradient(circle,rgb(42_29_21/0.45)_1px,transparent_1.4px)] bg-size-[4px_4px]"
+        />
+        <img
+          src="/room/phone.webp"
+          alt=""
+          draggable={false}
+          class="absolute top-5.5 right-4 h-37.5 w-29"
+          data-room-surface
+        />
+      </header>
       <Boundary>
         <p class="mb-4 text-sm text-stone-500">{me().household.name}</p>
         <Show when={self()}>{(member) => <YouSection member={member()} owner={isOwner(viewer())} />}</Show>

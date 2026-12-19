@@ -72,6 +72,14 @@ export function showNotice(message: string) {
   noticeTimer = setTimeout(() => setNotice(null), 5000)
 }
 
+export const [doneNote, setDoneNote] = createSignal<string | null>(null)
+let doneTimer: ReturnType<typeof setTimeout> | undefined
+export function showDone(message: string) {
+  setDoneNote(message)
+  clearTimeout(doneTimer)
+  doneTimer = setTimeout(() => setDoneNote(null), 3000)
+}
+
 const answers = new Map<string, unknown>()
 
 function remembered<A extends unknown[], T>(fn: (...args: A) => Promise<T>, name: string) {

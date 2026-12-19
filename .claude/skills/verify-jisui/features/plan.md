@@ -8,7 +8,8 @@
 - `plan-day`: 選んだ日の献立(時間ごとの region。時間の無い記録は「時間なし」)。予定ごとに「材料とレシピ」「人数を変える(今はN人分)」「時間を変える(今は<時間>)」「ずらす・やめる」。
 - `plan-meal-slot`: 「時間を変える」で group「時間」が開き、朝食・昼食・間食・夕食・夜食の5つのボタン(今の時間が `[pressed]`)と「やめる」が出る。押すとその場で変わる。
 - `plan-eat`: 「<時間>をいただきます」で記録する。記録のあとに「ごちそうさま」、「ごちそうさま：… ・ あとN人」、「料理を足す」が出る。
-- `plan-add`: 「献立に追加」で、その日に料理を置く。シートの時間は夕食から始まる。
+- `plan-add`: 予定の画面の「献立に追加」で、見ている日に料理を置く(その場でシートが開く)。シートの時間は夕食から始まる。
+- `plan-add-anywhere`: 下部の真ん中のボタン「献立に追加」。どのタブからでも押せ、部屋のカメラが調理台に寄って、まな板のカードが dialog「献立に追加」になる。上の group「作る日」は、予定から押したらそこで見ていた日、ほかの画面からなら今日が `[pressed]`。足すと status「「<料理名>」を<日>の<時間>に追加しました」が出て、カメラは元の家具に戻り、元の画面のまま(スクロールの位置も戻る)。閉じても同じように戻る。
 - `plan-yesterday`: region「前の日の食事」(今日を選んでいるときだけ)。「<昨日>の<夕食>はどうだった？」の「答える」と、「…のごちそうさまがまだです」の「ごちそうさま」。
 
 ## How to get to it (user POV)
@@ -24,7 +25,8 @@ Preconditions: seed 直後。今日には朝食(親子丼 1人分)と夕食(豚�
 - **週を動かす**: `screen.getByRole('button', '次の週').tap()`。見出し(`12/13(日)〜12/19(土)` の形)が7日進み、選んでいる日も7日進む。「月」で見出しは `2026年12月` の形になり、矢印は「前の月」「次の月」に変わる。押すたびに、次の見出しが出るのを `expect(screen.getByRole('heading', '<見出し>')).toBeVisible()` で待ってから次を押す(待たずに続けて押すと、選んでいる日が思わぬ月に飛んだ)。
 - **いただきます**: `screen.getByRole('button', '夕食をいただきます').tap()` で dialog「<M/D(曜)> 夕食をいただきます」が開く。region「作ったもの」に料理ごとの `[pressed]` のボタンがある。`dialog.getByRole('button', 'いただきます').last()` を押す(`last()` が無いと「夕食をいただきます」にも当たる)。dialog が閉じ、region「夕食」に「作った」のカード、「ごちそうさま」、「ごちそうさま：まだ誰も ・ あと3人」、「料理を足す」が出る。今日の gridcell は `… 今日 記録1件 予定1件` に、買い物のタブの品数も減る。
 - **時間を変える**: `screen.getByRole('button', '時間を変える(今は朝食)').tap()` → `screen.getByRole('group', '時間')` に5つのボタン。戻すなら `getByRole('button', 'やめる')`。
-- **献立に追加**: `screen.getByRole('button', '献立に追加').last().tap()` で dialog「<M/D(曜)>の献立に追加」が開く。閉じるのは `getByRole('button', '閉じる').last()`。
+- **献立に追加**: `screen.getByRole('main').getByRole('button', '献立に追加').tap()` で dialog「<M/D(曜)>の献立に追加」が開く。閉じるのは `getByRole('button', '閉じる').last()`。下部のボタンと名前が同じなので、`main` か `navigation` で絞る。
+- **下の＋から献立に追加**: `screen.getByRole('navigation').getByRole('button', '献立に追加').tap()` → 部屋の動き(約1.5秒)のあと `screen.getByRole('dialog', '献立に追加')` が出る。台本は `tests/add-to-plan.e2e.ts`。
 - **証拠**: 操作の前と後の献立の region のスクショ。D1 では `meals` に `meal = 'dinner'`・`eaten_on` が今日の行ができ、`meal_plans` の `p_demo_01` が `outcome = 'cooked'` で `cook_log_id` を持つ。2026-12-16 に通しで確かめた。
 
 ## Gotchas

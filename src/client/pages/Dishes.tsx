@@ -38,6 +38,37 @@ const chip = (selected: boolean) => [
   selected ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-stone-300 bg-white text-stone-600',
 ]
 
+const SPINE_COLORS = ['bg-accent', 'bg-highlight', 'bg-done', 'bg-surface', 'bg-counter']
+const SPINES = Array.from({ length: 22 }, (_, i) => ({
+  color: SPINE_COLORS[i % SPINE_COLORS.length],
+  wide: i % 2 === 1,
+  height: 60 + ((i * 7) % 24),
+  leaning: i === 9,
+}))
+
+function Spines() {
+  return (
+    <div
+      aria-hidden="true"
+      class="flex h-27 items-end gap-0.75 overflow-hidden border-b-8 border-shelf-board px-4 pt-6"
+    >
+      <For each={SPINES}>
+        {(spine) => (
+          <span
+            class={[
+              'shrink-0 rounded-[2px] border-2 border-ink',
+              spine.color,
+              spine.wide ? 'w-5' : 'w-3.75',
+              spine.leaning && 'origin-bottom -rotate-8',
+            ]}
+            style={{ height: `${spine.height}px` }}
+          />
+        )}
+      </For>
+    </div>
+  )
+}
+
 export function DishesPage() {
   const [params, setParams] = useSearchParams()
   const search = createMemo(() =>
@@ -96,16 +127,20 @@ export function DishesPage() {
   return (
     <main class="px-4 pt-4">
       <Title text="料理の一覧" />
-      <div class="mb-3 flex items-center justify-between">
-        <h1 class="text-xl font-bold">料理の一覧</h1>
-        <a
-          href="/dishes/new"
-          class="-mr-1 flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-brand-600 active:bg-brand-50"
-        >
-          <Icon name="plus" class="size-4" />
-          料理
-        </a>
-      </div>
+      <header class="-mx-4 -mt-4 mb-4 border-b-[3px] border-ink bg-shelf">
+        <Spines />
+        <div class="flex items-center justify-between px-4 py-1">
+          <h1 class="font-display text-[22px] text-surface [paint-order:stroke_fill] [-webkit-text-stroke:1.8px_var(--color-ink)]">
+            料理の一覧
+          </h1>
+          <a href="/dishes/new" aria-label="料理を登録" class="-mr-1 flex min-h-11 items-center px-1 active:brightness-95">
+            <span class="flex items-center gap-0.5 rounded-full border-2 border-ink bg-highlight px-2.5 py-0.5 text-xs font-black text-ink">
+              <Icon name="plus" class="size-3.5 [stroke-width:3]" />
+              料理
+            </span>
+          </a>
+        </div>
+      </header>
 
       <Boundary>
         <div class="mb-3">
