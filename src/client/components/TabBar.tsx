@@ -38,8 +38,7 @@ function Tab(props: { href: RoomTab; label: string; icon: IconName; paths: strin
   const location = useLocation()
   const navigate = useNavigate()
   const active = () => props.paths.some((p) => matches(location.pathname, p))
-  // A listener on the link runs before the router's document-level click handler
-  const panOnClick = (link: HTMLAnchorElement) =>
+  const panBeforeRouterSeesClick = (link: HTMLAnchorElement) =>
     link.addEventListener('click', (event) => {
       const from = roomTabOf(location.pathname)
       if (!from || from === props.href || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -50,7 +49,7 @@ function Tab(props: { href: RoomTab; label: string; icon: IconName; paths: strin
   return (
     <li>
       <a
-        ref={panOnClick}
+        ref={panBeforeRouterSeesClick}
         href={props.href}
         aria-current={active() ? 'page' : undefined}
         class="flex min-h-15 flex-col items-center gap-0.5 pt-2 pb-1 text-[10px] font-bold text-ink"
