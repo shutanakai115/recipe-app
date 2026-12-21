@@ -105,7 +105,7 @@ function Pager(props: { plans: PlanEntry[]; mealKey: string }) {
     const open = openedDish(cookingLog(), props.mealKey)
     return props.plans.find((p) => p.id === open)?.id ?? props.plans[0]!.id
   }
-  const indexOf = (planId: string) => Math.max(0, props.plans.findIndex((p) => p.id === planId))
+  const indexOf = (planId: string) => props.plans.findIndex((p) => p.id === planId)
   const open = (planId: string) => changeCookingLog((log) => openDish(log, props.mealKey, planId))
   const scrollTo = (planId: string, behavior: ScrollBehavior) =>
     scroller?.scrollTo({ left: indexOf(planId) * scroller.clientWidth, behavior })
