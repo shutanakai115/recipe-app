@@ -1,4 +1,4 @@
-import { useSearchParams } from '@solidjs/router'
+import { useNavigate, useSearchParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { type CalendarView, monthOf, parseHomeSearch, shiftMonth } from '~/lib/calendar'
 import { addDays, agoLabel, formatDay, localToday } from '~/lib/dates'
@@ -6,6 +6,7 @@ import { dishLabel } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
 import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import type { Tag } from '~/lib/tags'
+import { canStartCooking } from '~/lib/cooking'
 import { finishProgress, mealStatus, sameMeal } from '~/lib/meals'
 import type { LogEntry, MealEntry, Member, PlanEntry } from '~/worker/queries'
 import { client, errorMessage, getDays, getMe, getMealsToAsk, getTags, lastAnswer, send, showNotice } from '../api'
@@ -24,6 +25,7 @@ import { PlaceDishSheet } from '../components/PlaceDishSheet'
 import { PlanActions } from '../components/PlanRow'
 import { MyReactionSheet } from '../components/ReactionSheet'
 import { RecipeSheet } from '../components/RecipeSheet'
+import { cookHref } from './Cook'
 import { StudioScene } from '../components/Studio'
 import { vtName } from '../motion'
 
@@ -271,11 +273,24 @@ function MealFooter(props: {
   const progress = () => finishProgress(active().map((m) => m.id), props.meal?.finishedBy ?? [])
   const nameOf = (id: string) => props.members.find((m) => m.id === id)?.name ?? '?'
   const mine = () => props.meal?.finishedBy.includes(me().session.memberId) ?? false
+  const navigate = useNavigate()
+  const cooking = () => canStartCooking(props.day, props.meal !== null, props.plans.length, props.today)
   return (
     <>
-      <Show when={status() === 'open' && props.plans.length > 0}>
+      <Show when={cooking()}>
         <Button
           variant="primary"
+          size="lg"
+          class="mb-1 w-full"
+          onClick={() => navigate(cookHref(props.day, props.slot))}
+          data-start-cooking-button={props.label}
+        >
+          料理を始める
+        </Button>
+      </Show>
+      <Show when={status() === 'open' && props.plans.length > 0}>
+        <Button
+          variant={cooking() ? 'secondary' : 'primary'}
           size="lg"
           class="w-full"
           onClick={() => setSheet('start')}
