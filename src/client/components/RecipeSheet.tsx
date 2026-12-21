@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, todayInJapan } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
-import { amountLabel } from '~/lib/ingredients'
+import { type Ingredient, amountLabel } from '~/lib/ingredients'
 import { IMPRESSIONS_SHOWN, impressionLogs, scaleIngredients, visibleImpressions } from '~/lib/recipe'
 import { photoUrl } from '~/lib/photos'
 import { getDish, getMe, getTags } from '../api'
@@ -19,6 +19,28 @@ export function RecipeSheet(props: { dishId: string; dishName: string; servings:
         <Recipe dishId={props.dishId} servings={props.servings} />
       </Boundary>
     </Sheet>
+  )
+}
+
+export function IngredientList(props: { items: Ingredient[] }) {
+  return (
+    <Show when={props.items.length > 0} fallback={<p class={HINT}>材料はまだありません</p>}>
+      <ul class={LIST} data-ingredients>
+        <For each={props.items}>
+          {(item) => (
+            <li class="flex items-baseline justify-between gap-3 px-3 py-2 text-sm">
+              <span class="min-w-0 font-bold break-words">
+                {item.name}
+                <Show when={item.note}>
+                  <span class="ml-1 text-xs font-medium text-ink/60">({item.note})</span>
+                </Show>
+              </span>
+              <span class="shrink-0 font-black tabular-nums text-ink/80">{amountLabel(item.amount, item.unit)}</span>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
   )
 }
 
@@ -84,26 +106,7 @@ function Recipe(props: { dishId: string; servings: number }) {
         <h3 class={[LABEL, 'mb-1.5']}>
           材料<span class={SUBLABEL}>この予定の{props.servings}人分</span>
         </h3>
-        <Show
-          when={scaled().length > 0}
-          fallback={<p class={HINT}>材料はまだありません</p>}
-        >
-          <ul class={LIST} data-ingredients>
-            <For each={scaled()}>
-              {(item) => (
-                <li class="flex items-baseline justify-between gap-3 px-3 py-2 text-sm">
-                  <span class="min-w-0 font-bold break-words">
-                    {item.name}
-                    <Show when={item.note}>
-                      <span class="ml-1 text-xs font-medium text-ink/60">({item.note})</span>
-                    </Show>
-                  </span>
-                  <span class="shrink-0 font-black tabular-nums text-ink/80">{amountLabel(item.amount, item.unit)}</span>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
+        <IngredientList items={scaled()} />
       </section>
 
       <Show when={dish().memo}>
