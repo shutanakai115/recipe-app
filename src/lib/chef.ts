@@ -7,9 +7,6 @@ export type Random = () => number
 export const STAGES = ['baby', 'toddler', 'apprentice', 'cook', 'head'] as const
 export type Stage = (typeof STAGES)[number]
 
-export const LINEAGES = ['chuka', 'teishoku', 'bistro', 'patissier', 'spice', 'microwave', 'anything'] as const
-export type Lineage = (typeof LINEAGES)[number]
-
 export const TEMPERS = [
   'nightOwl',
   'earlyBird',
@@ -24,25 +21,70 @@ export const TEMPERS = [
 ] as const
 export type Temper = (typeof TEMPERS)[number]
 
-export const RARES = ['twins', 'giant', 'ghost', 'watcher'] as const
-export type Rare = (typeof RARES)[number]
+export const MOODS = ['lively', 'calm'] as const
+export type Mood = (typeof MOODS)[number]
+
+const MOOD_OF: Record<Temper, Mood> = {
+  curious: 'lively',
+  competitive: 'lively',
+  lively: 'lively',
+  earlyBird: 'lively',
+  glutton: 'lively',
+  mellow: 'calm',
+  craftsman: 'calm',
+  nightOwl: 'calm',
+  lazy: 'calm',
+  easygoing: 'calm',
+}
+
+export const WAYS = ['night', 'adventure', 'devoted', 'together'] as const
+export type Way = (typeof WAYS)[number]
+
+const SIGNAL_OF_WAY: Record<Way, Temper> = {
+  night: 'nightOwl',
+  adventure: 'curious',
+  devoted: 'craftsman',
+  together: 'lively',
+}
+
+export const HIDDEN = ['devotee', 'nightKing', 'wanderer', 'exploder', 'duo', 'watcher'] as const
+export type Hidden = (typeof HIDDEN)[number]
 
 export const OUTCOMES = ['burnt', 'plain', 'great'] as const
 export type Outcome = (typeof OUTCOMES)[number]
 
-export const BIRTH_PARTS = {
-  beard: ['none', 'toothbrush', 'kaiser', 'bushy'],
-  brow: ['thin', 'thick', 'unibrow'],
-  build: ['slim', 'regular', 'round'],
-  hair: ['bald', 'sidePart', 'bushy', 'pompadour'],
-} as const
-export type Birth = { [K in keyof typeof BIRTH_PARTS]: (typeof BIRTH_PARTS)[K][number] }
-
 export type CookedDish = { dishId: string; slot: MealSlot; memos: readonly TagKey[]; cooks: number }
 export type CookDay = { on: string; dishes: readonly CookedDish[] }
 
-export type Growth = { days: readonly CookDay[]; since: string; previous: Temper | null }
+export type Growth = { days: readonly CookDay[]; since: string; opens: number }
 export type Omen = { leaning: Temper | null; restless: boolean }
+
+type Path =
+  | { stage: 'baby' }
+  | { stage: 'toddler'; mood: Mood }
+  | { stage: 'apprentice'; mood: Mood; way: Way }
+  | { stage: 'cook' | 'head'; mood: Mood; way: Way }
+export type Chef = Path & { temper: Temper | null; hidden: Hidden | null; shiny: boolean }
+
+export type FormId =
+  | 'baby'
+  | `toddler-${Mood}`
+  | `apprentice-${Way}`
+  | `cook-${Way}-${Mood}`
+  | `head-${Way}-${Mood}`
+  | Hidden
+
+export const NEWBORN: Chef = { stage: 'baby', temper: null, hidden: null, shiny: false }
+
+const pairs = (stage: 'cook' | 'head') => WAYS.flatMap((w) => MOODS.map((m) => `${stage}-${w}-${m}` as const))
+export const FORMS: readonly FormId[] = [
+  'baby',
+  ...MOODS.map((m) => `toddler-${m}` as const),
+  ...WAYS.map((w) => `apprentice-${w}` as const),
+  ...pairs('cook'),
+  ...pairs('head'),
+  ...HIDDEN,
+]
 
 export const COOK_DAYS_PER_EVOLUTION = 6
 const LEANING_FROM_DAY = 3
@@ -53,8 +95,9 @@ const EVERYDAY_TEMPERS: readonly Temper[] = ['curious', 'craftsman']
 const PREVIOUS_WEIGHT = 3
 const MELLOW_GAP_DAYS = 3
 const GLUTTON_DISHES = 3
-const RARE_CHANCE = 0.03
-const RARE_CHANCE_ON_ANNIVERSARY = 0.06
+const WATCHER_OPENS = 60
+const WATCHER_SPAN_DAYS = 21
+const SHINY_CHANCE = 1 / 64
 const HAPPENING_CHANCE = 0.02
 const SKILL_STEP = 5
 const SKILL_MAX = 15
@@ -67,8 +110,6 @@ const ODDS: Record<Stage, Record<Outcome, number>> = {
   head: { burnt: 5, plain: 70, great: 25 },
 }
 
-const pickFrom = <T>(items: readonly T[], r: number): T => items[Math.floor(r * items.length)]!
-
 function pickWeighted<T extends string>(items: readonly T[], weights: Record<T, number>, r: number): T {
   let at = r * items.reduce((sum, item) => sum + weights[item], 0)
   return items.find((item) => {
@@ -77,22 +118,12 @@ function pickWeighted<T extends string>(items: readonly T[], weights: Record<T, 
   })!
 }
 
-export function birthOf(random: Random): Birth {
-  return {
-    beard: pickFrom(BIRTH_PARTS.beard, random()),
-    brow: pickFrom(BIRTH_PARTS.brow, random()),
-    build: pickFrom(BIRTH_PARTS.build, random()),
-    hair: pickFrom(BIRTH_PARTS.hair, random()),
-  }
-}
-
-export const parseLineage = (raw: unknown): Lineage => LINEAGES.find((l) => l === raw) ?? 'anything'
-
-export const nextStage = (stage: Stage): Stage | 'graduated' => STAGES[STAGES.indexOf(stage) + 1] ?? 'graduated'
+const dishesBefore = (day: CookDay, days: readonly CookDay[]) =>
+  new Set(days.filter((d) => d.on < day.on).flatMap((d) => d.dishes.map((dish) => dish.dishId)))
 
 function tempersShownBy(day: CookDay, days: readonly CookDay[]): Record<Temper, boolean> {
   const earlier = days.filter((d) => d.on < day.on)
-  const seen = new Set(earlier.flatMap((d) => d.dishes.map((dish) => dish.dishId)))
+  const seen = dishesBefore(day, days)
   const has = (shows: (dish: CookedDish) => boolean) => day.dishes.some(shows)
   return {
     nightOwl: has((d) => d.slot === 'late'),
@@ -114,30 +145,93 @@ export const cookDaysOfStage = (growth: Growth) => daysOfStage(growth).length
 
 export const evolutionDue = (growth: Growth) => cookDaysOfStage(growth) >= COOK_DAYS_PER_EVOLUTION
 
-export function temperWeights(growth: Growth): Record<Temper, number> {
+function signalWeight(growth: Growth): (t: Temper) => number {
   const shown = daysOfStage(growth).map((day) => tempersShownBy(day, growth.days))
   const step = (t: Temper) => (EVERYDAY_TEMPERS.includes(t) ? EVERYDAY_SIGNAL_WEIGHT : SIGNAL_WEIGHT)
-  const weightOf = (t: Temper) =>
-    1 + step(t) * shown.filter((s) => s[t]).length + (growth.previous === t ? PREVIOUS_WEIGHT : 0)
-  return Object.fromEntries(TEMPERS.map((t) => [t, weightOf(t)])) as Record<Temper, number>
+  return (t) => 1 + step(t) * shown.filter((s) => s[t]).length
+}
+
+export function temperWeights(growth: Growth, previous: Temper | null): Record<Temper, number> {
+  const weightOf = signalWeight(growth)
+  const entries = TEMPERS.map((t) => [t, weightOf(t) + (previous === t ? PREVIOUS_WEIGHT : 0)])
+  return Object.fromEntries(entries) as Record<Temper, number>
 }
 
 export const rollTemper = (weights: Record<Temper, number>, r: number): Temper => pickWeighted(TEMPERS, weights, r)
 
-export function omenOf(growth: Growth): Omen {
+export function wayWeights(growth: Growth): Record<Way, number> {
+  const weightOf = signalWeight(growth)
+  return Object.fromEntries(WAYS.map((w) => [w, weightOf(SIGNAL_OF_WAY[w])])) as Record<Way, number>
+}
+
+export const rollWay = (weights: Record<Way, number>, r: number): Way => pickWeighted(WAYS, weights, r)
+
+export function hiddenOf(growth: Growth): Hidden | null {
+  const days = daysOfStage(growth)
+  if (days.length === 0) return null
+  const dishes = days.flatMap((d) => d.dishes)
+  const span = Math.max(...days.map((d) => daysBetween(growth.since, d.on)))
+  const failedDays = days.filter((d) => d.dishes.some((dish) => dish.memos.includes('failed'))).length
+  const met: Record<Hidden, boolean> = {
+    devotee: new Set(dishes.map((d) => d.dishId)).size === 1,
+    nightKing: dishes.every((d) => d.slot === 'late'),
+    wanderer: days.every((day) => {
+      const seen = dishesBefore(day, growth.days)
+      return day.dishes.every((d) => !seen.has(d.dishId))
+    }),
+    exploder: failedDays * 2 >= days.length,
+    duo: dishes.every((d) => d.cooks >= 2),
+    watcher: growth.opens >= WATCHER_OPENS && span >= WATCHER_SPAN_DAYS,
+  }
+  return HIDDEN.find((h) => met[h]) ?? null
+}
+
+function grow(chef: Chef, temper: Temper, growth: Growth, random: Random): Path | 'graduated' {
+  switch (chef.stage) {
+    case 'baby':
+      return { stage: 'toddler', mood: MOOD_OF[temper] }
+    case 'toddler':
+      return { stage: 'apprentice', mood: chef.mood, way: rollWay(wayWeights(growth), random()) }
+    case 'apprentice':
+      return { stage: 'cook', mood: MOOD_OF[temper], way: chef.way }
+    case 'cook':
+      return { stage: 'head', mood: chef.mood, way: chef.way }
+    case 'head':
+      return 'graduated'
+  }
+}
+
+export function evolve(chef: Chef, growth: Growth, random: Random): Chef | 'graduated' {
+  const temper = rollTemper(temperWeights(growth, chef.temper), random())
+  const path = grow(chef, temper, growth, random)
+  if (path === 'graduated') return path
+  return { ...path, temper, hidden: hiddenOf(growth), shiny: random() < SHINY_CHANCE }
+}
+
+export function formOf(chef: Chef): FormId {
+  if (chef.hidden !== null) return chef.hidden
+  switch (chef.stage) {
+    case 'baby':
+      return 'baby'
+    case 'toddler':
+      return `toddler-${chef.mood}`
+    case 'apprentice':
+      return `apprentice-${chef.way}`
+    case 'cook':
+    case 'head':
+      return `${chef.stage}-${chef.way}-${chef.mood}`
+  }
+}
+
+export function omenOf(growth: Growth, previous: Temper | null): Omen {
   const count = cookDaysOfStage(growth)
-  const weights = temperWeights(growth)
+  const weights = temperWeights(growth, previous)
   const top = Math.max(...TEMPERS.map((t) => weights[t]))
   const leaders = TEMPERS.filter((t) => weights[t] === top)
   return {
     leaning: count >= LEANING_FROM_DAY && leaders.length === 1 ? leaders[0]! : null,
     restless: count >= RESTLESS_FROM_DAY,
   }
-}
-
-export function rollRare(random: Random, anniversary: boolean): Rare | null {
-  const chance = anniversary ? RARE_CHANCE_ON_ANNIVERSARY : RARE_CHANCE
-  return random() < chance ? pickFrom(RARES, random()) : null
 }
 
 export function outcomeOdds(stage: Stage, timesBefore: number): Record<Outcome, number> {
