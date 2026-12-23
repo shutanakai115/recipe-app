@@ -1,13 +1,14 @@
 import { createSignal } from 'solid-js'
 import { type RoomMove, type Visit, launchMove, pullMove, roomMove, visitMove } from '~/lib/room-moves'
 import { reducedMotion } from '../motion'
+import { type ChefShow, preloadChef } from './Chef'
 import { ROOM_ASSETS, type Rect, type RoomTab, stopOf } from './scene'
 
 export type RoomMotion =
   | { kind: 'launch'; move: RoomMove; from: null; to: RoomTab }
   | { kind: 'move'; move: RoomMove; from: RoomTab; to: RoomTab; go: () => void }
   | { kind: 'visit'; visit: Visit; from: RoomTab; to: RoomTab; day: string }
-  | { kind: 'rest'; pull: RoomMove | null; from: RoomTab | null }
+  | { kind: 'rest'; pull: RoomMove | null; from: RoomTab | null; show: ChefShow | null }
 
 const [motion, setMotion] = createSignal<RoomMotion | null>(null)
 export { motion as roomMotion }
@@ -19,10 +20,10 @@ export const endRoomMotion = () => {
   setMotion(null)
 }
 
-export function pullToRoom(from: RoomTab | undefined) {
+export function pullToRoom(from: RoomTab | undefined, show: ChefShow | null = null) {
   if (motion()) return
   const a = from && stopOf(from)
-  setMotion({ kind: 'rest', pull: a ? pullMove(a, reducedMotion()) : null, from: from ?? null })
+  setMotion({ kind: 'rest', pull: a ? pullMove(a, reducedMotion()) : null, from: from ?? null, show })
 }
 
 export const waitForPick = () => new Promise<RoomTab>((resolve) => setPick(() => resolve))
@@ -92,4 +93,5 @@ export function closePlacing() {
 
 export function preloadRoom() {
   for (const src of ROOM_ASSETS) new Image().src = src
+  preloadChef()
 }

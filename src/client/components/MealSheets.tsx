@@ -1,4 +1,4 @@
-import { revalidate } from '@solidjs/router'
+import { revalidate, useLocation } from '@solidjs/router'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 import { formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
@@ -7,7 +7,9 @@ import type { PlanFate } from '~/lib/meals'
 import { type ReactionChoice, splitReaction } from '~/lib/reactions'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
 import type { LogEntry, PlanEntry } from '~/worker/queries'
-import { client, errorMessage, getChoices, getMe, getMeal, getTags, send, showNotice } from '../api'
+import { client, errorMessage, getChef, getChoices, getMe, getMeal, getTags, send, showNotice } from '../api'
+import { chefShowOf } from '../room/Chef'
+import { pullToRoom } from '../room/motion'
 import { type ResizedPhoto, resizePhoto, uploadLogPhoto } from '../photo-upload'
 import { Boundary } from './Boundary'
 import { Button } from './Button'
@@ -18,6 +20,7 @@ import { PhotoPicker, PhotoThumb } from './Photo'
 import { BOX, DASHED_ACTION, ERROR, LABEL, LIST, NOTE, TEXT_ACTION, toggleChip } from './looks'
 import { ReactionFields } from './ReactionSheet'
 import { Sheet } from './Sheet'
+import { roomTabOf } from './TabBar'
 import { TextInput } from './TextInput'
 
 
@@ -504,20 +507,27 @@ function FinishMealForm(props: { mealId: string; onDone: () => void }) {
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
   const sent = () => data().meal.finishedBy.includes(myId())
+  const location = useLocation()
+  const chefBefore = getChef().catch(() => null)
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     if (saving()) return
     setSaving(true)
     setError(null)
+    const first = !sent()
+    const logs = data().logs
+    const dish = logs.length === 1 ? dishLabel(logs[0]!.dishName) : null
     try {
-      await send(() =>
+      const { chef } = await send(() =>
         client.api.meals[':id'].finish.$put({
           param: { id: props.mealId },
-          json: { items: data().logs.map((log) => ({ logId: log.id, ...draftOf(log) })) },
+          json: { items: logs.map((log) => ({ logId: log.id, ...draftOf(log) })) },
         }),
       )
+      const from = roomTabOf(location.pathname)
       props.onDone()
+      if (chef && first) pullToRoom(from, chefShowOf(chef, (await chefBefore)?.form ?? null, dish))
     } catch (e) {
       setError(errorMessage(e))
       setSaving(false)
