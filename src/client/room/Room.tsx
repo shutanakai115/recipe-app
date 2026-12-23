@@ -474,10 +474,14 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     return box ? { x: box.left, y: box.top, w: box.width, h: box.height } : { x: 0, y: 0, w: 0, h: 0 }
   }
 
+  const firstFrame = (move: RoomMove, a: Side | null, b: Side | null, stage: Stage) => {
+    const first = move.phases[0]!
+    return frameAt(first.kind, 0, first.ms, a, b, stage)
+  }
+
   const playMove = (move: RoomMove, a: Side | null, b: Side | null, stage: Stage, go = () => {}) => {
     skipping = false
-    const first = move.phases[0]!
-    paint(frameAt(first.kind, 0, first.ms, a, b, stage), stage)
+    paint(firstFrame(move, a, b, stage), stage)
     return run(
       move,
       (kind, u, ms) => paint(frameAt(kind, u, ms, a, b, stage), stage),
@@ -493,11 +497,6 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     if (!(await ready(root!, READY_BUDGET[motion.kind])) || ended) return false
     parts.back!.style.visibility = 'visible'
     return true
-  }
-
-  const firstFrame = (move: RoomMove, a: Side | null, b: Side | null, stage: Stage) => {
-    const first = move.phases[0]!
-    return frameAt(first.kind, 0, first.ms, a, b, stage)
   }
 
   const placeAtCounter = async (stage: Stage, zoomed: boolean, day: string) => {
