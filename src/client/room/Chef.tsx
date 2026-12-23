@@ -99,7 +99,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
   const floor = floorOf(room)
   const [sprite, setSprite] = createSignal<Sprite | null>(null)
   const [name, setName] = createSignal('')
-  const [card, setCard] = createSignal<{ head: string; sub: string | null; outcome: Outcome | 'grown' } | null>(null)
+  const [card, setCard] = createSignal<{ dish?: string | null; head: string; sub: string | null; outcome: Outcome | 'grown' } | null>(null)
   const [bubble, setBubble] = createSignal<string | null>(null)
   const [glowing, setGlowing] = createSignal(false)
   let shown: Sprite | null = null
@@ -191,7 +191,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
   const enterBeat = (s: ChefShow, kind: Beat['kind']) => {
     setBubble(kind === 'cook' ? 'じゅう…' : null)
     setGlowing(kind === 'glow')
-    if (kind === 'taste') setCard({ ...OUTCOME_TEXT[s.outcome], head: dishLine(s), outcome: s.outcome })
+    if (kind === 'taste') setCard({ ...OUTCOME_TEXT[s.outcome], dish: s.dish, outcome: s.outcome })
     else if (kind === 'reveal') {
       if (shown !== s.after) show(s.after)
       setCard({ head: GROWN_TEXT[s.growing!], sub: null, outcome: 'grown' })
@@ -325,6 +325,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
                 style={{ left: `${floor.counter.x}px`, top: `${floor.counter.y - HEIGHT[current()] * u - 14 * u}px` }}
                 data-chef-card={c().outcome}
               >
+                <Show when={c().dish}>{(dish) => <p class="mb-0.5 text-xs font-bold">{dish()}</p>}</Show>
                 <p class="font-display text-base leading-tight">{c().head}</p>
                 <Show when={c().sub}>{(sub) => <p class="mt-0.5 text-xs font-bold">{sub()}</p>}</Show>
               </div>
@@ -335,5 +336,3 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
     </Show>
   )
 }
-
-const dishLine = (s: ChefShow) => (s.dish ? `${s.dish}、${OUTCOME_TEXT[s.outcome].head}` : OUTCOME_TEXT[s.outcome].head)
