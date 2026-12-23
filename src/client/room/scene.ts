@@ -8,7 +8,9 @@ type Asset = { src: string; size: [number, number] }
 type FloorObject = Asset & {
   id: string
   tab: RoomTab
+  label: string
   row: 'back' | 'front'
+  center?: number
   height: { ofRoom: number; ofColumn: number }
   entry: { surface: Surface; rect: Rect; pin?: { rect: Rect; behind: string; edge: { y: number; h: number } } }
   lamp?: { cx: number; cy: number; r: number }
@@ -18,38 +20,45 @@ export const FLOOR_OBJECTS: FloorObject[] = [
   {
     id: 'tv',
     tab: '/',
+    label: 'テレビ(予定)',
     src: '/room/tv.webp',
     size: [882, 1154],
     row: 'front',
-    height: { ofRoom: 0.21, ofColumn: 1.9 },
+    height: { ofRoom: 0.25, ofColumn: 2.6 },
     entry: { surface: 'screen', rect: { x: 65, y: 375, w: 502, h: 413 } },
     lamp: { cx: 355, cy: 880, r: 50 },
   },
   {
     id: 'shelf',
     tab: '/dishes',
+    label: '本棚(料理)',
     src: '/room/shelf.webp',
     size: [531, 1181],
     row: 'back',
-    height: { ofRoom: 0.39, ofColumn: 4 },
+    center: 0.18,
+    height: { ofRoom: 0.32, ofColumn: 4 },
     entry: { surface: 'book', rect: { x: 207, y: 332, w: 70, h: 132 } },
   },
   {
     id: 'counter',
     tab: 'place',
+    label: '調理台(献立に追加)',
     src: '/room/counter.webp',
     size: [646, 1123],
-    row: 'front',
-    height: { ofRoom: 0.28, ofColumn: 3 },
+    row: 'back',
+    center: 0.5,
+    height: { ofRoom: 0.27, ofColumn: 3 },
     entry: { surface: 'board', rect: { x: 100, y: 446, w: 196, h: 160 } },
   },
   {
     id: 'fridge',
     tab: '/shopping',
+    label: '冷蔵庫(買い物)',
     src: '/room/fridge.webp',
     size: [540, 1182],
     row: 'back',
-    height: { ofRoom: 0.41, ofColumn: 4 },
+    center: 0.83,
+    height: { ofRoom: 0.34, ofColumn: 4 },
     entry: {
       surface: 'memo',
       rect: { x: 232, y: 119, w: 154, h: 157 },
@@ -59,10 +68,11 @@ export const FLOOR_OBJECTS: FloorObject[] = [
   {
     id: 'phone',
     tab: '/settings',
+    label: '電話(設定)',
     src: '/room/phone.webp',
     size: [809, 1047],
     row: 'front',
-    height: { ofRoom: 0.21, ofColumn: 1.9 },
+    height: { ofRoom: 0.25, ofColumn: 2.6 },
     entry: { surface: 'phone', rect: { x: 0, y: 0, w: 809, h: 1047 } },
   },
 ]
@@ -85,8 +95,8 @@ const CLOCK: WallObject = { id: 'clock', src: '/room/clock.webp', size: [1113, 1
 
 export const ROOM_ASSETS = [...FLOOR_OBJECTS, WINDOW, CLOCK].map((o) => o.src)
 
-const WALL_LINE = 0.655
-const BACK_FEET = 0.035
+const WALL_LINE = 0.5
+const BACK_FEET = 0.03
 const FRONT_FEET = 0.955
 const SIDE_MARGIN = 0.04
 
@@ -116,7 +126,7 @@ export function layoutRoom(view: {
   const wallY = room * WALL_LINE
   const feet = { back: wallY + room * BACK_FEET, front: room * FRONT_FEET }
   const floor = FLOOR_OBJECTS.flatMap((object, i) => {
-    const cx = view.tabCenters[i]
+    const cx = object.center === undefined ? view.tabCenters[i] : left + view.tabsWidth * object.center
     if (cx === undefined) return []
     const h = Math.min(object.height.ofRoom * room, object.height.ofColumn * column)
     const w = (h * object.size[0]) / object.size[1]
@@ -124,9 +134,11 @@ export function layoutRoom(view: {
     return [{ id: object.id, object, x, y: feet[object.row] - h, w, h }]
   }).sort((a, b) => Number(a.object.row === 'front') - Number(b.object.row === 'front'))
   const top = Math.min(wallY, ...floor.filter((o) => o.object.row === 'back').map((o) => o.y))
-  const windowH = top * 0.5
+  const counter = floor.find((o) => o.id === 'counter')!
+  const fridge = floor.find((o) => o.id === 'fridge')!
+  const windowH = Math.min(room * 0.164, counter.y - room * 0.095)
   const windowW = (windowH * WINDOW.size[0]) / WINDOW.size[1]
-  const clockW = top * 0.2
+  const clockW = room * 0.064
   const unit = view.tabsWidth / 390
   return {
     unit,
@@ -138,16 +150,16 @@ export function layoutRoom(view: {
       {
         id: WINDOW.id,
         object: WINDOW,
-        x: left + view.tabsWidth * 0.42 - windowW / 2,
-        y: top * 0.92 - windowH,
+        x: counter.x + counter.w / 2 - windowW / 2,
+        y: counter.y - room * 0.01 - windowH,
         w: windowW,
         h: windowH,
       },
       {
         id: CLOCK.id,
         object: CLOCK,
-        x: left + view.tabsWidth * 0.84 - clockW / 2,
-        y: top * 0.55 - clockW / 2,
+        x: fridge.x + fridge.w / 2 - clockW / 2,
+        y: fridge.y - room * 0.028 - clockW,
         w: clockW,
         h: clockW,
       },

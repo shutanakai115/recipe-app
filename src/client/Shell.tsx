@@ -6,6 +6,7 @@ import { doneNote, notice, signedOut } from './api'
 import { SignedOutPage } from './pages/SignedOut'
 import { rememberAppEntry } from './back'
 import { applyUpdate, needRefresh, online } from './pwa'
+import { ChefButton } from './room/ChefButton'
 import { RoomStage } from './room/Room'
 import { preloadRoom } from './room/motion'
 import { PageFrame } from './room/page-frame'
@@ -34,6 +35,7 @@ export function Shell(props: { children: JSX.Element }) {
             </Show>
             <PageFrame>{props.children}</PageFrame>
             <TabBar />
+            <ChefButton />
             <RoomStage />
           </div>
         </Show>
