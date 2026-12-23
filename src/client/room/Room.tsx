@@ -319,6 +319,16 @@ type Parts = {
 const SHEET_RADIUS = 22
 const SHEET_STRIPE = 8
 
+const SHOW_ZOOM = { in: 700, out: 600, fill: 0.95 }
+
+function showFocus(room: RoomLayout): Rect {
+  const counter = room.floor.find((o) => o.id === 'counter')!
+  const u = room.unit
+  const top = counter.y - 30 * u
+  const bottom = counter.y + counter.h + 34 * u
+  return { x: counter.x - counter.w * 0.2, y: top, w: counter.w * 1.4, h: bottom - top }
+}
+
 const ROOM_FRAME: Frame = { camera: ROOM_CAMERA, side: null, open: 1, grow: 1, scrolled: 0 }
 
 function RoomOverlay(props: { motion: RoomMotion }) {
@@ -519,13 +529,33 @@ function RoomOverlay(props: { motion: RoomMotion }) {
       setCue({ show: chefShow, skipped: () => skippingShow || ended, done: resolve })
     })
 
+  const closeUp = (playing: Promise<void>, stage: Stage, near: Camera) =>
+    new Promise<void>((resolve) => {
+      if (reducedMotion()) return void playing.then(resolve)
+      const start = performance.now()
+      let outAt: number | null = null
+      let reached = 0
+      void playing.then(() => {
+        outAt = performance.now()
+      })
+      const tick = (now: number) => {
+        if (ended) return resolve()
+        const k = outAt === null ? ease(span(now - start, 0, SHOW_ZOOM.in)) : reached * (1 - ease(span(now - outAt, 0, SHOW_ZOOM.out)))
+        if (outAt === null) reached = k
+        paint({ ...ROOM_FRAME, camera: zoomBetween(ROOM_CAMERA, near, k) }, stage)
+        if (outAt !== null && now - outAt >= SHOW_ZOOM.out) return resolve()
+        frame = requestAnimationFrame(tick)
+      }
+      frame = requestAnimationFrame(tick)
+    })
+
   const rest = async (room: RoomLayout, stage: Stage, from: Side | null, pull: RoomMove | null, chefShow: ChefShow | null) => {
     const leaving = pull !== null && from !== null
     if (!(await show(leaving ? firstFrame(pull, from, null, stage) : ROOM_FRAME, stage))) return finish(true)
     if (leaving) await playMove(pull, from, null, stage)
     if (chefShow && !ended) {
       paint(ROOM_FRAME, stage)
-      await playShow(chefShow)
+      await closeUp(playShow(chefShow), stage, framing(showFocus(room), SHOW_ZOOM.fill, stage.area))
     }
     const counter = sideOf(room, 'place')!
     while (!ended) {
