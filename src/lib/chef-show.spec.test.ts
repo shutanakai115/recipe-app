@@ -1,24 +1,29 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { FORMS, OUTCOMES } from './chef'
-import { type Growing, REACTIONS, cookShow, reactionOf, spriteOf } from './chef-show'
+import { type Growing, REACTIONS, cookShow, drawsMeal, reactionOf, spriteOf } from './chef-show'
 
 const total = (outcome: (typeof OUTCOMES)[number], growing: Growing = null) =>
   cookShow(outcome, growing).reduce((sum, beat) => sum + beat.ms, 0)
 const kinds = (outcome: (typeof OUTCOMES)[number], growing: Growing = null) => cookShow(outcome, growing).map((b) => b.kind)
 
 describe('振る舞い(B)', () => {
-  test('B-001: ごちそうさまのあとの演出は、焦げとふつうは3秒、大成功は6秒', () => {
-    expect(total('burnt')).toBe(3000)
-    expect(total('plain')).toBe(3000)
-    expect(total('great')).toBe(6000)
+  test('B-001: ごちそうさまのあとの演出は、焦げとふつうは6.3秒、大成功は8.8秒', () => {
+    expect(total('burnt')).toBe(6300)
+    expect(total('plain')).toBe(6300)
+    expect(total('great')).toBe(8800)
   })
 
-  test('B-002: シェフは調理台まで歩いて作り、それから出来を見せる', () => {
-    for (const outcome of OUTCOMES) expect(kinds(outcome).slice(0, 3)).toEqual(['walk', 'cook', 'taste'])
+  test('B-002: シェフは調理台まで歩いて2秒作り、皿を出して1.5秒食べてから、出来を見せる', () => {
+    for (const outcome of OUTCOMES) {
+      expect(kinds(outcome).slice(0, 5)).toEqual(['walk', 'cook', 'serve', 'eat', 'verdict'])
+      const [, cook, , eat] = cookShow(outcome, null)
+      expect(cook!.ms).toBe(2000)
+      expect(eat!.ms).toBe(1500)
+    }
   })
 
-  test('B-003: ふつうと大成功は、出来を見せたあとに喜ぶ。焦げは喜ばずに食べきる', () => {
+  test('B-003: ふつうと大成功は、出来を見せたあとに喜ぶ。焦げは喜ばずに立っている', () => {
     expect(kinds('plain').at(-1)).toBe('cheer')
     expect(kinds('great').at(-1)).toBe('cheer')
     expect(kinds('burnt')).not.toContain('cheer')
@@ -45,6 +50,11 @@ describe('振る舞い(B)', () => {
     expect(reactionOf(() => 0)).toBe('hop')
     expect(reactionOf(() => 0.5)).toBe('turn')
     expect(reactionOf(() => 0.999)).toBe('say')
+  })
+
+  test('B-007: 作る・食べるの絵があるのは料理人の姿だけ。ほかの姿は待つ姿のまま、調理台のフライパンと皿で見せる', () => {
+    expect(drawsMeal('cook')).toBe(true)
+    for (const sprite of ['baby', 'toddler', 'watcher'] as const) expect(drawsMeal(sprite)).toBe(false)
   })
 })
 

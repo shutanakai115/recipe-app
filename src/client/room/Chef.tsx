@@ -1,6 +1,6 @@
 import { Show, createSignal, onSettled } from 'solid-js'
 import type { FormId, Outcome } from '~/lib/chef'
-import { type Beat, type Growing, type Reaction, type Sprite, cookShow, reactionOf, spriteOf } from '~/lib/chef-show'
+import { type Beat, type Growing, type Reaction, type Sprite, cookShow, drawsMeal, reactionOf, spriteOf } from '~/lib/chef-show'
 import { getChef } from '../api'
 import { reducedMotion } from '../motion'
 import type { PlacedFloorObject, RoomLayout } from './scene'
@@ -27,14 +27,31 @@ const WALK_A = 3
 const WALK_B = 4
 const WIND = 5
 const POP = 6
+const COOK_A = 7
+const COOK_B = 8
+const EAT = 9
+const MEAL_FRAME_W = 310 / 230
 
 const frameSrc = (sprite: Sprite, frame: number) => `/room/chef/${sprite}-${frame}.webp`
 
+type Prop = 'pan' | `dish-${Outcome}`
+const PROP_PX: Record<Prop, [number, number]> = {
+  pan: [81, 78],
+  'dish-plain': [75, 54],
+  'dish-burnt': [75, 78],
+  'dish-great': [75, 79],
+}
+const PX_PER_UNIT = 277 / 135
+const propSrc = (prop: Prop) => `/room/chef/${prop}.webp`
+
+const preload = (sprite: Sprite) => {
+  for (let frame = 1; frame <= (drawsMeal(sprite) ? EAT : POP); frame++) new Image().src = frameSrc(sprite, frame)
+  for (const prop of Object.keys(PROP_PX) as Prop[]) new Image().src = propSrc(prop)
+}
+
 export function preloadChef() {
   void getChef()
-    .then((chef) => {
-      for (let frame = 1; frame <= 6; frame++) new Image().src = frameSrc(spriteOf(chef.form), frame)
-    })
+    .then((chef) => preload(spriteOf(chef.form)))
     .catch(() => undefined)
 }
 
@@ -58,7 +75,7 @@ type Doing =
   | { kind: 'react'; reaction: Reaction; at: number }
   | { kind: 'show'; cue: ChefCue; beats: Beat[]; at: number; from: Point; beat: Beat | null }
 
-type Floor = { spot: () => Point; counter: Point; blocked: (p: Point) => boolean }
+type Floor = { spot: () => Point; counter: Point; counterTop: Point; blocked: (p: Point) => boolean }
 
 function floorOf(room: RoomLayout): Floor {
   const u = room.unit
@@ -73,6 +90,7 @@ function floorOf(room: RoomLayout): Floor {
   const counter = room.floor.find((o) => o.id === 'counter')!
   return {
     counter: { x: counter.x + counter.w / 2, y: feet(counter) + 24 * u },
+    counterTop: { x: counter.x + counter.w * 0.82, y: counter.y + counter.h * 0.57 },
     blocked,
     spot: () => {
       for (let i = 0; i < 60; i++) {
@@ -102,6 +120,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
   const [card, setCard] = createSignal<{ dish?: string | null; head: string; sub: string | null; outcome: Outcome | 'grown' } | null>(null)
   const [bubble, setBubble] = createSignal<string | null>(null)
   const [glowing, setGlowing] = createSignal(false)
+  const [prop, setProp] = createSignal<Prop | null>(null)
   let shown: Sprite | null = null
   let el: HTMLButtonElement | undefined
   let img: HTMLImageElement | undefined
@@ -113,13 +132,17 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
   const show = (next: Sprite) => {
     shown = next
     setSprite(next)
-    for (let frame = 1; frame <= 6; frame++) new Image().src = frameSrc(next, frame)
+    preload(next)
   }
 
   const setFrame = (frame: number) => {
     if (!img || !shown) return
     const src = frameSrc(shown, frame)
-    if (img.getAttribute('src') !== src) img.setAttribute('src', src)
+    if (img.getAttribute('src') === src) return
+    img.setAttribute('src', src)
+    const wide = frame >= COOK_A
+    img.style.left = wide ? `${(1 - MEAL_FRAME_W) * 50}%` : ''
+    img.style.width = wide ? `${MEAL_FRAME_W * 100}%` : ''
   }
 
   const place = () => {
@@ -182,6 +205,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
     setGlowing(false)
     setCard(null)
     setBubble(null)
+    setProp(null)
     pose.x = floor.counter.x
     pose.y = floor.counter.y
     doing = { kind: 'idle', until: performance.now() + 2500 }
@@ -189,9 +213,11 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
   }
 
   const enterBeat = (s: ChefShow, kind: Beat['kind']) => {
-    setBubble(kind === 'cook' ? 'じゅう…' : null)
+    const acts = drawsMeal(shown!)
+    setBubble(kind === 'cook' ? 'じゅう…' : kind === 'eat' ? 'もぐもぐ' : null)
     setGlowing(kind === 'glow')
-    if (kind === 'taste') setCard({ ...OUTCOME_TEXT[s.outcome], dish: s.dish, outcome: s.outcome })
+    setProp(kind === 'cook' && !acts ? 'pan' : kind === 'serve' || (kind === 'eat' && !acts) ? `dish-${s.outcome}` : null)
+    if (kind === 'verdict') setCard({ ...OUTCOME_TEXT[s.outcome], dish: s.dish, outcome: s.outcome })
     else if (kind === 'reveal') {
       if (shown !== s.after) show(s.after)
       setCard({ head: GROWN_TEXT[s.growing!], sub: null, outcome: 'grown' })
@@ -217,9 +243,20 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
         return setFrame(Math.floor(t / 200) % 2 ? WALK_B : WALK_A)
       }
       case 'cook':
+        if (drawsMeal(shown!)) {
+          pose.dir = 1
+          return setFrame(Math.floor(t / 280) % 2 ? COOK_B : COOK_A)
+        }
         pose.dir = Math.floor(t / 450) % 2 ? 1 : -1
         return setFrame(Math.floor(t / 300) % 2 ? IDLE_B : IDLE_A)
-      case 'taste':
+      case 'serve':
+        pose.dir = 1
+        return setFrame(IDLE_A)
+      case 'eat':
+        if (drawsMeal(shown!)) return setFrame(EAT)
+        if (!reducedMotion()) pose.lift = Math.abs(Math.sin((t / 250) * Math.PI)) * 3 * u
+        return setFrame(Math.floor(t / 250) % 2 ? IDLE_B : IDLE_A)
+      case 'verdict':
         return setFrame(Math.floor(t / 400) % 2 ? IDLE_B : IDLE_A)
       case 'cheer':
       case 'reveal': {
@@ -237,6 +274,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
     played = next
     setCard(null)
     setBubble(null)
+    setProp(null)
     show(next.show.before)
     doing = { kind: 'show', cue: next, beats: cookShow(next.show.outcome, next.show.growing), at: performance.now(), from: { x: pose.x, y: pose.y }, beat: null }
   }
@@ -272,6 +310,11 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
     return () => cancelAnimationFrame(frame)
   })
 
+  const propBox = (p: Prop) => {
+    const [w, h] = PROP_PX[p].map((px) => (px / PX_PER_UNIT) * u) as [number, number]
+    return { left: `${floor.counterTop.x - w / 2}px`, top: `${floor.counterTop.y - h}px`, width: `${w}px`, height: `${h}px` }
+  }
+
   const label = () => (name() ? `${name()}(シェフ)` : 'シェフ')
 
   return (
@@ -303,6 +346,18 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
             />
             <span class={['absolute inset-x-[20%] top-[25%] bottom-0', props.resting && 'pointer-events-auto']} />
           </button>
+          <Show when={prop()}>
+            {(p) => (
+              <img
+                src={propSrc(p())}
+                alt=""
+                draggable={false}
+                class="pointer-events-none absolute"
+                style={{ ...propBox(p()), 'z-index': String(Math.round(floor.counter.y) - 1) }}
+                data-chef-prop={p()}
+              />
+            )}
+          </Show>
           <Show when={bubble()}>
             {(text) => (
               <div
