@@ -110,7 +110,7 @@ function HangingUtensils() {
   )
 }
 
-function ChefPlaceholder(props: { class?: JSX.ClassValue }) {
+export function ChefPlaceholder(props: { class?: JSX.ClassValue }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 80 96" class={['text-ink', props.class]} data-placeholder="chef">
       <path
