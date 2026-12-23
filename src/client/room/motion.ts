@@ -1,16 +1,39 @@
 import { createSignal } from 'solid-js'
-import { type RoomMove, type Visit, launchMove, roomMove, visitMove } from '~/lib/room-moves'
+import { type RoomMove, type Visit, launchMove, pullMove, roomMove, visitMove } from '~/lib/room-moves'
 import { reducedMotion } from '../motion'
 import { ROOM_ASSETS, type Rect, type RoomTab, stopOf } from './scene'
 
 export type RoomMotion =
   | { kind: 'launch'; move: RoomMove; from: null; to: RoomTab }
   | { kind: 'move'; move: RoomMove; from: RoomTab; to: RoomTab; go: () => void }
-  | { kind: 'visit'; visit: Visit; from: RoomTab; to: RoomTab; arrive: (inRoom: boolean) => void; left: Promise<Rect | null> }
+  | { kind: 'visit'; visit: Visit; from: RoomTab; to: RoomTab; day: string }
+  | { kind: 'rest'; pull: RoomMove | null; from: RoomTab | null }
 
 const [motion, setMotion] = createSignal<RoomMotion | null>(null)
 export { motion as roomMotion }
-export const endRoomMotion = () => setMotion(null)
+
+const [pick, setPick] = createSignal<((tab: RoomTab) => void) | null>(null)
+
+export const endRoomMotion = () => {
+  setPick(null)
+  setMotion(null)
+}
+
+export function pullToRoom(from: RoomTab | undefined) {
+  if (motion()) return
+  const a = from && stopOf(from)
+  setMotion({ kind: 'rest', pull: a ? pullMove(a, reducedMotion()) : null, from: from ?? null })
+}
+
+export const waitForPick = () => new Promise<RoomTab>((resolve) => setPick(() => resolve))
+
+export function pickFromRoom(tab: RoomTab) {
+  const take = pick()
+  if (!take) return false
+  setPick(null)
+  take(tab)
+  return true
+}
 
 let launched = false
 
@@ -51,9 +74,13 @@ export function visitCounter(from: RoomTab | undefined, day: string) {
   const a = from && stopOf(from)
   const b = stopOf('place')
   const visit = a && b ? visitMove(a, b, reducedMotion()) : null
-  if (!from || !visit || motion()) return setPlacing({ day, inRoom: false })
-  const left = new Promise<Rect | null>((resolve) => (leaveCounter = resolve))
-  setMotion({ kind: 'visit', visit, from, to: 'place', arrive: (inRoom) => setPlacing({ day, inRoom }), left })
+  if (!from || !visit || motion()) return void openPlacing(day, false)
+  setMotion({ kind: 'visit', visit, from, to: 'place', day })
+}
+
+export function openPlacing(day: string, inRoom: boolean) {
+  setPlacing({ day, inRoom })
+  return new Promise<Rect | null>((resolve) => (leaveCounter = resolve))
 }
 
 export function closePlacing() {

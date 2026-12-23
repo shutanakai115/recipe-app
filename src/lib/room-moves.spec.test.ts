@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { type RoomMove, type Stop, launchMove, phaseAt, roomMove, totalMs, visitMove } from './room-moves'
+import { type RoomMove, type Stop, enterMove, launchMove, phaseAt, pullMove, roomMove, totalMs, visitMove } from './room-moves'
 
 const tv: Stop = { surface: 'screen', column: 0 }
 const shelf: Stop = { surface: 'book', column: 1 }
@@ -117,6 +117,36 @@ describe('振る舞い(B)', () => {
   test('B-015: 行き先がいまいる家具なら、行き来しない', () => {
     expect(visitMove(counter, counter, false)).toBeNull()
   })
+
+  test('B-016: シェフのボタンを押すと、元のページが家具に戻って閉じ、部屋の全体まで引いて止まる。ページは変わらない', () => {
+    const move = pullMove(shelf, false)
+    expect(kinds(move)).toEqual(['shrink', 'close', 'travel'])
+    expect(ms(move, 'close')).toBe(440)
+    expect(move?.turnAt).toBeNull()
+    expect(kinds(pullMove(phone, false))).toEqual(['shrink', 'travel'])
+  })
+
+  test('B-017: 部屋で物かタブを押すと、その家具に寄って開き、ページが広がる。ページが変わるのは寄りはじめるとき', () => {
+    const move = enterMove(fridge, false)
+    expect(kinds(move)).toEqual(['travel', 'open', 'grow'])
+    expect(ms(move, 'open')).toBe(140)
+    expect(ms(move, 'grow')).toBe(480)
+    expect(move?.turnAt).toBe(0)
+    expect(kinds(enterMove(phone, false))).toEqual(['travel', 'grow'])
+    expect(kinds(enterMove(counter, false))).toEqual(['travel', 'open', 'grow'])
+  })
+
+  test('B-018: 部屋へ引くのも、部屋から寄るのも、1秒から1.3秒で終わる', () => {
+    expect(totalMs(pullMove(shelf, false)!)).toBe(1260)
+    expect(totalMs(pullMove(tv, false)!)).toBe(1040)
+    expect(totalMs(enterMove(shelf, false)!)).toBe(1300)
+    expect(totalMs(enterMove(phone, false)!)).toBe(1000)
+  })
+
+  test('B-019: 動きを減らす設定では、部屋はその場で出て、物を押すとその場でページが変わる', () => {
+    expect(pullMove(tv, true)).toBeNull()
+    expect(enterMove(tv, true)).toBeNull()
+  })
 })
 
 const stop = fc.constantFrom(tv, shelf, counter, fridge, phone)
@@ -148,6 +178,23 @@ describe('プロパティ(P)', () => {
         if (a.index === b.index) expect(b.progress).toBeGreaterThanOrEqual(a.progress)
         expect(a.progress).toBeGreaterThanOrEqual(0)
         expect(a.progress).toBeLessThanOrEqual(1)
+      }),
+      run,
+    )
+  })
+
+  test('P-003: どの家具から部屋へ引いても、最後は部屋を渡りきって止まり、どの家具へ寄っても、ページが変わるのは寄りはじめるとき', () => {
+    fc.assert(
+      fc.property(stop, (at) => {
+        const pull = pullMove(at, false)!
+        const enter = enterMove(at, false)!
+        expect(pull.phases.at(-1)?.kind).toBe('travel')
+        expect(enter.phases[enter.turnAt!]?.kind).toBe('travel')
+        for (const move of [pull, enter]) {
+          expect(totalMs(move)).toBeGreaterThanOrEqual(1000)
+          expect(totalMs(move)).toBeLessThanOrEqual(1300)
+          expect(move.phases.every((p) => p.ms > 0)).toBe(true)
+        }
       }),
       run,
     )

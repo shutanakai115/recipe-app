@@ -1,8 +1,11 @@
+import { useLocation, useNavigate } from '@solidjs/router'
 import { For, Show, createSignal, flush, onSettled } from 'solid-js'
-import { type PhaseKind, type RoomMove, type Surface, phaseAt, totalMs } from '~/lib/room-moves'
+import { type PhaseKind, type RoomMove, type Surface, enterMove, phaseAt, pullMove, totalMs } from '~/lib/room-moves'
 import { skyBand } from '~/lib/sky-band'
 import { Masthead } from '../components/Masthead'
-import { type RoomMotion, closePlacing, endRoomMotion, roomMotion } from './motion'
+import { dayToPlace } from '../components/TabBar'
+import { reducedMotion } from '../motion'
+import { type RoomMotion, closePlacing, endRoomMotion, openPlacing, pickFromRoom, roomMotion, waitForPick } from './motion'
 import { type PageLook, type StagedPage, fadePage, stagePage } from './page-frame'
 import {
   type Area,
@@ -22,13 +25,14 @@ import {
   mixRect,
   onto,
   span,
+  stopOf,
   travelVia,
   within,
   zoomBetween,
 } from './scene'
 import { SKIES } from './sky'
 
-const READY_BUDGET = { launch: 300, move: 150, visit: 150 }
+const READY_BUDGET = { launch: 300, move: 150, visit: 150, rest: 300 }
 const SHEET_DIM = 0.45
 
 export function RoomStage() {
@@ -251,7 +255,7 @@ const scrolledBy = (side: Side, by: number): Side =>
 
 const REWIND_MS = 160
 
-function frameAt(kind: PhaseKind, u: number, ms: number, from: Side | null, to: Side, stage: Stage): Frame {
+function frameAt(kind: PhaseKind, u: number, ms: number, from: Side | null, to: Side | null, stage: Stage): Frame {
   const t = ease(u)
   const still = { open: 1, grow: 1, scrolled: 0 }
   switch (kind) {
@@ -272,19 +276,22 @@ function frameAt(kind: PhaseKind, u: number, ms: number, from: Side | null, to: 
       return { camera: shotOf(from!, stage), side: from, ...still, open: 1 - u, grow: 0 }
     case 'travel':
       return {
-        camera: from
-          ? travelVia(shotOf(from, stage), shotOf(to, stage), ROOM_CAMERA, t, stage.area)
-          : zoomBetween(ROOM_CAMERA, shotOf(to, stage), t),
+        camera:
+          from && to
+            ? travelVia(shotOf(from, stage), shotOf(to, stage), ROOM_CAMERA, t, stage.area)
+            : from
+              ? zoomBetween(shotOf(from, stage), ROOM_CAMERA, t)
+              : zoomBetween(ROOM_CAMERA, shotOf(to!, stage), t),
         side: null,
         ...still,
       }
     case 'open':
-      return { camera: shotOf(to, stage), side: to, ...still, open: u, grow: 0 }
+      return { camera: shotOf(to!, stage), side: to, ...still, open: u, grow: 0 }
     case 'grow': {
       const ahead = stage.restore && stage.scrolled > 0 ? Math.min(0.45, REWIND_MS / ms) : 0
       const scrolled = ahead ? ease(span(u, 1 - ahead, 1)) : 0
       const v = span(u, 0, 1 - ahead)
-      const side = scrolledBy(to, stage.scrolled * scrolled)
+      const side = scrolledBy(to!, stage.scrolled * scrolled)
       return { camera: zoomBetween(shotOf(side, stage), nearOf(side, stage), ease(v)), side, ...still, grow: v, scrolled }
     }
     default:
@@ -311,16 +318,20 @@ type Parts = {
 const SHEET_RADIUS = 22
 const SHEET_STRIPE = 8
 
+const ROOM_FRAME: Frame = { camera: ROOM_CAMERA, side: null, open: 1, grow: 1, scrolled: 0 }
+
 function RoomOverlay(props: { motion: RoomMotion }) {
   const motion = props.motion
-  const fading = motion.kind !== 'visit' && motion.move.phases[0]?.kind === 'fade-out'
+  const navigate = useNavigate()
+  const location = useLocation()
+  const fading = motion.kind === 'move' && motion.move.phases[0]?.kind === 'fade-out'
   const [layout, setLayout] = createSignal<RoomLayout | null>(null)
   const [staying, setStaying] = createSignal(false)
+  const [resting, setResting] = createSignal(false)
   const parts: Parts = {}
   let root: HTMLDivElement | undefined
   let frame = 0
   let ended = false
-  let turned = false
   let skipping = false
   let arrived = false
   let restoreScroll: number | null = null
@@ -334,21 +345,12 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     if (root) root.style.display = 'none'
     if (parts.front) parts.front.style.display = 'none'
     if (arrive && motion.kind === 'move') motion.go()
-    if (motion.kind === 'visit') {
-      if (!arrived && arrive) motion.arrive(false)
-      if (arrived && !arrive) closePlacing()
-    }
+    if (motion.kind === 'visit' && !arrived && arrive) void openPlacing(motion.day, false)
+    if (arrived && !arrive) closePlacing()
     page?.release()
     if (restoreScroll !== null) window.scrollTo({ top: restoreScroll, behavior: 'instant' })
     fadePage(null)
     endRoomMotion()
-  }
-
-  const turn = () => {
-    if (turned) return
-    turned = true
-    if (motion.kind === 'move') motion.go()
-    flush()
   }
 
   const measurePage = (): Side['page'] => ({
@@ -436,17 +438,27 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     parts.stripe.style.height = `${3 + (SHEET_STRIPE - 3) * card.sheet}px`
   }
 
-  const run = (move: RoomMove, draw: (kind: PhaseKind, progress: number, ms: number) => void, afterTurn: () => void) =>
+  const run = (
+    move: RoomMove,
+    draw: (kind: PhaseKind, progress: number, ms: number) => void,
+    go: () => void,
+    afterTurn: () => void,
+  ) =>
     new Promise<void>((resolve) => {
       const total = totalMs(move)
       let start: number | null = null
+      let turned = false
       const tick = (now: number) => {
         if (ended) return resolve()
         start ??= now
         const elapsed = skipping ? total : now - start
         const { index, progress } = phaseAt(move, elapsed)
         if (move.turnAt !== null && index >= move.turnAt) {
-          turn()
+          if (!turned) {
+            turned = true
+            go()
+            flush()
+          }
           afterTurn()
         }
         const phase = move.phases[index]!
@@ -462,9 +474,75 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     return box ? { x: box.left, y: box.top, w: box.width, h: box.height } : { x: 0, y: 0, w: 0, h: 0 }
   }
 
+  const firstFrame = (move: RoomMove, a: Side | null, b: Side | null, stage: Stage) => {
+    const first = move.phases[0]!
+    return frameAt(first.kind, 0, first.ms, a, b, stage)
+  }
+
+  const playMove = (move: RoomMove, a: Side | null, b: Side | null, stage: Stage, go = () => {}) => {
+    skipping = false
+    paint(firstFrame(move, a, b, stage), stage)
+    return run(
+      move,
+      (kind, u, ms) => paint(frameAt(kind, u, ms, a, b, stage), stage),
+      go,
+      () => {
+        if (b && !b.page.surface && b.surface !== 'board') b.page = measurePage()
+      },
+    )
+  }
+
+  const show = async (first: Frame, stage: Stage) => {
+    paint(first, stage)
+    if (!(await ready(root!, READY_BUDGET[motion.kind])) || ended) return false
+    parts.back!.style.visibility = 'visible'
+    return true
+  }
+
+  const placeAtCounter = async (stage: Stage, zoomed: boolean, day: string) => {
+    arrived = true
+    setStaying(true)
+    const leaving = openPlacing(day, zoomed)
+    flush()
+    paintCard(null)
+    const left = await leaving
+    setStaying(false)
+    stage.sheet = left ?? sheetRect()
+  }
+
+  const rest = async (room: RoomLayout, stage: Stage, from: Side | null, pull: RoomMove | null) => {
+    const leaving = pull !== null && from !== null
+    if (!(await show(leaving ? firstFrame(pull, from, null, stage) : ROOM_FRAME, stage))) return finish(true)
+    if (leaving) await playMove(pull, from, null, stage)
+    const counter = sideOf(room, 'place')!
+    while (!ended) {
+      paint(ROOM_FRAME, stage)
+      setStaying(true)
+      setResting(true)
+      const tab = await waitForPick()
+      setResting(false)
+      setStaying(false)
+      if (ended) return
+      const enter = enterMove(stopOf(tab)!, reducedMotion())
+      if (tab !== 'place') {
+        restoreScroll = 0
+        if (enter) await playMove(enter, null, sideOf(room, tab), stage, () => navigate(tab))
+        else navigate(tab)
+        return finish(true)
+      }
+      if (enter) await playMove(enter, null, counter, stage)
+      if (ended) return
+      await placeAtCounter(stage, enter !== null, dayToPlace(location))
+      arrived = false
+      if (ended) return
+      const back = pullMove(stopOf('place')!, reducedMotion())
+      if (enter && back) await playMove(back, counter, null, stage)
+    }
+  }
+
   const start = async () => {
     if (fading) {
-      await run(motion.move, (kind, u) => fadePage(kind === 'fade-out' ? 1 - u : u), () => undefined)
+      await run(motion.move, (kind, u) => fadePage(kind === 'fade-out' ? 1 - u : u), motion.go, () => undefined)
       return finish(true)
     }
     const room = measureRoom()
@@ -473,8 +551,6 @@ function RoomOverlay(props: { motion: RoomMotion }) {
     setLayout(room)
     flush()
     const from = sideOf(room, motion.from)
-    const to = sideOf(room, motion.to)
-    if (!to || (motion.kind !== 'launch' && !from)) return finish(true)
     if (from) from.page = measurePage()
     const { view } = page
     const stage: Stage = {
@@ -486,42 +562,22 @@ function RoomOverlay(props: { motion: RoomMotion }) {
       sheet: sheetRect(),
       restore: false,
     }
-    const playMove = (move: RoomMove, a: Side | null, b: Side) => {
-      const first = move.phases[0]!
-      paint(frameAt(first.kind, 0, first.ms, a, b, stage), stage)
-      return run(
-        move,
-        (kind, u, ms) => paint(frameAt(kind, u, ms, a, b, stage), stage),
-        () => {
-          if (!b.page.surface && b.surface !== 'board') b.page = measurePage()
-        },
-      )
-    }
+    if (motion.kind === 'rest') return rest(room, stage, from, motion.pull)
+    const to = sideOf(room, motion.to)
+    if (!to || (motion.kind !== 'launch' && !from)) return finish(true)
     const firstMove = motion.kind === 'visit' ? motion.visit.out : motion.move
-    const first = firstMove.phases[0]!
-    paint(frameAt(first.kind, 0, first.ms, from, to, stage), stage)
-    if (!(await ready(root, READY_BUDGET[motion.kind]))) return finish(true)
-    if (ended) return
-    parts.back.style.visibility = 'visible'
+    if (!(await show(firstFrame(firstMove, from, to, stage), stage))) return finish(true)
     if (motion.kind !== 'visit') {
-      await playMove(motion.move, from, to)
+      await playMove(motion.move, from, to, stage, motion.kind === 'move' ? motion.go : undefined)
       return finish(true)
     }
-    await playMove(motion.visit.out, from, to)
+    await playMove(motion.visit.out, from, to, stage)
     if (ended) return
-    arrived = true
-    setStaying(true)
-    motion.arrive(true)
-    flush()
-    paintCard(null)
-    const left = await motion.left
+    await placeAtCounter(stage, true, motion.day)
     if (ended) return
-    setStaying(false)
-    skipping = false
-    stage.sheet = left ?? sheetRect()
     stage.restore = true
     restoreScroll = stage.scrolled
-    await playMove(motion.visit.back, to, from!)
+    await playMove(motion.visit.back, to, from!, stage)
     finish(true)
   }
 
@@ -546,12 +602,13 @@ function RoomOverlay(props: { motion: RoomMotion }) {
       <Show when={!fading}>
         <div
           ref={(el) => (root = el)}
-          aria-hidden="true"
+          aria-hidden={resting() ? undefined : 'true'}
           class="fixed inset-0 z-[17] overflow-hidden bg-wall"
           data-room={motion.kind}
+          data-room-resting={resting() ? '' : undefined}
         >
           <div ref={(el) => (parts.back = el)} class="invisible absolute inset-0 origin-top-left">
-            <Show when={layout()}>{(room) => <RoomScene room={room()} parts={parts} />}</Show>
+            <Show when={layout()}>{(room) => <RoomScene room={room()} parts={parts} resting={resting()} />}</Show>
           </div>
         </div>
         <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[19] overflow-hidden">
@@ -565,7 +622,7 @@ function RoomOverlay(props: { motion: RoomMotion }) {
             data-room-magnet
           />
         </div>
-        <Show when={motion.kind === 'visit'}>
+        <Show when={motion.kind === 'visit' || motion.kind === 'rest'}>
           <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[21] overflow-hidden">
             <div ref={(el) => (parts.dim = el)} class="absolute inset-0 bg-ink opacity-0" />
             <div
@@ -587,7 +644,7 @@ function RoomOverlay(props: { motion: RoomMotion }) {
         <div
           class="fixed inset-0 z-[25]"
           onPointerDown={() => {
-            if (motion.kind === 'visit') skipping = true
+            if (motion.kind === 'visit' || motion.kind === 'rest') skipping = true
             else finish(true)
           }}
           data-room-skip
@@ -614,7 +671,7 @@ function Book(props: { parts: Parts }) {
   )
 }
 
-function RoomScene(props: { room: RoomLayout; parts: Parts }) {
+function RoomScene(props: { room: RoomLayout; parts: Parts; resting: boolean }) {
   const sky = SKIES[skyBand(new Date().getHours())]
   return (
     <>
@@ -699,6 +756,16 @@ function RoomScene(props: { room: RoomLayout; parts: Parts }) {
                 )}
               </Show>
             </div>
+            <Show when={props.resting}>
+              <button
+                type="button"
+                class="absolute"
+                style={box(placed)}
+                aria-label={placed.object.label}
+                onClick={() => pickFromRoom(placed.object.tab)}
+                data-room-pick={placed.id}
+              />
+            </Show>
           </>
         )}
       </For>
