@@ -19,6 +19,7 @@ import {
   listPlans,
   ownsReactionTags,
 } from '../queries'
+import { cookForMeal } from '../chef'
 import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 const NOT_FOUND = '食事が見つかりません'
@@ -291,5 +292,6 @@ export const mealRoutes = new Hono<AppEnv>()
         ]
       }),
     ])
-    return c.json({ ok: true as const }, 200)
+    const chef = await cookForMeal(db, householdId, id, todayInJapan(), Math.random)
+    return c.json({ ok: true as const, chef }, 200)
   })

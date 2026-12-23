@@ -8,6 +8,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import type { Hidden, Mood, Outcome, Stage, Temper, Way } from '../lib/chef.ts'
 import type { MealSlot } from '../lib/meal-slots.ts'
 import type { TagKey, TagKind } from '../lib/tags.ts'
 
@@ -285,3 +286,73 @@ export const ingredientReads = sqliteTable('ingredient_reads', {
   minuteStart: integer('minute_start').notNull(),
   minuteCount: integer('minute_count').notNull(),
 })
+
+export const chefs = sqliteTable(
+  'chefs',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    name: text('name').notNull().default(''),
+    bornOn: text('born_on').notNull(),
+    graduatedOn: text('graduated_on'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('chefs_household_current_unique')
+      .on(t.householdId)
+      .where(sql`${t.graduatedOn} is null`),
+  ],
+)
+
+export const chefForms = sqliteTable(
+  'chef_forms',
+  {
+    chefId: text('chef_id')
+      .notNull()
+      .references(() => chefs.id, { onDelete: 'cascade' }),
+    stage: text('stage').$type<Exclude<Stage, 'baby'>>().notNull(),
+    mood: text('mood').$type<Mood>().notNull(),
+    way: text('way').$type<Way>(),
+    temper: text('temper').$type<Temper>().notNull(),
+    hidden: text('hidden').$type<Hidden>(),
+    shiny: integer('shiny', { mode: 'boolean' }).notNull(),
+    since: text('since').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.chefId, t.stage] })],
+)
+
+export const chefCooks = sqliteTable(
+  'chef_cooks',
+  {
+    mealId: text('meal_id')
+      .primaryKey()
+      .references(() => meals.id, { onDelete: 'cascade' }),
+    chefId: text('chef_id')
+      .notNull()
+      .references(() => chefs.id, { onDelete: 'cascade' }),
+    dishId: text('dish_id')
+      .notNull()
+      .references(() => dishes.id, { onDelete: 'cascade' }),
+    outcome: text('outcome').$type<Outcome>().notNull(),
+    happening: integer('happening', { mode: 'boolean' }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('chef_cooks_chef_dish_idx').on(t.chefId, t.dishId)],
+)
+
+export const appOpens = sqliteTable(
+  'app_opens',
+  {
+    householdId: text('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    openedAt: integer('opened_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.openedAt] }), index('app_opens_household_opened_idx').on(t.householdId, t.openedAt)],
+)
