@@ -109,8 +109,12 @@ describe('振る舞い(B)', () => {
   })
 
   describe('段と進化', () => {
-    test('B-009: 生まれたばかりの子は赤ちゃんで、段の始まりは生まれた日', () => {
-      expect(formNow(START, [])).toEqual({ chef: NEWBORN, since: START })
+    test('B-009: 生まれたばかりの子は赤ちゃんで、生まれた日に料理した日も1日目に数える', () => {
+      const now = formNow(START, [])
+      expect(now.chef).toEqual(NEWBORN)
+      const fromBirth = cookDaysOf(Array.from({ length: 6 }, (_, i) => meal(i)))
+      expect(growUp(now, { days: fromBirth, opens: 0 }, sequence(0, 0.5))?.on).toBe(addDays(START, 5))
+      expect(growUp(now, { days: fromBirth.slice(1), opens: 0 }, sequence(0, 0.5))).toBeNull()
     })
 
     test('B-010: 今の姿は、いちばん進んだ段のもの(記録の並び順によらない)', () => {

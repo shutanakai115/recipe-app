@@ -13,6 +13,7 @@ import {
   rollHappening,
   rollOutcome,
 } from './chef'
+import { addDays } from './dates'
 import type { MealSlot } from './meal-slots'
 import type { TagKey } from './tags'
 
@@ -47,7 +48,7 @@ export type ChefForm = { chef: Chef; since: string }
 const stageRank = (form: ChefForm) => STAGES.indexOf(form.chef.stage)
 
 export const formNow = (bornOn: string, forms: readonly ChefForm[]): ChefForm =>
-  forms.toSorted((a, b) => stageRank(a) - stageRank(b)).at(-1) ?? { chef: NEWBORN, since: bornOn }
+  forms.toSorted((a, b) => stageRank(a) - stageRank(b)).at(-1) ?? { chef: NEWBORN, since: addDays(bornOn, -1) }
 
 export type Grown = { next: Chef | 'graduated'; on: string }
 
