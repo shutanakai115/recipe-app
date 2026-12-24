@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import { FORMS, OUTCOMES } from './chef'
-import { type Growing, REACTIONS, cookShow, drawsMeal, reactionOf, spriteOf } from './chef-show'
+import { type Growing, REACTIONS, cookShow, reactionOf, spriteOf } from './chef-show'
 
 const total = (outcome: (typeof OUTCOMES)[number], growing: Growing = null) =>
   cookShow(outcome, growing).reduce((sum, beat) => sum + beat.ms, 0)
@@ -50,11 +50,6 @@ describe('振る舞い(B)', () => {
     expect(reactionOf(() => 0)).toBe('hop')
     expect(reactionOf(() => 0.5)).toBe('turn')
     expect(reactionOf(() => 0.999)).toBe('say')
-  })
-
-  test('B-007: 作る・食べるの絵があるのは料理人の姿だけ。ほかの姿は待つ姿のまま、調理台のフライパンと皿で見せる', () => {
-    expect(drawsMeal('cook')).toBe(true)
-    for (const sprite of ['baby', 'toddler', 'watcher'] as const) expect(drawsMeal(sprite)).toBe(false)
   })
 })
 

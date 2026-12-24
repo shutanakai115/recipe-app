@@ -13,10 +13,6 @@ const DRAWN: Record<string, Sprite> = {
 
 export const spriteOf = (form: FormId): Sprite => DRAWN[form.split('-')[0]!] ?? 'cook'
 
-const MEAL_FRAMES: Sprite[] = ['cook']
-
-export const drawsMeal = (sprite: Sprite) => MEAL_FRAMES.includes(sprite)
-
 export type Growing = 'grew' | 'graduated' | null
 export type BeatKind = 'walk' | 'cook' | 'serve' | 'eat' | 'verdict' | 'cheer' | 'glow' | 'reveal'
 export type Beat = { kind: BeatKind; ms: number }
