@@ -340,7 +340,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
               alt=""
               draggable={false}
               class={[
-                'pointer-events-none absolute inset-0 size-full transition-[filter] duration-300',
+                'pointer-events-none absolute inset-0 size-full max-w-none transition-[filter] duration-300',
                 glowing() && 'animate-pulse brightness-[1.8] drop-shadow-[0_0_14px_#fff6d8]',
               ]}
             />
