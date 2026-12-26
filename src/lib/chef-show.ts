@@ -1,17 +1,19 @@
-import type { FormId, Outcome, Random } from './chef'
+import type { FormId, Outcome, Random, Way } from './chef'
 
-export type Sprite = 'baby' | 'toddler' | 'cook' | 'watcher'
+export type Sprite = 'baby' | 'toddler' | 'toddler-calm' | `apprentice-${Way}` | 'cook' | 'watcher'
 
-const DRAWN: Record<string, Sprite> = {
+const DRAWN: Partial<Record<FormId, Sprite>> = {
   baby: 'baby',
-  toddler: 'toddler',
-  apprentice: 'toddler',
-  cook: 'cook',
-  head: 'cook',
+  'toddler-lively': 'toddler',
+  'toddler-calm': 'toddler-calm',
+  'apprentice-night': 'apprentice-night',
+  'apprentice-adventure': 'apprentice-adventure',
+  'apprentice-devoted': 'apprentice-devoted',
+  'apprentice-together': 'apprentice-together',
   watcher: 'watcher',
 }
 
-export const spriteOf = (form: FormId): Sprite => DRAWN[form.split('-')[0]!] ?? 'cook'
+export const spriteOf = (form: FormId): Sprite => DRAWN[form] ?? 'cook'
 
 export type Growing = 'grew' | 'graduated' | null
 export type BeatKind = 'walk' | 'cook' | 'serve' | 'eat' | 'verdict' | 'cheer' | 'glow' | 'reveal'

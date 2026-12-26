@@ -1,11 +1,20 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { FORMS, OUTCOMES } from './chef'
+import { FORMS, OUTCOMES, WAYS } from './chef'
 import { type Growing, REACTIONS, cookShow, reactionOf, spriteOf } from './chef-show'
 
 const total = (outcome: (typeof OUTCOMES)[number], growing: Growing = null) =>
   cookShow(outcome, growing).reduce((sum, beat) => sum + beat.ms, 0)
 const kinds = (outcome: (typeof OUTCOMES)[number], growing: Growing = null) => cookShow(outcome, growing).map((b) => b.kind)
+
+const DRAWN_SPRITES = [
+  'baby',
+  'toddler',
+  'toddler-calm',
+  ...WAYS.map((w) => `apprentice-${w}`),
+  'cook',
+  'watcher',
+]
 
 describe('振る舞い(B)', () => {
   test('B-001: ごちそうさまのあとの演出は、焦げとふつうは6.3秒、大成功は8.8秒', () => {
@@ -36,13 +45,14 @@ describe('振る舞い(B)', () => {
     for (const outcome of OUTCOMES) expect(kinds(outcome)).not.toContain('glow')
   })
 
-  test('B-005: 絵がまだ無い姿は、同じ段の描けている子で見せる', () => {
+  test('B-005: 絵がある姿はその子の絵で見せる。まだ絵が無い一人前・料理長と隠れキャラは親父の絵で見せる', () => {
     expect(spriteOf('baby')).toBe('baby')
     expect(spriteOf('toddler-lively')).toBe('toddler')
-    expect(spriteOf('apprentice-night')).toBe('toddler')
+    expect(spriteOf('toddler-calm')).toBe('toddler-calm')
+    for (const way of WAYS) expect(spriteOf(`apprentice-${way}`)).toBe(`apprentice-${way}`)
+    expect(spriteOf('watcher')).toBe('watcher')
     expect(spriteOf('cook-adventure-calm')).toBe('cook')
     expect(spriteOf('head-together-lively')).toBe('cook')
-    expect(spriteOf('watcher')).toBe('watcher')
     expect(spriteOf('nightKing')).toBe('cook')
   })
 
@@ -55,7 +65,7 @@ describe('振る舞い(B)', () => {
 
 describe('性質(P)', () => {
   test('P-001: どの姿にも、出せる絵がある', () => {
-    for (const form of FORMS) expect(['baby', 'toddler', 'cook', 'watcher']).toContain(spriteOf(form))
+    for (const form of FORMS) expect(DRAWN_SPRITES).toContain(spriteOf(form))
   })
 
   test('P-002: 抽選がどんな値でも、反応は決まった中のどれか', () => {

@@ -17,9 +17,39 @@ export function chefShowOf(turn: Turn, before: FormId | null, dish: string | nul
   return { outcome: turn.outcome, growing, before: was, after: grown ?? was, dish }
 }
 
-const HEIGHT: Record<Sprite, number> = { baby: 70, toddler: 95, cook: 135, watcher: 150 }
-const ASPECT: Record<Sprite, number> = { baby: 165 / 176, toddler: 168 / 215, cook: 230 / 277, watcher: 140 / 303 }
-const GLIDES: Record<Sprite, boolean> = { baby: false, toddler: false, cook: false, watcher: true }
+const HEIGHT: Record<Sprite, number> = {
+  baby: 70,
+  toddler: 95,
+  'toddler-calm': 95,
+  'apprentice-night': 115,
+  'apprentice-adventure': 115,
+  'apprentice-devoted': 115,
+  'apprentice-together': 115,
+  cook: 135,
+  watcher: 150,
+}
+const ASPECT: Record<Sprite, number> = {
+  baby: 165 / 176,
+  toddler: 168 / 215,
+  'toddler-calm': 220 / 199,
+  'apprentice-night': 270 / 246,
+  'apprentice-adventure': 312 / 235,
+  'apprentice-devoted': 206 / 237,
+  'apprentice-together': 244 / 249,
+  cook: 230 / 277,
+  watcher: 140 / 303,
+}
+const GLIDES: Record<Sprite, boolean> = {
+  baby: false,
+  toddler: false,
+  'toddler-calm': false,
+  'apprentice-night': false,
+  'apprentice-adventure': false,
+  'apprentice-devoted': false,
+  'apprentice-together': false,
+  cook: false,
+  watcher: true,
+}
 
 const IDLE_A = 1
 const IDLE_B = 2
@@ -30,7 +60,17 @@ const POP = 6
 const COOK_A = 7
 const COOK_B = 8
 const EAT = 9
-const MEAL_W: Record<Sprite, number> = { baby: 206 / 165, toddler: 240 / 168, cook: 310 / 230, watcher: 200 / 140 }
+const MEAL_W: Record<Sprite, number> = {
+  baby: 206 / 165,
+  toddler: 240 / 168,
+  'toddler-calm': 220 / 220,
+  'apprentice-night': 300 / 270,
+  'apprentice-adventure': 330 / 312,
+  'apprentice-devoted': 278 / 206,
+  'apprentice-together': 348 / 244,
+  cook: 310 / 230,
+  watcher: 200 / 140,
+}
 
 const frameSrc = (sprite: Sprite, frame: number) => `/room/chef/${sprite}-${frame}.webp`
 
