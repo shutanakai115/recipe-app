@@ -39,17 +39,7 @@ const ASPECT: Record<Sprite, number> = {
   cook: 230 / 277,
   watcher: 140 / 303,
 }
-const GLIDES: Record<Sprite, boolean> = {
-  baby: false,
-  toddler: false,
-  'toddler-calm': false,
-  'apprentice-night': false,
-  'apprentice-adventure': false,
-  'apprentice-devoted': false,
-  'apprentice-together': false,
-  cook: false,
-  watcher: true,
-}
+const GLIDES: ReadonlySet<Sprite> = new Set(['watcher'])
 
 const IDLE_A = 1
 const IDLE_B = 2
@@ -217,7 +207,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
       return setFrame(popped ? POP : WIND)
     }
     if (doing.kind === 'walk') {
-      const glide = GLIDES[shown!]
+      const glide = GLIDES.has(shown!)
       const dx = doing.to.x - pose.x
       const dy = doing.to.y - pose.y
       const d = Math.hypot(dx, dy)

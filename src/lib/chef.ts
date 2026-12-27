@@ -86,7 +86,7 @@ export const FORMS: readonly FormId[] = [
   ...HIDDEN,
 ]
 
-export const COOK_DAYS_PER_EVOLUTION = 6
+const COOK_DAYS_PER_EVOLUTION = 6
 const LEANING_FROM_DAY = 3
 const RESTLESS_FROM_DAY = 5
 const SIGNAL_WEIGHT = 3
