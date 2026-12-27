@@ -1,6 +1,7 @@
-import type { FormId, Outcome, Random, Way } from './chef'
+import type { FormId, Mood, Outcome, Random, Way } from './chef'
 
-export type Sprite = 'baby' | 'toddler' | 'toddler-calm' | `apprentice-${Way}` | 'cook' | 'watcher'
+type CookSprite = Exclude<`cook-${Way}-${Mood}`, 'cook-night-lively'>
+export type Sprite = 'baby' | 'toddler' | 'toddler-calm' | `apprentice-${Way}` | 'cook' | CookSprite | 'watcher'
 
 const DRAWN: Partial<Record<FormId, Sprite>> = {
   baby: 'baby',
@@ -11,6 +12,20 @@ const DRAWN: Partial<Record<FormId, Sprite>> = {
   'apprentice-devoted': 'apprentice-devoted',
   'apprentice-together': 'apprentice-together',
   watcher: 'watcher',
+  'cook-night-calm': 'cook-night-calm',
+  'cook-adventure-lively': 'cook-adventure-lively',
+  'cook-adventure-calm': 'cook-adventure-calm',
+  'cook-devoted-lively': 'cook-devoted-lively',
+  'cook-devoted-calm': 'cook-devoted-calm',
+  'cook-together-lively': 'cook-together-lively',
+  'cook-together-calm': 'cook-together-calm',
+  'head-night-calm': 'cook-night-calm',
+  'head-adventure-lively': 'cook-adventure-lively',
+  'head-adventure-calm': 'cook-adventure-calm',
+  'head-devoted-lively': 'cook-devoted-lively',
+  'head-devoted-calm': 'cook-devoted-calm',
+  'head-together-lively': 'cook-together-lively',
+  'head-together-calm': 'cook-together-calm',
 }
 
 export const spriteOf = (form: FormId): Sprite => DRAWN[form] ?? 'cook'

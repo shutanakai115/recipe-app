@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { FORMS, OUTCOMES, WAYS } from './chef'
+import { FORMS, MOODS, OUTCOMES, WAYS } from './chef'
 import { type Growing, REACTIONS, cookShow, reactionOf, spriteOf } from './chef-show'
 
 const total = (outcome: (typeof OUTCOMES)[number], growing: Growing = null) =>
@@ -13,6 +13,7 @@ const DRAWN_SPRITES = [
   'toddler-calm',
   ...WAYS.map((w) => `apprentice-${w}`),
   'cook',
+  ...WAYS.flatMap((w) => MOODS.map((m) => `cook-${w}-${m}`)).filter((s) => s !== 'cook-night-lively'),
   'watcher',
 ]
 
@@ -45,14 +46,19 @@ describe('振る舞い(B)', () => {
     for (const outcome of OUTCOMES) expect(kinds(outcome)).not.toContain('glow')
   })
 
-  test('B-005: 絵がある姿はその子の絵で見せる。まだ絵が無い一人前・料理長と隠れキャラは親父の絵で見せる', () => {
+  test('B-005: 絵がある姿はその子の絵で見せる。料理長は同じ型・気質の一人前の絵で、まだ絵が無い隠れキャラは親父の絵で見せる', () => {
     expect(spriteOf('baby')).toBe('baby')
     expect(spriteOf('toddler-lively')).toBe('toddler')
     expect(spriteOf('toddler-calm')).toBe('toddler-calm')
     for (const way of WAYS) expect(spriteOf(`apprentice-${way}`)).toBe(`apprentice-${way}`)
     expect(spriteOf('watcher')).toBe('watcher')
-    expect(spriteOf('cook-adventure-calm')).toBe('cook')
-    expect(spriteOf('head-together-lively')).toBe('cook')
+    for (const way of WAYS) {
+      for (const mood of MOODS) {
+        const drawn = way === 'night' && mood === 'lively' ? 'cook' : `cook-${way}-${mood}`
+        expect(spriteOf(`cook-${way}-${mood}`)).toBe(drawn)
+        expect(spriteOf(`head-${way}-${mood}`)).toBe(drawn)
+      }
+    }
     expect(spriteOf('nightKing')).toBe('cook')
   })
 
