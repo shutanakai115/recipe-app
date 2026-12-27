@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { photoFileRoutes } from './photos'
+import { chefRoutes, openRoutes } from './routes/chef'
 import { dishRoutes } from './routes/dishes'
 import { inviteRoutes, meRoutes, sessionRoutes } from './routes/devices'
 import { joinRoutes } from './routes/join'
@@ -30,6 +31,8 @@ const app = new Hono()
   .route('/api/shopping', shoppingRoutes)
   .route('/api/tags', tagRoutes)
   .route('/api/import', importRoutes)
+  .route('/api/chef', chefRoutes)
+  .route('/api/opens', openRoutes)
   .route('/photos', photoFileRoutes)
 
 app.notFound((c) => c.json({ ok: false as const, error: '見つかりませんでした' }, 404))

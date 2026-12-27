@@ -1,0 +1,150 @@
+import { and, count, eq, gte, isNull, sql } from 'drizzle-orm'
+import type { Db } from '~/db/client'
+import { appOpens, chefCooks, chefForms, chefs, cookLogCooks, cookLogs, logReactions, meals, tags } from '~/db/schema'
+import { type Chef, type FormId, type Growth, type Omen, type Random, type Stage, formOf, omenOf } from '~/lib/chef'
+import {
+  type ChefForm,
+  type Cooking,
+  type LoggedDish,
+  type MealRecord,
+  chefDishOf,
+  cook,
+  cookDaysOf,
+  formNow,
+  growUp,
+  timesBefore,
+} from '~/lib/chef-life'
+import type { TagKey } from '~/lib/tags'
+
+export type ChefLook = { form: FormId; stage: Stage; shiny: boolean }
+export type ChefView = ChefLook & { name: string; omen: Omen }
+export type ChefTurn = Cooking & { evolved: ChefLook | 'graduated' | null }
+
+type FormRow = typeof chefForms.$inferSelect
+type Current = { id: string; name: string; startedAt: number; form: ChefForm }
+
+const lookOf = (chef: Chef): ChefLook => ({ form: formOf(chef), stage: chef.stage, shiny: chef.shiny })
+
+function chefOfRow(row: FormRow): Chef {
+  const rest = { temper: row.temper, hidden: row.hidden, shiny: row.shiny }
+  if (row.stage === 'toddler') return { stage: 'toddler', mood: row.mood, ...rest }
+  if (row.stage === 'apprentice') return { stage: 'apprentice', mood: row.mood, way: row.way!, ...rest }
+  return { stage: row.stage, mood: row.mood, way: row.way!, ...rest }
+}
+
+function formValues(chefId: string, { chef, since }: ChefForm): typeof chefForms.$inferInsert {
+  if (chef.stage === 'baby' || chef.temper === null) throw new Error('a newborn has no evolved form to store')
+  const way = chef.stage === 'toddler' ? null : chef.way
+  return { chefId, stage: chef.stage, mood: chef.mood, way, temper: chef.temper, hidden: chef.hidden, shiny: chef.shiny, since }
+}
+
+async function currentChef(db: Db, householdId: string, today: string): Promise<Current> {
+  const find = () => db.select().from(chefs).where(and(eq(chefs.householdId, householdId), isNull(chefs.graduatedOn)))
+  const [existing] = await find()
+  if (!existing) await db.insert(chefs).values({ id: crypto.randomUUID(), householdId, bornOn: today }).onConflictDoNothing()
+  const born = existing ?? (await find())[0]!
+  const rows = await db.select().from(chefForms).where(eq(chefForms.chefId, born.id))
+  const form = formNow(born.bornOn, rows.map((row) => ({ chef: chefOfRow(row), since: row.since })))
+  const startedAt = rows.find((row) => row.stage === form.chef.stage)?.createdAt ?? born.createdAt
+  return { id: born.id, name: born.name, startedAt, form }
+}
+
+async function mealRecords(db: Db, householdId: string): Promise<Map<string, MealRecord>> {
+  const inHousehold = eq(meals.householdId, householdId)
+  const [mealRows, logRows, memoRows, cookRows] = await Promise.all([
+    db
+      .select({
+        id: meals.id,
+        on: meals.eatenOn,
+        slot: meals.meal,
+        finished: sql<boolean>`exists (select 1 from meal_finishes f where f.meal_id = ${meals.id})`.mapWith(Boolean),
+      })
+      .from(meals)
+      .where(inHousehold),
+    db
+      .select({ id: cookLogs.id, mealId: cookLogs.mealId, dishId: cookLogs.dishId, logged: sql<number>`cook_logs.rowid` })
+      .from(cookLogs)
+      .innerJoin(meals, eq(meals.id, cookLogs.mealId))
+      .where(inHousehold),
+    db
+      .select({ logId: logReactions.logId, key: tags.key })
+      .from(logReactions)
+      .innerJoin(tags, eq(tags.id, logReactions.tagId))
+      .where(and(eq(tags.householdId, householdId), eq(tags.kind, 'memo'))),
+    db
+      .select({ logId: cookLogCooks.logId, cooks: count() })
+      .from(cookLogCooks)
+      .innerJoin(cookLogs, eq(cookLogs.id, cookLogCooks.logId))
+      .innerJoin(meals, eq(meals.id, cookLogs.mealId))
+      .where(inHousehold)
+      .groupBy(cookLogCooks.logId),
+  ])
+  const memosOf = new Map<string, TagKey[]>()
+  for (const { logId, key } of memoRows) if (key) memosOf.set(logId, [...(memosOf.get(logId) ?? []), key])
+  const cooksOf = new Map(cookRows.map((r) => [r.logId, r.cooks]))
+  const dishesOf = new Map<string, LoggedDish[]>()
+  for (const log of logRows) {
+    const dish = { dishId: log.dishId, memos: memosOf.get(log.id) ?? [], cooks: cooksOf.get(log.id) ?? 0, logged: log.logged }
+    dishesOf.set(log.mealId!, [...(dishesOf.get(log.mealId!) ?? []), dish])
+  }
+  return new Map(mealRows.map(({ id, ...meal }) => [id, { ...meal, dishes: dishesOf.get(id) ?? [] }]))
+}
+
+async function growthOf(db: Db, householdId: string, chef: Current, records: Map<string, MealRecord>): Promise<Growth> {
+  const [opened] = await db
+    .select({ opens: count() })
+    .from(appOpens)
+    .where(and(eq(appOpens.householdId, householdId), gte(appOpens.openedAt, chef.startedAt)))
+  return { days: cookDaysOf([...records.values()]), since: chef.form.since, opens: opened?.opens ?? 0 }
+}
+
+export async function viewChef(db: Db, householdId: string, today: string): Promise<ChefView> {
+  const chef = await currentChef(db, householdId, today)
+  const growth = await growthOf(db, householdId, chef, await mealRecords(db, householdId))
+  return { name: chef.name, ...lookOf(chef.form.chef), omen: omenOf(growth, chef.form.chef.temper) }
+}
+
+async function cookOnce(db: Db, householdId: string, chef: Current, mealId: string, record: MealRecord | undefined, random: Random) {
+  const stored = () => db.select().from(chefCooks).where(eq(chefCooks.mealId, mealId))
+  const [done] = await stored()
+  if (done) return done
+  const dishId = chefDishOf(record?.dishes ?? [])
+  if (!dishId) return undefined
+  const cooked = await db
+    .select({ chefId: chefCooks.chefId, dishId: chefCooks.dishId })
+    .from(chefCooks)
+    .innerJoin(chefs, eq(chefs.id, chefCooks.chefId))
+    .where(eq(chefs.householdId, householdId))
+  const rolled = cook(chef.form.chef.stage, timesBefore(cooked, chef.id, dishId), random)
+  await db.insert(chefCooks).values({ mealId, chefId: chef.id, dishId, ...rolled }).onConflictDoNothing()
+  const [saved] = await stored()
+  return saved
+}
+
+async function growOnce(db: Db, householdId: string, chef: Current, growth: Growth, random: Random) {
+  const grown = growUp(chef.form, growth, random)
+  if (grown === null) return null
+  if (grown.next === 'graduated') {
+    const [left] = await db.batch([
+      db
+        .update(chefs)
+        .set({ graduatedOn: grown.on })
+        .where(and(eq(chefs.id, chef.id), isNull(chefs.graduatedOn)))
+        .returning({ id: chefs.id }),
+      db.insert(chefs).values({ id: crypto.randomUUID(), householdId, bornOn: grown.on }).onConflictDoNothing(),
+    ])
+    return left.length > 0 ? grown.next : null
+  }
+  const form = { chef: grown.next, since: grown.on }
+  const inserted = await db.insert(chefForms).values(formValues(chef.id, form)).onConflictDoNothing().returning({ stage: chefForms.stage })
+  return inserted.length > 0 ? lookOf(grown.next) : null
+}
+
+export async function cookForMeal(db: Db, householdId: string, mealId: string, today: string, random: Random): Promise<ChefTurn | null> {
+  const chef = await currentChef(db, householdId, today)
+  const records = await mealRecords(db, householdId)
+  const cooked = await cookOnce(db, householdId, chef, mealId, records.get(mealId), random)
+  if (!cooked) return null
+  const evolved = await growOnce(db, householdId, chef, await growthOf(db, householdId, chef, records), random)
+  return { outcome: cooked.outcome, happening: cooked.happening, evolved }
+}

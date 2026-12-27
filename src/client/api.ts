@@ -136,6 +136,8 @@ export const getMeal = query(
   'meal',
 )
 
+export const getChef = query(() => call(client.api.chef.$get()), 'chef')
+
 export const getTags = remembered(() => call(client.api.tags.$get()), 'tags')
 
 export const getShopping = query(() => call(client.api.shopping.$get()), 'shopping')
