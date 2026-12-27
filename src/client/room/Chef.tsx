@@ -26,6 +26,13 @@ const HEIGHT: Record<Sprite, number> = {
   'apprentice-devoted': 115,
   'apprentice-together': 115,
   cook: 135,
+  'cook-night-calm': 135,
+  'cook-adventure-lively': 135,
+  'cook-adventure-calm': 165,
+  'cook-devoted-lively': 135,
+  'cook-devoted-calm': 135,
+  'cook-together-lively': 135,
+  'cook-together-calm': 135,
   watcher: 150,
 }
 const ASPECT: Record<Sprite, number> = {
@@ -37,6 +44,13 @@ const ASPECT: Record<Sprite, number> = {
   'apprentice-devoted': 206 / 237,
   'apprentice-together': 244 / 249,
   cook: 230 / 277,
+  'cook-night-calm': 132 / 270,
+  'cook-adventure-lively': 350 / 276,
+  'cook-adventure-calm': 386 / 329,
+  'cook-devoted-lively': 298 / 274,
+  'cook-devoted-calm': 346 / 280,
+  'cook-together-lively': 350 / 277,
+  'cook-together-calm': 234 / 280,
   watcher: 140 / 303,
 }
 const GLIDES: ReadonlySet<Sprite> = new Set(['watcher'])
@@ -59,6 +73,13 @@ const MEAL_W: Record<Sprite, number> = {
   'apprentice-devoted': 278 / 206,
   'apprentice-together': 348 / 244,
   cook: 310 / 230,
+  'cook-night-calm': 214 / 132,
+  'cook-adventure-lively': 350 / 350,
+  'cook-adventure-calm': 386 / 386,
+  'cook-devoted-lively': 300 / 298,
+  'cook-devoted-calm': 382 / 346,
+  'cook-together-lively': 350 / 350,
+  'cook-together-calm': 234 / 234,
   watcher: 200 / 140,
 }
 
