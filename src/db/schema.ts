@@ -9,6 +9,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import type { Hidden, Mood, Outcome, Stage, Temper, Way } from '../lib/chef.ts'
+import type { Sight } from '../lib/chef-scenes.ts'
 import type { MealSlot } from '../lib/meal-slots.ts'
 import type { TagKey, TagKind } from '../lib/tags.ts'
 
@@ -341,6 +342,21 @@ export const chefCooks = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index('chef_cooks_chef_dish_idx').on(t.chefId, t.dishId)],
+)
+
+export const chefSights = sqliteTable(
+  'chef_sights',
+  {
+    memberId: text('member_id')
+      .notNull()
+      .references(() => members.id, { onDelete: 'cascade' }),
+    chefId: text('chef_id')
+      .notNull()
+      .references(() => chefs.id, { onDelete: 'cascade' }),
+    sight: text('sight').$type<Sight>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.chefId, t.sight] })],
 )
 
 export const appOpens = sqliteTable(

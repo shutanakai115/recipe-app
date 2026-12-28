@@ -30,8 +30,7 @@ const DRAWN: Partial<Record<FormId, Sprite>> = {
 
 export const spriteOf = (form: FormId): Sprite => DRAWN[form] ?? 'cook'
 
-export type Growing = 'grew' | 'graduated' | null
-export type BeatKind = 'walk' | 'cook' | 'serve' | 'eat' | 'verdict' | 'cheer' | 'glow' | 'reveal'
+export type BeatKind = 'walk' | 'cook' | 'serve' | 'eat' | 'verdict' | 'cheer'
 export type Beat = { kind: BeatKind; ms: number }
 
 const SHOW_MS = {
@@ -41,11 +40,9 @@ const SHOW_MS = {
   eat: 1500,
   verdict: { burnt: 1500, plain: 900, great: 1800 },
   cheer: { plain: 600, great: 2200 } as Partial<Record<Outcome, number>>,
-  glow: 1400,
-  reveal: 1600,
 }
 
-export const cookShow = (outcome: Outcome, growing: Growing): Beat[] => {
+export const cookShow = (outcome: Outcome): Beat[] => {
   const cheer = SHOW_MS.cheer[outcome]
   return [
     { kind: 'walk', ms: SHOW_MS.walk },
@@ -54,12 +51,6 @@ export const cookShow = (outcome: Outcome, growing: Growing): Beat[] => {
     { kind: 'eat', ms: SHOW_MS.eat },
     { kind: 'verdict', ms: SHOW_MS.verdict[outcome] },
     ...(cheer ? [{ kind: 'cheer' as const, ms: cheer }] : []),
-    ...(growing
-      ? [
-          { kind: 'glow' as const, ms: SHOW_MS.glow },
-          { kind: 'reveal' as const, ms: SHOW_MS.reveal },
-        ]
-      : []),
   ]
 }
 

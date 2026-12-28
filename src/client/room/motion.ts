@@ -1,8 +1,12 @@
 import { createSignal } from 'solid-js'
+import { residentForm } from '~/lib/chef-scenes'
+import { spriteOf } from '~/lib/chef-show'
 import { type RoomMove, type Visit, launchMove, pullMove, roomMove, visitMove } from '~/lib/room-moves'
+import { getChef } from '../api'
 import { reducedMotion } from '../motion'
-import { type ChefShow, preloadChef } from './Chef'
+import type { ChefShow } from './Chef'
 import { ROOM_ASSETS, type Rect, type RoomTab, stopOf } from './scene'
+import { preload } from './sprites'
 
 export type RoomMotion =
   | { kind: 'launch'; move: RoomMove; from: null; to: RoomTab }
@@ -13,7 +17,9 @@ export type RoomMotion =
 const [motion, setMotion] = createSignal<RoomMotion | null>(null)
 export { motion as roomMotion }
 
-const [pick, setPick] = createSignal<((tab: RoomTab) => void) | null>(null)
+export type RoomPick = RoomTab | 'bundle' | 'name'
+
+const [pick, setPick] = createSignal<((picked: RoomPick) => void) | null>(null)
 
 export const endRoomMotion = () => {
   setPick(null)
@@ -26,13 +32,13 @@ export function pullToRoom(from: RoomTab | undefined, show: ChefShow | null = nu
   setMotion({ kind: 'rest', pull: a ? pullMove(a, reducedMotion()) : null, from: from ?? null, show })
 }
 
-export const waitForPick = () => new Promise<RoomTab>((resolve) => setPick(() => resolve))
+export const waitForPick = () => new Promise<RoomPick>((resolve) => setPick(() => resolve))
 
-export function pickFromRoom(tab: RoomTab) {
+export function pickFromRoom(picked: RoomPick) {
   const take = pick()
   if (!take) return false
   setPick(null)
-  take(tab)
+  take(picked)
   return true
 }
 
@@ -93,5 +99,7 @@ export function closePlacing() {
 
 export function preloadRoom() {
   for (const src of ROOM_ASSETS) new Image().src = src
-  preloadChef()
+  void getChef()
+    .then((chef) => preload(spriteOf(residentForm(chef.scenes, chef.form) ?? 'baby')))
+    .catch(() => undefined)
 }

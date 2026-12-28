@@ -167,6 +167,24 @@ export function layoutRoom(view: {
   }
 }
 
+export function counterSpots(room: RoomLayout) {
+  const counter = room.floor.find((o) => o.id === 'counter')!
+  return {
+    counter: { x: counter.x + counter.w / 2, y: counter.y + counter.h + 24 * room.unit },
+    counterTop: { x: counter.x + counter.w * 0.82, y: counter.y + counter.h * 0.57 },
+  }
+}
+
+const PHOTO = { w: 40, h: 62, gap: 12, rim: 4.5 }
+
+export function photoSpot(room: RoomLayout, slot: number): Rect {
+  const shelf = room.floor.find((o) => o.id === 'shelf')!
+  const u = room.unit
+  const pair = PHOTO.w * 2 + PHOTO.gap
+  const left = Math.max(shelf.x + shelf.w / 2 - (pair / 2 + 4) * u, PHOTO.rim * u)
+  return { x: left + slot * (PHOTO.w + PHOTO.gap) * u, y: shelf.y - (PHOTO.h + 14) * u, w: PHOTO.w * u, h: PHOTO.h * u }
+}
+
 export const fraction = (rect: Rect, size: [number, number]) => ({
   left: `${(rect.x / size[0]) * 100}%`,
   top: `${(rect.y / size[1]) * 100}%`,
