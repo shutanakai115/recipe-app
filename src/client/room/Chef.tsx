@@ -1,5 +1,6 @@
 import { Show, createSignal, onSettled } from 'solid-js'
 import type { FormId, Outcome } from '~/lib/chef'
+import { type Point, canStand } from '~/lib/chef-floor'
 import { type Beat, type Growing, type Reaction, type Sprite, cookShow, reactionOf, spriteOf } from '~/lib/chef-show'
 import { getChef } from '../api'
 import { reducedMotion } from '../motion'
@@ -133,14 +134,13 @@ const GROWN_TEXT: Record<'grew' | 'graduated', string> = {
 
 const REACT_MS = { wind: 260, total: 1100 }
 
-type Point = { x: number; y: number }
 type Doing =
   | { kind: 'idle'; until: number }
   | { kind: 'walk'; to: Point }
   | { kind: 'react'; reaction: Reaction; at: number }
   | { kind: 'show'; cue: ChefCue; beats: Beat[]; at: number; from: Point; beat: Beat | null }
 
-type Floor = { spot: () => Point; counter: Point; counterTop: Point; blocked: (p: Point) => boolean }
+type Floor = { spot: () => Point; counter: Point; counterTop: Point }
 
 function floorOf(room: RoomLayout): Floor {
   const u = room.unit
@@ -150,17 +150,14 @@ function floorOf(room: RoomLayout): Floor {
   const bottom = room.area.h - 24 * u
   const left = Math.min(...room.floor.map((o) => o.x)) + 24 * u
   const right = Math.max(...room.floor.map((o) => o.x + o.w)) - 24 * u
-  const blocked = (p: Point) =>
-    room.floor.some((o) => p.x > o.x - 6 * u && p.x < o.x + o.w + 6 * u && p.y > feet(o) - 30 * u && p.y < feet(o) + 12 * u)
   const counter = room.floor.find((o) => o.id === 'counter')!
   return {
     counter: { x: counter.x + counter.w / 2, y: feet(counter) + 24 * u },
     counterTop: { x: counter.x + counter.w * 0.82, y: counter.y + counter.h * 0.57 },
-    blocked,
     spot: () => {
       for (let i = 0; i < 60; i++) {
         const p = { x: left + Math.random() * (right - left), y: top + Math.random() * (bottom - top) }
-        if (!blocked(p)) return p
+        if (canStand(p, room.floor, u)) return p
       }
       return { x: (left + right) / 2, y: top }
     },
