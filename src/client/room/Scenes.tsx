@@ -140,7 +140,7 @@ export function WallPhotos(props: { room: RoomLayout; photos: ChefView['wall']; 
             ref={(node) => (el = node)}
             class="absolute flex flex-col bg-surface"
             style={{
-              ...{ left: `${spot.x}px`, top: `${spot.y}px`, width: `${spot.w}px`, height: `${spot.h}px`, padding: `${3 * u}px` },
+              left: `${spot.x}px`, top: `${spot.y}px`, width: `${spot.w}px`, height: `${spot.h}px`, padding: `${3 * u}px`,
               border: `${2.2 * u}px solid var(--color-ink)`,
               'border-radius': `${3 * u}px`,
               'box-shadow': `0 0 0 ${2.5 * u}px ${FRAME_BG[photo().color]}, 0 0 0 ${4.5 * u}px var(--color-ink)`,
@@ -200,11 +200,11 @@ export function SceneStage(props: { room: RoomLayout; cue: SceneCue }) {
     const wide = look.frame >= COOK_A ? MEAL_W[look.sprite] : 1
     swap(chefImg, frameSrc(look.sprite, look.frame))
     Object.assign(el.style, {
-      ...{ left: `${look.x - w / 2}px`, top: `${look.y - h - look.lift}px`, width: `${w}px`, height: `${h}px` },
+      left: `${look.x - w / 2}px`, top: `${look.y - h - look.lift}px`, width: `${w}px`, height: `${h}px`,
       zIndex: String(look.dim > 0 ? LAYER.chef : Math.round(look.y) + 1),
     })
     Object.assign(chefImg.style, {
-      ...{ left: `${(1 - wide) * 50}%`, width: `${wide * 100}%` },
+      left: `${(1 - wide) * 50}%`, width: `${wide * 100}%`,
       transform: `scale(${look.dir * look.sx}, ${look.sy})`,
       filter: look.dark ? 'brightness(0)' : '',
     })
@@ -218,7 +218,7 @@ export function SceneStage(props: { room: RoomLayout; cue: SceneCue }) {
     const w = shade.h * ASPECT[shade.sprite]
     swap(shadeImg, frameSrc(shade.sprite, shade.frame))
     Object.assign(shadeImg.style, {
-      ...{ left: `${shade.x - w / 2}px`, top: `${shade.y - shade.h}px`, width: `${w}px`, height: `${shade.h}px` },
+      left: `${shade.x - w / 2}px`, top: `${shade.y - shade.h}px`, width: `${w}px`, height: `${shade.h}px`,
       transform: `scale(${shade.sx}, ${shade.sy})`,
       filter: shade.lit ? '' : 'brightness(0)',
     })
@@ -252,7 +252,7 @@ export function SceneStage(props: { room: RoomLayout; cue: SceneCue }) {
     if (parts.burst && look.sprite) {
       const h = HEIGHT[look.sprite]
       Object.assign(parts.burst.style, {
-        ...{ left: `${look.x}px`, top: `${look.y - (h / 2) * u}px` },
+        left: `${look.x}px`, top: `${look.y - (h / 2) * u}px`,
         transform: `scale(${(0.7 + 0.55 * look.burst) * Math.max(0.8, h / 120) * u})`,
       })
     }
@@ -358,8 +358,8 @@ export function SceneStage(props: { room: RoomLayout; cue: SceneCue }) {
             ref={(el) => (parts.print = el)}
             class="pointer-events-none absolute flex -rotate-3 items-center justify-center rounded-[4px] border-ink bg-white opacity-0"
             style={{
-              ...{ left: `${at.x - 123 * u}px`, top: `${at.y - 267 * u}px`, width: `${186 * u}px`, height: `${186 * u}px` },
-              ...{ padding: `${9 * u}px`, 'border-width': `${3 * u}px`, 'z-index': LAYER.shade },
+              left: `${at.x - 123 * u}px`, top: `${at.y - 267 * u}px`, width: `${186 * u}px`, height: `${186 * u}px`,
+              padding: `${9 * u}px`, 'border-width': `${3 * u}px`, 'z-index': LAYER.shade,
             }}
             data-farewell-dish={kept().photoKey ? 'photo' : 'drawing'}
           >

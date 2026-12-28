@@ -526,9 +526,9 @@ function FinishMealForm(props: { mealId: string; onDone: () => void }) {
         }),
       )
       const from = roomTabOf(location.pathname)
-      const now = await getChef().catch(() => null)
+      const now = chef && first ? await getChef().catch(() => null) : null
       props.onDone()
-      if (chef && first && now) pullToRoom(from, { outcome: chef.outcome, sprite: spriteOf(cookingForm(now.scenes, now.form)), dish })
+      if (chef && now) pullToRoom(from, { outcome: chef.outcome, sprite: spriteOf(cookingForm(now.scenes, now.form)), dish })
     } catch (e) {
       setError(errorMessage(e))
       setSaving(false)

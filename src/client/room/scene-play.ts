@@ -269,8 +269,8 @@ function farewell(scene: Farewell, room: RoomLayout): Record<string, Drawn> {
     farewell: {
       enter: ({ look, at, frames }) =>
         Object.assign(look, {
-          ...{ sprite, x: at.x, y: at.y, dir: 1, lift: 0, camera: frames.near, dish: 1 },
-          ...{ dim: 0, spot: 0, shade: null, print: 0, card: null, bubble: 'めしあがれ' },
+          sprite, x: at.x, y: at.y, dir: 1, lift: 0, camera: frames.near, dish: 1,
+          dim: 0, spot: 0, shade: null, print: 0, card: null, bubble: 'めしあがれ',
         }),
       step: (stage, _k, t) => breathe(stage, t),
     },
@@ -293,8 +293,8 @@ function farewell(scene: Farewell, room: RoomLayout): Record<string, Drawn> {
     hang: {
       enter: (stage) =>
         Object.assign(stage.look, {
-          ...{ sprite: null, bubble: null, card: null, dish: 0, dim: 0, spot: 0, shade: null, print: 0 },
-          ...{ camera: stage.frames.wall, hung: true },
+          sprite: null, bubble: null, card: null, dish: 0, dim: 0, spot: 0, shade: null, print: 0,
+          camera: stage.frames.wall, hung: true,
         }),
       step: ({ look }, k) => (look.tint = 0.75 - 0.45 * k),
     },
@@ -343,9 +343,9 @@ export function stageOf(room: RoomLayout, near: Rect, slot: number, still: boole
       wall: framing({ x: photo.x + photo.w / 2 - 80 * u, y: photo.y - 55 * u, w: 160 * u, h: 200 * u }, 0.95, room.area),
     },
     look: {
-      ...{ camera: ROOM_CAMERA, sprite: null, frame: IDLE_A, x: at.x, y: at.y, dir: 1, lift: 0, sx: 1, sy: 1, dark: false },
-      ...{ bundle: null, tilt: 0, hop: 0, dim: 0, spot: 0, spotX: 0, shade: null, print: 0, burst: 0, dish: 0, tint: 0 },
-      ...{ bubble: null, card: null, hung: false },
+      camera: ROOM_CAMERA, sprite: null, frame: IDLE_A, x: at.x, y: at.y, dir: 1, lift: 0, sx: 1, sy: 1, dark: false,
+      bundle: null, tilt: 0, hop: 0, dim: 0, spot: 0, spotX: 0, shade: null, print: 0, burst: 0, dish: 0, tint: 0,
+      bubble: null, card: null, hung: false,
     },
   }
 }
