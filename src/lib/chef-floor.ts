@@ -9,6 +9,6 @@ export const canStand = (feet: Point, furniture: readonly Box[], unit: number) =
     (o) =>
       feet.x <= o.x - SIDE_GAP * unit ||
       feet.x >= o.x + o.w + SIDE_GAP * unit ||
-      feet.y <= o.y + o.h - 30 * unit ||
+      feet.y <= o.y ||
       feet.y >= o.y + o.h + FRONT_GAP * unit,
   )
