@@ -1,7 +1,11 @@
-import { useLocation, useNavigate } from '@solidjs/router'
+import { revalidate, useLocation, useNavigate } from '@solidjs/router'
 import { For, Show, createSignal, flush, onSettled } from 'solid-js'
+import { residentForm, sightOf } from '~/lib/chef-scenes'
+import { spriteOf } from '~/lib/chef-show'
 import { type PhaseKind, type RoomMove, type Surface, enterMove, phaseAt, pullMove, totalMs } from '~/lib/room-moves'
 import { skyBand } from '~/lib/sky-band'
+import type { ChefView, SceneView } from '~/worker/chef'
+import { call, client, getChef } from '../api'
 import { Masthead } from '../components/Masthead'
 import { dayToPlace } from '../components/TabBar'
 import { reducedMotion } from '../motion'
@@ -16,6 +20,7 @@ import {
   type RoomLayout,
   type RoomTab,
   cameraTransform,
+  counterSpots,
   ease,
   fitAspect,
   fraction,
@@ -31,7 +36,8 @@ import {
   zoomBetween,
 } from './scene'
 import { SKIES } from './sky'
-import { type ChefCue, type ChefShow, ChefActor } from './Chef'
+import { type ChefCue, type ChefShow, ChefActor, type Resident } from './Chef'
+import { NamingSheet, QUIET, RestingBundle, type SceneCue, SceneHud, SceneStage, WallPhotos } from './Scenes'
 
 const READY_BUDGET = { launch: 300, move: 150, visit: 150, rest: 300 }
 const SHEET_DIM = 0.45
@@ -340,6 +346,13 @@ function RoomOverlay(props: { motion: RoomMotion }) {
   const [staying, setStaying] = createSignal(false)
   const [resting, setResting] = createSignal(false)
   const [cue, setCue] = createSignal<ChefCue | null>(null)
+  const [scene, setScene] = createSignal<SceneCue | null>(null)
+  const [hud, setHud] = createSignal(QUIET)
+  const [resident, setResident] = createSignal<Resident | null>(null)
+  const [bundled, setBundled] = createSignal(false)
+  const [wall, setWall] = createSignal<ChefView['wall']>([])
+  const [fresh, setFresh] = createSignal<string | null>(null)
+  let chefName = ''
   const parts: Parts = {}
   let root: HTMLDivElement | undefined
   let frame = 0
@@ -549,23 +562,131 @@ function RoomOverlay(props: { motion: RoomMotion }) {
       frame = requestAnimationFrame(tick)
     })
 
+  const settleIn = (view: ChefView) => {
+    chefName = view.name
+    const form = residentForm(view.scenes, view.form)
+    setWall(view.wall)
+    setResident(form && { sprite: spriteOf(form), name: view.name, atCounter: view.scenes.length > 0 })
+    setBundled(view.scenes[0]?.kind === 'arrived')
+  }
+
+  const backToRoom = (from: Camera, stage: Stage) =>
+    new Promise<void>((resolve) => {
+      if (reducedMotion()) return resolve()
+      const start = performance.now()
+      const tick = (now: number) => {
+        if (ended) return resolve()
+        const k = span(now - start, 0, SHOW_ZOOM.out)
+        paint({ ...ROOM_FRAME, camera: zoomBetween(from, ROOM_CAMERA, ease(k)) }, stage)
+        if (k >= 1) return resolve()
+        frame = requestAnimationFrame(tick)
+      }
+      frame = requestAnimationFrame(tick)
+    })
+
+  const handOver = async () => {
+    for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+
+  const playScene = async (next: SceneView, room: RoomLayout, stage: Stage, opened: boolean) => {
+    let last = ROOM_CAMERA
+    void handOver().then(() => {
+      setBundled(false)
+      setResident(null)
+    })
+    await new Promise<void>((resolve) =>
+      setScene({
+        scene: next,
+        opened,
+        near: showFocus(room),
+        name: () => chefName,
+        aim: (camera) => {
+          last = camera
+          paint({ ...ROOM_FRAME, camera }, stage)
+        },
+        tell: setHud,
+        hang: () => {
+          if (next.kind !== 'graduated') return
+          setFresh(next.photo.chefId)
+          setWall((photos) => [...photos.filter((p) => p.slot !== next.photo.slot), next.photo])
+        },
+        ended: () => ended,
+        done: resolve,
+      }),
+    )
+    if (ended) return
+    if (next.kind !== 'graduated') {
+      setResident({ sprite: next.kind === 'grew' ? spriteOf(next.to.form) : 'baby', name: chefName, atCounter: true })
+      await handOver()
+    }
+    setScene(null)
+    void call(client.api.chef.sights.$post({ json: { chefId: next.chefId, sight: sightOf(next) } }))
+      .then(() => revalidate(getChef.key))
+      .catch(() => undefined)
+    await backToRoom(last, stage)
+  }
+
+  const playScenes = async (scenes: SceneView[], room: RoomLayout, stage: Stage, opened = false) => {
+    for (const next of scenes) if (!ended) await playScene(next, room, stage, opened)
+  }
+
+  let named: (() => void) | null = null
+  const nameInRoom = () =>
+    new Promise<void>((resolve) => {
+      setHud({ ...QUIET, ask: 'name' })
+      named = () => {
+        setResident((now) => now && { ...now, name: chefName, atCounter: false })
+        resolve()
+      }
+    })
+
+  const answerName = (name: string | null) => {
+    if (name !== null) chefName = name
+    setHud(QUIET)
+    if (named) named()
+    else scene()?.press?.('button')
+    named = null
+  }
+
   const rest = async (room: RoomLayout, stage: Stage, from: Side | null, pull: RoomMove | null, chefShow: ChefShow | null) => {
     const leaving = pull !== null && from !== null
+    const arriving = getChef().then(
+      (chef) => {
+        if (!ended) settleIn(chef)
+        return chef.scenes
+      },
+      () => [],
+    )
     if (!(await show(leaving ? firstFrame(pull, from, null, stage) : ROOM_FRAME, stage))) return finish(true)
     if (leaving) await playMove(pull, from, null, stage)
+    const scenes = await arriving
+    if (ended) return
+    const arrivals = scenes.filter((s) => s.kind === 'arrived')
+    if (chefShow) await playScenes(arrivals, room, stage)
     if (chefShow && !ended) {
       paint(ROOM_FRAME, stage)
+      setResident({ sprite: chefShow.sprite, name: chefName, atCounter: false })
       await closeUp(playShow(chefShow), stage, framing(showFocus(room), SHOW_ZOOM.fill, stage.area))
     }
+    if (chefShow || arrivals.length === 0) await playScenes(scenes.filter((s) => s.kind !== 'arrived'), room, stage)
     const counter = sideOf(room, 'place')!
     while (!ended) {
       paint(ROOM_FRAME, stage)
       setStaying(true)
       setResting(true)
-      const tab = await waitForPick()
+      const picked = await waitForPick()
       setResting(false)
       setStaying(false)
       if (ended) return
+      if (picked === 'bundle') {
+        await playScenes(scenes, room, stage, true)
+        continue
+      }
+      if (picked === 'name') {
+        await nameInRoom()
+        continue
+      }
+      const tab = picked
       const enter = enterMove(stopOf(tab)!, reducedMotion())
       if (tab !== 'place') {
         restoreScroll = 0
@@ -651,7 +772,7 @@ function RoomOverlay(props: { motion: RoomMotion }) {
           data-room-resting={resting() ? '' : undefined}
         >
           <div ref={(el) => (parts.back = el)} class="invisible absolute inset-0 origin-top-left">
-            <Show when={layout()}>{(room) => <RoomScene room={room()} parts={parts} resting={resting()} cue={cue()} />}</Show>
+            <Show when={layout()}>{(room) => <RoomScene room={room()} parts={parts} resting={resting()} cue={cue()} scene={scene()} resident={resident()} bundled={bundled()} wall={wall()} fresh={fresh()} />}</Show>
           </div>
         </div>
         <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[19] overflow-hidden">
@@ -683,13 +804,20 @@ function RoomOverlay(props: { motion: RoomMotion }) {
           </div>
         </Show>
       </Show>
-      <Show when={!staying()}>
+      <Show when={layout()}>
+        {(room) => <SceneHud hud={hud()} area={room().area} onPress={() => scene()?.press?.('button')} />}
+      </Show>
+      <Show when={hud().ask === 'name'}>
+        <NamingSheet name={chefName} onNamed={(name) => answerName(name)} onLater={() => answerName(null)} />
+      </Show>
+      <Show when={!staying() && hud().ask !== 'name'}>
         <div
           class="fixed inset-0 z-[25]"
           onPointerDown={() => {
             if (motion.kind === 'visit' || motion.kind === 'rest') {
               skipping = true
               skippingShow = true
+              scene()?.press?.('room')
             }
             else finish(true)
           }}
@@ -717,7 +845,17 @@ function Book(props: { parts: Parts }) {
   )
 }
 
-function RoomScene(props: { room: RoomLayout; parts: Parts; resting: boolean; cue: ChefCue | null }) {
+function RoomScene(props: {
+  room: RoomLayout
+  parts: Parts
+  resting: boolean
+  cue: ChefCue | null
+  scene: SceneCue | null
+  resident: Resident | null
+  bundled: boolean
+  wall: ChefView['wall']
+  fresh: string | null
+}) {
   const sky = SKIES[skyBand(new Date().getHours())]
   return (
     <>
@@ -746,6 +884,7 @@ function RoomScene(props: { room: RoomLayout; parts: Parts; resting: boolean; cu
           </div>
         )}
       </For>
+      <WallPhotos room={props.room} photos={props.wall} fresh={props.fresh} />
       <For each={props.room.floor}>
         {(placed) => (
           <>
@@ -816,7 +955,23 @@ function RoomScene(props: { room: RoomLayout; parts: Parts; resting: boolean; cu
           </>
         )}
       </For>
-      <ChefActor room={props.room} cue={props.cue} resting={props.resting} />
+      <Show when={props.bundled}>
+        <RestingBundle room={props.room} onOpen={() => pickFromRoom('bundle')} />
+      </Show>
+      <Show when={props.resting && props.resident && !props.resident.name}>
+        <button
+          type="button"
+          class="absolute z-[10001] flex min-h-11 -translate-x-1/2 -translate-y-full items-center"
+          style={{ left: `${counterSpots(props.room).counter.x}px`, top: `${props.room.area.h - 4}px` }}
+          onClick={() => pickFromRoom('name')}
+        >
+          <span class="rounded-full border-2 border-ink bg-highlight px-2.5 py-1 text-xs font-black whitespace-nowrap text-ink">名前をつける</span>
+        </button>
+      </Show>
+      <ChefActor room={props.room} cue={props.cue} resident={props.resident} resting={props.resting} />
+      <Show when={props.scene} keyed>
+        {(cue) => <SceneStage room={props.room} cue={cue} />}
+      </Show>
     </>
   )
 }

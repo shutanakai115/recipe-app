@@ -1,5 +1,7 @@
 import { revalidate, useLocation } from '@solidjs/router'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
+import { cookingForm } from '~/lib/chef-scenes'
+import { spriteOf } from '~/lib/chef-show'
 import { formatDay, localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import type { MealSlot } from '~/lib/meal-slots'
@@ -8,7 +10,6 @@ import { type ReactionChoice, splitReaction } from '~/lib/reactions'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
 import type { LogEntry, PlanEntry } from '~/worker/queries'
 import { client, errorMessage, getChef, getChoices, getMe, getMeal, getTags, send, showNotice } from '../api'
-import { chefShowOf } from '../room/Chef'
 import { pullToRoom } from '../room/motion'
 import { type ResizedPhoto, resizePhoto, uploadLogPhoto } from '../photo-upload'
 import { Boundary } from './Boundary'
@@ -508,7 +509,6 @@ function FinishMealForm(props: { mealId: string; onDone: () => void }) {
   const [error, setError] = createSignal<string | null>(null)
   const sent = () => data().meal.finishedBy.includes(myId())
   const location = useLocation()
-  const chefBefore = getChef().catch(() => null)
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
@@ -526,8 +526,9 @@ function FinishMealForm(props: { mealId: string; onDone: () => void }) {
         }),
       )
       const from = roomTabOf(location.pathname)
+      const now = await getChef().catch(() => null)
       props.onDone()
-      if (chef && first) pullToRoom(from, chefShowOf(chef, (await chefBefore)?.form ?? null, dish))
+      if (chef && first && now) pullToRoom(from, { outcome: chef.outcome, sprite: spriteOf(cookingForm(now.scenes, now.form)), dish })
     } catch (e) {
       setError(errorMessage(e))
       setSaving(false)

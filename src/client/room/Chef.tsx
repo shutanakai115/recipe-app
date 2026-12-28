@@ -1,135 +1,39 @@
 import { Show, createSignal, onSettled } from 'solid-js'
-import type { FormId, Outcome } from '~/lib/chef'
+import type { Outcome } from '~/lib/chef'
 import { type Point, canStand } from '~/lib/chef-floor'
-import { type Beat, type Growing, type Reaction, type Sprite, cookShow, reactionOf, spriteOf } from '~/lib/chef-show'
-import { getChef } from '../api'
+import { type Beat, type Reaction, type Sprite, cookShow, reactionOf } from '~/lib/chef-show'
 import { reducedMotion } from '../motion'
-import type { PlacedFloorObject, RoomLayout } from './scene'
+import { type PlacedFloorObject, type RoomLayout, counterSpots } from './scene'
+import {
+  ASPECT,
+  COOK_A,
+  COOK_B,
+  EAT,
+  HEIGHT,
+  IDLE_A,
+  IDLE_B,
+  MEAL_W,
+  POP,
+  type Prop,
+  WALK_A,
+  WALK_B,
+  WIND,
+  frameSrc,
+  preload,
+  propBox,
+  propSrc,
+} from './sprites'
 
-export type ChefShow = { outcome: Outcome; growing: Growing; before: Sprite; after: Sprite; dish: string | null }
+export type ChefShow = { outcome: Outcome; sprite: Sprite; dish: string | null }
 export type ChefCue = { show: ChefShow; skipped: () => boolean; done: () => void }
+export type Resident = { sprite: Sprite; name: string; atCounter: boolean }
 
-type Turn = { outcome: Outcome; evolved: { form: FormId } | 'graduated' | null }
-
-export function chefShowOf(turn: Turn, before: FormId | null, dish: string | null): ChefShow {
-  const grown = turn.evolved === 'graduated' ? 'baby' : turn.evolved && spriteOf(turn.evolved.form)
-  const was = before ? spriteOf(before) : (grown ?? 'baby')
-  const growing = turn.evolved === 'graduated' ? 'graduated' : turn.evolved ? 'grew' : null
-  return { outcome: turn.outcome, growing, before: was, after: grown ?? was, dish }
-}
-
-const HEIGHT: Record<Sprite, number> = {
-  baby: 70,
-  toddler: 95,
-  'toddler-calm': 95,
-  'apprentice-night': 115,
-  'apprentice-adventure': 115,
-  'apprentice-devoted': 115,
-  'apprentice-together': 115,
-  cook: 135,
-  'cook-night-calm': 203,
-  'cook-adventure-lively': 171,
-  'cook-adventure-calm': 120,
-  'cook-devoted-lively': 155,
-  'cook-devoted-calm': 83,
-  'cook-together-lively': 173,
-  'cook-together-calm': 156,
-  watcher: 150,
-  devotee: 136,
-  nightKing: 149,
-  wanderer: 173,
-  exploder: 104,
-  duo: 148,
-}
-const ASPECT: Record<Sprite, number> = {
-  baby: 165 / 176,
-  toddler: 168 / 215,
-  'toddler-calm': 220 / 199,
-  'apprentice-night': 270 / 246,
-  'apprentice-adventure': 312 / 235,
-  'apprentice-devoted': 206 / 237,
-  'apprentice-together': 244 / 249,
-  cook: 230 / 277,
-  'cook-night-calm': 254 / 416,
-  'cook-adventure-lively': 348 / 350,
-  'cook-adventure-calm': 354 / 246,
-  'cook-devoted-lively': 350 / 318,
-  'cook-devoted-calm': 284 / 171,
-  'cook-together-lively': 482 / 355,
-  'cook-together-calm': 306 / 321,
-  watcher: 140 / 303,
-  devotee: 216 / 280,
-  nightKing: 342 / 306,
-  wanderer: 352 / 355,
-  exploder: 270 / 213,
-  duo: 302 / 303,
-}
 const GLIDES: ReadonlySet<Sprite> = new Set(['watcher'])
-
-const IDLE_A = 1
-const IDLE_B = 2
-const WALK_A = 3
-const WALK_B = 4
-const WIND = 5
-const POP = 6
-const COOK_A = 7
-const COOK_B = 8
-const EAT = 9
-const MEAL_W: Record<Sprite, number> = {
-  baby: 206 / 165,
-  toddler: 240 / 168,
-  'toddler-calm': 220 / 220,
-  'apprentice-night': 300 / 270,
-  'apprentice-adventure': 330 / 312,
-  'apprentice-devoted': 278 / 206,
-  'apprentice-together': 348 / 244,
-  cook: 310 / 230,
-  'cook-night-calm': 346 / 254,
-  'cook-adventure-lively': 348 / 348,
-  'cook-adventure-calm': 354 / 354,
-  'cook-devoted-lively': 366 / 350,
-  'cook-devoted-calm': 284 / 284,
-  'cook-together-lively': 482 / 482,
-  'cook-together-calm': 306 / 306,
-  watcher: 200 / 140,
-  devotee: 302 / 216,
-  nightKing: 358 / 342,
-  wanderer: 352 / 352,
-  exploder: 274 / 270,
-  duo: 302 / 302,
-}
-
-const frameSrc = (sprite: Sprite, frame: number) => `/room/chef/${sprite}-${frame}.webp`
-
-type Prop = `dish-${Outcome}`
-const PROP_PX: Record<Prop, [number, number]> = {
-  'dish-plain': [75, 54],
-  'dish-burnt': [75, 78],
-  'dish-great': [75, 79],
-}
-const PX_PER_UNIT = 277 / 135
-const propSrc = (prop: Prop) => `/room/chef/${prop}.webp`
-
-const preload = (sprite: Sprite) => {
-  for (let frame = 1; frame <= EAT; frame++) new Image().src = frameSrc(sprite, frame)
-  for (const prop of Object.keys(PROP_PX) as Prop[]) new Image().src = propSrc(prop)
-}
-
-export function preloadChef() {
-  void getChef()
-    .then((chef) => preload(spriteOf(chef.form)))
-    .catch(() => undefined)
-}
 
 const OUTCOME_TEXT: Record<Outcome, { head: string; sub: string | null }> = {
   burnt: { head: 'ちょっと焦げた', sub: 'でも、ぜんぶ食べた' },
   plain: { head: 'ふつうにできた', sub: null },
   great: { head: '大成功!', sub: 'ほっぺが落ちそう' },
-}
-
-const GROWN_TEXT: Record<'grew' | 'graduated', string> = {
-  grew: 'すがたが変わった!',
-  graduated: 'お店を出しに旅立った。新しい子が来た',
 }
 
 const REACT_MS = { wind: 260, total: 1100 }
@@ -150,10 +54,8 @@ function floorOf(room: RoomLayout): Floor {
   const bottom = room.area.h - 24 * u
   const left = Math.min(...room.floor.map((o) => o.x)) + 24 * u
   const right = Math.max(...room.floor.map((o) => o.x + o.w)) - 24 * u
-  const counter = room.floor.find((o) => o.id === 'counter')!
   return {
-    counter: { x: counter.x + counter.w / 2, y: feet(counter) + 24 * u },
-    counterTop: { x: counter.x + counter.w * 0.82, y: counter.y + counter.h * 0.57 },
+    ...counterSpots(room),
     spot: () => {
       for (let i = 0; i < 60; i++) {
         const p = { x: left + Math.random() * (right - left), y: top + Math.random() * (bottom - top) }
@@ -173,15 +75,13 @@ const beatAt = (beats: Beat[], elapsed: number) => {
   return null
 }
 
-export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; resting: boolean }) {
+export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; resident: Resident | null; resting: boolean }) {
   const room = props.room
   const u = room.unit
   const floor = floorOf(room)
   const [sprite, setSprite] = createSignal<Sprite | null>(null)
-  const [name, setName] = createSignal('')
-  const [card, setCard] = createSignal<{ dish?: string | null; head: string; sub: string | null; outcome: Outcome | 'grown' } | null>(null)
+  const [card, setCard] = createSignal<{ dish?: string | null; head: string; sub: string | null; outcome: Outcome } | null>(null)
   const [bubble, setBubble] = createSignal<string | null>(null)
-  const [glowing, setGlowing] = createSignal(false)
   const [prop, setProp] = createSignal<Prop | null>(null)
   let shown: Sprite | null = null
   let el: HTMLButtonElement | undefined
@@ -189,6 +89,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
   const pose = { ...floor.spot(), dir: 1, lift: 0 }
   let doing: Doing = { kind: 'idle', until: 0 }
   let played: ChefCue | null = null
+  let living: Resident | null = null
   const started = performance.now()
 
   const show = (next: Sprite) => {
@@ -262,9 +163,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
     if (now > doing.until) rest(now)
   }
 
-  const endShow = ({ show: s, done }: ChefCue) => {
-    if (shown !== s.after) show(s.after)
-    setGlowing(false)
+  const endShow = ({ done }: ChefCue) => {
     setCard(null)
     setBubble(null)
     setProp(null)
@@ -276,13 +175,9 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
 
   const enterBeat = (s: ChefShow, kind: Beat['kind']) => {
     setBubble(kind === 'cook' ? 'じゅう…' : kind === 'eat' ? 'もぐもぐ' : null)
-    setGlowing(kind === 'glow')
     setProp(kind === 'serve' ? `dish-${s.outcome}` : null)
     if (kind === 'verdict') setCard({ ...OUTCOME_TEXT[s.outcome], dish: s.dish, outcome: s.outcome })
-    else if (kind === 'reveal') {
-      if (shown !== s.after) show(s.after)
-      setCard({ head: GROWN_TEXT[s.growing!], sub: null, outcome: 'grown' })
-    } else if (kind !== 'cheer') setCard(null)
+    else if (kind !== 'cheer') setCard(null)
   }
 
   const playShow = (now: number, play: Extract<Doing, { kind: 'show' }>) => {
@@ -313,16 +208,25 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
         return setFrame(EAT)
       case 'verdict':
         return setFrame(Math.floor(t / 400) % 2 ? IDLE_B : IDLE_A)
-      case 'cheer':
-      case 'reveal': {
+      case 'cheer': {
         const cycle = (t % 700) / 700
         const popped = cycle > 0.35
         if (popped && !reducedMotion()) pose.lift = Math.sin(((cycle - 0.35) / 0.65) * Math.PI) * 12 * u
         return setFrame(popped ? POP : WIND)
       }
-      case 'glow':
-        return setFrame(Math.floor(t / 160) % 2 ? IDLE_B : IDLE_A)
     }
+  }
+
+  const settle = (next: Resident | null) => {
+    living = next
+    if (!next) {
+      shown = null
+      setSprite(null)
+      return
+    }
+    if (next.atCounter) Object.assign(pose, floor.counter, { dir: 1 })
+    if (doing.kind !== 'show') doing = { kind: 'idle', until: performance.now() + 2500 }
+    show(next.sprite)
   }
 
   const begin = (next: ChefCue) => {
@@ -330,8 +234,8 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
     setCard(null)
     setBubble(null)
     setProp(null)
-    show(next.show.before)
-    doing = { kind: 'show', cue: next, beats: cookShow(next.show.outcome, next.show.growing), at: performance.now(), from: { x: pose.x, y: pose.y }, beat: null }
+    show(next.show.sprite)
+    doing = { kind: 'show', cue: next, beats: cookShow(next.show.outcome), at: performance.now(), from: { x: pose.x, y: pose.y }, beat: null }
   }
 
   const tap = () => {
@@ -345,15 +249,10 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
   onSettled(() => {
     let frame = 0
     let last = performance.now()
-    getChef()
-      .then((chef) => {
-        setName(chef.name)
-        if (!played) show(spriteOf(chef.form))
-      })
-      .catch(() => undefined)
     const tick = (now: number) => {
       const dt = Math.min(64, now - last)
       last = now
+      if (props.resident !== living) settle(props.resident)
       if (props.cue && props.cue !== played) begin(props.cue)
       if (shown) {
         step(now, dt)
@@ -365,12 +264,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
     return () => cancelAnimationFrame(frame)
   })
 
-  const propBox = (p: Prop) => {
-    const [w, h] = PROP_PX[p].map((px) => (px / PX_PER_UNIT) * u) as [number, number]
-    return { left: `${floor.counterTop.x - w / 2}px`, top: `${floor.counterTop.y - h}px`, width: `${w}px`, height: `${h}px` }
-  }
-
-  const label = () => (name() ? `${name()}(シェフ)` : 'シェフ')
+  const label = () => (props.resident?.name ? `${props.resident.name}(シェフ)` : 'シェフ')
 
   return (
     <Show when={sprite()}>
@@ -383,7 +277,6 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
             aria-label={label()}
             onClick={tap}
             data-chef={current()}
-            data-chef-glow={glowing() ? '' : undefined}
           >
             <span
               class="absolute rounded-[50%] bg-[radial-gradient(circle,rgb(42_29_21/0.45)_1px,transparent_1.4px)] bg-size-[4px_4px]"
@@ -394,10 +287,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
               src={frameSrc(current(), IDLE_A)}
               alt=""
               draggable={false}
-              class={[
-                'pointer-events-none absolute inset-0 size-full max-w-none transition-[filter] duration-300',
-                glowing() && 'animate-pulse brightness-[1.8] drop-shadow-[0_0_14px_#fff6d8]',
-              ]}
+              class="pointer-events-none absolute inset-0 size-full max-w-none"
             />
             <span class={['absolute inset-x-[20%] top-[25%] bottom-0', props.resting && 'pointer-events-auto']} />
           </button>
@@ -408,7 +298,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
                 alt=""
                 draggable={false}
                 class="pointer-events-none absolute"
-                style={{ ...propBox(p()), 'z-index': String(Math.round(floor.counter.y) - 1) }}
+                style={{ ...propBox(p(), floor.counterTop, u), 'z-index': String(Math.round(floor.counter.y) - 1) }}
                 data-chef-prop={p()}
               />
             )}
@@ -430,7 +320,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; restin
                 role="status"
                 class={[
                   'pointer-events-none absolute z-[10000] w-max max-w-[18rem] [word-break:auto-phrase] -translate-x-1/2 -translate-y-full rounded-xl border-[2.5px] border-ink px-3 py-2 text-center shadow-hard-sm',
-                  c().outcome === 'great' || c().outcome === 'grown' ? 'bg-accent text-surface' : 'bg-surface text-ink',
+                  c().outcome === 'great' ? 'bg-accent text-surface' : 'bg-surface text-ink',
                 ]}
                 style={{ left: `${floor.counter.x}px`, top: `${floor.counter.y - HEIGHT[current()] * u - 14 * u}px` }}
                 data-chef-card={c().outcome}

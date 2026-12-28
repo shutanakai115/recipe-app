@@ -3,13 +3,25 @@ import { Hono } from 'hono'
 import { getDb } from '~/db/client'
 import { appOpens } from '~/db/schema'
 import { countsAsOpen } from '~/lib/chef-life'
+import { type SightReport, parseChefName, parseSight } from '~/lib/chef-scenes'
 import { todayInJapan } from '~/lib/dates'
-import { viewChef } from '../chef'
-import { type AppEnv, requireSession } from '../session'
+import { markSight, nameChef, viewChef } from '../chef'
+import { type AppEnv, fail, jsonBody, requireSession } from '../session'
+
+const ok = { ok: true as const }
 
 export const chefRoutes = new Hono<AppEnv>()
   .use(requireSession)
-  .get('/', async (c) => c.json(await viewChef(getDb(), c.var.auth.householdId, todayInJapan()), 200))
+  .get('/', async (c) => c.json(await viewChef(getDb(), c.var.auth.householdId, c.var.auth.memberId, todayInJapan()), 200))
+  .put('/name', jsonBody<{ name: string }, string>((raw) => parseChefName(Object(raw).name)), async (c) => {
+    await nameChef(getDb(), c.var.auth.householdId, c.req.valid('json'))
+    return c.json(ok, 200)
+  })
+  .post('/sights', jsonBody<SightReport, SightReport>(parseSight), async (c) => {
+    const { householdId, memberId } = c.var.auth
+    const marked = await markSight(getDb(), householdId, memberId, c.req.valid('json'))
+    return marked ? c.json(ok, 200) : fail(c, 404, 'シェフが見つかりません')
+  })
 
 export const openRoutes = new Hono<AppEnv>().use(requireSession).post('/', async (c) => {
   const { householdId, memberId } = c.var.auth
