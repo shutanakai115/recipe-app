@@ -34,6 +34,11 @@ const HEIGHT: Record<Sprite, number> = {
   'cook-together-lively': 173,
   'cook-together-calm': 156,
   watcher: 150,
+  devotee: 136,
+  nightKing: 149,
+  wanderer: 173,
+  exploder: 104,
+  duo: 148,
 }
 const ASPECT: Record<Sprite, number> = {
   baby: 165 / 176,
@@ -52,6 +57,11 @@ const ASPECT: Record<Sprite, number> = {
   'cook-together-lively': 482 / 355,
   'cook-together-calm': 306 / 321,
   watcher: 140 / 303,
+  devotee: 216 / 280,
+  nightKing: 342 / 306,
+  wanderer: 352 / 355,
+  exploder: 270 / 213,
+  duo: 302 / 303,
 }
 const GLIDES: ReadonlySet<Sprite> = new Set(['watcher'])
 
@@ -81,6 +91,11 @@ const MEAL_W: Record<Sprite, number> = {
   'cook-together-lively': 482 / 482,
   'cook-together-calm': 306 / 306,
   watcher: 200 / 140,
+  devotee: 302 / 216,
+  nightKing: 358 / 342,
+  wanderer: 352 / 352,
+  exploder: 274 / 270,
+  duo: 302 / 302,
 }
 
 const frameSrc = (sprite: Sprite, frame: number) => `/room/chef/${sprite}-${frame}.webp`
