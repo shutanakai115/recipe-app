@@ -170,7 +170,7 @@ describe('振る舞い(B)', () => {
       expect(hiddenOf(growth(six((i) => (i === 5 ? [fresh(i), dish('w0')] : fresh(i)))))).toBeNull()
     })
 
-    test('B-015: 失敗のメモが付いた日がその段の半分以上だと、爆発シェフになる。1品に付いていればその日に数える', () => {
+    test('B-015: 失敗のメモが付いた日がその段の半分以上だと、めげないシェフになる。1品に付いていればその日に数える', () => {
       const failing = (n: number) =>
         six((i) => (i < n ? [dish(PLAIN_IDS[i]!, { memos: ['failed'] }), dish('z')] : dish(PLAIN_IDS[i]!)))
       expect(hiddenOf(growth(failing(3)))).toBe('exploder')
@@ -190,7 +190,7 @@ describe('振る舞い(B)', () => {
       expect(hiddenOf(growth(plainDays([0, 4, 8, 12, 16, 19]), { opens: 60 }))).toBeNull()
     })
 
-    test('B-018: 2つ以上当てはまるときは、一筋 → 夜の帝王 → 放浪 → 爆発 → ふたり屋台 → 見すぎ の順で先のものになる', () => {
+    test('B-018: 2つ以上当てはまるときは、一筋 → 夜の帝王 → 放浪 → めげない → ふたり屋台 → 見すぎ の順で先のものになる', () => {
       expect(hiddenOf(growth(six(() => dish('a', { slot: 'late', cooks: 2 }))))).toBe('devotee')
       expect(hiddenOf(growth(six((i) => dish(`n${i % 2}`, { slot: 'late', cooks: 2 }))))).toBe('nightKing')
     })

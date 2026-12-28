@@ -1,7 +1,7 @@
-import type { FormId, Mood, Outcome, Random, Way } from './chef'
+import { type FormId, HIDDEN, type Hidden, type Mood, type Outcome, type Random, type Way } from './chef'
 
 type CookSprite = Exclude<`cook-${Way}-${Mood}`, 'cook-night-lively'>
-export type Sprite = 'baby' | 'toddler' | 'toddler-calm' | `apprentice-${Way}` | 'cook' | CookSprite | 'watcher'
+export type Sprite = 'baby' | 'toddler' | 'toddler-calm' | `apprentice-${Way}` | 'cook' | CookSprite | Hidden
 
 const DRAWN: Partial<Record<FormId, Sprite>> = {
   baby: 'baby',
@@ -11,7 +11,6 @@ const DRAWN: Partial<Record<FormId, Sprite>> = {
   'apprentice-adventure': 'apprentice-adventure',
   'apprentice-devoted': 'apprentice-devoted',
   'apprentice-together': 'apprentice-together',
-  watcher: 'watcher',
   'cook-night-calm': 'cook-night-calm',
   'cook-adventure-lively': 'cook-adventure-lively',
   'cook-adventure-calm': 'cook-adventure-calm',
@@ -26,6 +25,7 @@ const DRAWN: Partial<Record<FormId, Sprite>> = {
   'head-devoted-calm': 'cook-devoted-calm',
   'head-together-lively': 'cook-together-lively',
   'head-together-calm': 'cook-together-calm',
+  ...Object.fromEntries(HIDDEN.map((h) => [h, h])),
 }
 
 export const spriteOf = (form: FormId): Sprite => DRAWN[form] ?? 'cook'
