@@ -23,6 +23,14 @@ export const HEIGHT: Record<Sprite, number> = {
   wanderer: 173,
   exploder: 104,
   duo: 148,
+  'head-night-lively': 177,
+  'head-night-calm': 221,
+  'head-adventure-lively': 219,
+  'head-adventure-calm': 147,
+  'head-devoted-lively': 202,
+  'head-devoted-calm': 104,
+  'head-together-lively': 229,
+  'head-together-calm': 177,
 }
 export const ASPECT: Record<Sprite, number> = {
   baby: 165 / 176,
@@ -46,6 +54,14 @@ export const ASPECT: Record<Sprite, number> = {
   wanderer: 352 / 355,
   exploder: 270 / 213,
   duo: 302 / 303,
+  'head-night-lively': 280 / 364,
+  'head-night-calm': 242 / 454,
+  'head-adventure-lively': 452 / 449,
+  'head-adventure-calm': 474 / 302,
+  'head-devoted-lively': 428 / 415,
+  'head-devoted-calm': 330 / 213,
+  'head-together-lively': 360 / 470,
+  'head-together-calm': 384 / 364,
 }
 
 export const IDLE_A = 1
@@ -79,6 +95,14 @@ export const MEAL_W: Record<Sprite, number> = {
   wanderer: 352 / 352,
   exploder: 274 / 270,
   duo: 302 / 302,
+  'head-night-lively': 280 / 280,
+  'head-night-calm': 300 / 242,
+  'head-adventure-lively': 452 / 452,
+  'head-adventure-calm': 474 / 474,
+  'head-devoted-lively': 428 / 428,
+  'head-devoted-calm': 330 / 330,
+  'head-together-lively': 448 / 360,
+  'head-together-calm': 384 / 384,
 }
 
 export const frameSrc = (sprite: Sprite, frame: number) => `/room/chef/${sprite}-${frame}.webp`

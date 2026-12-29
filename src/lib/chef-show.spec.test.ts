@@ -14,6 +14,7 @@ const DRAWN_SPRITES = [
   ...WAYS.map((w) => `apprentice-${w}`),
   'cook',
   ...WAYS.flatMap((w) => MOODS.map((m) => `cook-${w}-${m}`)).filter((s) => s !== 'cook-night-lively'),
+  ...WAYS.flatMap((w) => MOODS.map((m) => `head-${w}-${m}`)),
   ...HIDDEN,
 ]
 
@@ -39,7 +40,7 @@ describe('振る舞い(B)', () => {
     expect(kinds('burnt')).not.toContain('cheer')
   })
 
-  test('B-004: どの子もその子の絵で見せる。料理長は同じ型・気質の一人前の絵で見せる', () => {
+  test('B-004: どの子もその子の絵で見せる', () => {
     expect(spriteOf('baby')).toBe('baby')
     expect(spriteOf('toddler-lively')).toBe('toddler')
     expect(spriteOf('toddler-calm')).toBe('toddler-calm')
@@ -49,7 +50,7 @@ describe('振る舞い(B)', () => {
       for (const mood of MOODS) {
         const drawn = way === 'night' && mood === 'lively' ? 'cook' : `cook-${way}-${mood}`
         expect(spriteOf(`cook-${way}-${mood}`)).toBe(drawn)
-        expect(spriteOf(`head-${way}-${mood}`)).toBe(drawn)
+        expect(spriteOf(`head-${way}-${mood}`)).toBe(`head-${way}-${mood}`)
       }
     }
   })

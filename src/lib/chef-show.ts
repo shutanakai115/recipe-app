@@ -1,7 +1,7 @@
-import { type FormId, HIDDEN, type Hidden, type Mood, type Outcome, type Random, type Way } from './chef'
+import { type FormId, HIDDEN, type Hidden, MOODS, type Mood, type Outcome, type Random, WAYS, type Way } from './chef'
 
 type CookSprite = Exclude<`cook-${Way}-${Mood}`, 'cook-night-lively'>
-export type Sprite = 'baby' | 'toddler' | 'toddler-calm' | `apprentice-${Way}` | 'cook' | CookSprite | Hidden
+export type Sprite = 'baby' | 'toddler' | 'toddler-calm' | `apprentice-${Way}` | 'cook' | CookSprite | `head-${Way}-${Mood}` | Hidden
 
 const DRAWN: Partial<Record<FormId, Sprite>> = {
   baby: 'baby',
@@ -18,13 +18,7 @@ const DRAWN: Partial<Record<FormId, Sprite>> = {
   'cook-devoted-calm': 'cook-devoted-calm',
   'cook-together-lively': 'cook-together-lively',
   'cook-together-calm': 'cook-together-calm',
-  'head-night-calm': 'cook-night-calm',
-  'head-adventure-lively': 'cook-adventure-lively',
-  'head-adventure-calm': 'cook-adventure-calm',
-  'head-devoted-lively': 'cook-devoted-lively',
-  'head-devoted-calm': 'cook-devoted-calm',
-  'head-together-lively': 'cook-together-lively',
-  'head-together-calm': 'cook-together-calm',
+  ...Object.fromEntries(WAYS.flatMap((w) => MOODS.map((m) => [`head-${w}-${m}`, `head-${w}-${m}`]))),
   ...Object.fromEntries(HIDDEN.map((h) => [h, h])),
 }
 

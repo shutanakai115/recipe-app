@@ -37,6 +37,7 @@ const OUTCOME_TEXT: Record<Outcome, { head: string; sub: string | null }> = {
 }
 
 const REACT_MS = { wind: 260, total: 1100 }
+const CARD_LIFT_MAX = 190
 
 type Doing =
   | { kind: 'idle'; until: number }
@@ -322,7 +323,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; reside
                   'pointer-events-none absolute z-[10000] w-max max-w-[18rem] [word-break:auto-phrase] -translate-x-1/2 -translate-y-full rounded-xl border-[2.5px] border-ink px-3 py-2 text-center shadow-hard-sm',
                   c().outcome === 'great' ? 'bg-accent text-surface' : 'bg-surface text-ink',
                 ]}
-                style={{ left: `${floor.counter.x}px`, top: `${floor.counter.y - HEIGHT[current()] * u - 14 * u}px` }}
+                style={{ left: `${floor.counter.x}px`, top: `${floor.counter.y - Math.min(HEIGHT[current()], CARD_LIFT_MAX) * u - 14 * u}px` }}
                 data-chef-card={c().outcome}
               >
                 <Show when={c().dish}>{(dish) => <p class="mb-0.5 text-xs font-bold">{dish()}</p>}</Show>

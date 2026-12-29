@@ -158,7 +158,7 @@ describe('振る舞い(B)', () => {
     })
 
     test('B-014: 今と同じ絵の姿は、思い出に出さない', () => {
-      expect(keepsakes(left('a')).map((k) => k.stage)).toEqual(['baby', 'toddler', 'apprentice'])
+      expect(keepsakes(left('a')).map((k) => k.stage)).toEqual(['baby', 'toddler', 'apprentice', 'cook'])
       expect(keepsakes(life('a'))).toEqual([])
     })
 
