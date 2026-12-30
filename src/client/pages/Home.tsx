@@ -28,6 +28,7 @@ import { RecipeSheet } from '../components/RecipeSheet'
 import { cookHref } from './Cook'
 import { StudioScene } from '../components/Studio'
 import { vtName } from '../motion'
+import { SWITCH_ON, flashSnow } from '../tv'
 
 const dayTitle = (day: string, today: string) => {
   if (day === today) return '今日'
@@ -282,7 +283,7 @@ function MealFooter(props: {
           variant="primary"
           size="lg"
           class="mb-1 w-full"
-          onClick={() => navigate(cookHref(props.day, props.slot))}
+          onClick={() => flashSnow(() => navigate(cookHref(props.day, props.slot)), SWITCH_ON)}
           data-start-cooking-button={props.label}
         >
           料理を始める

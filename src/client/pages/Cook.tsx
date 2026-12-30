@@ -1,5 +1,5 @@
-import { useSearchParams } from '@solidjs/router'
-import { Errored, For, Loading, Show, createEffect, createMemo, onSettled } from 'solid-js'
+import { useNavigate, useSearchParams } from '@solidjs/router'
+import { Errored, For, Loading, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 import { monthOf } from '~/lib/calendar'
 import {
   cookingKey,
@@ -17,10 +17,16 @@ import { DEFAULT_MEAL_SLOT, MEAL_SLOT_NAMES, type MealSlot, parseMealSlot } from
 import { scaleIngredients } from '~/lib/recipe'
 import type { PlanEntry } from '~/worker/queries'
 import { getDays, getDish, lastAnswer } from '../api'
+import { canGoBackInApp } from '../back'
 import { Boundary, Title } from '../components/Boundary'
+import { Icon } from '../components/Icon'
+import { DishName } from '../components/LinkBadge'
 import { IngredientList } from '../components/RecipeSheet'
-import { HINT, LABEL, SUBLABEL, TEXT_ACTION, toggleChip } from '../components/looks'
+import { CAPTION_NAME, CAPTION_TAB, ChefPlaceholder, HangingUtensils } from '../components/Studio'
+import { HINT, LABEL, SUBLABEL } from '../components/looks'
 import { changeCookingLog, cookingLog } from '../cooking-log'
+import { reducedMotion } from '../motion'
+import { SWITCH_ON, type Turn, flashSnow, holdSnow, releaseSnow, tuneIn, tuneOut, tuned } from '../tv'
 
 export const cookHref = (day: string, meal: MealSlot) => `/cook?day=${day}&meal=${meal}`
 
@@ -28,28 +34,114 @@ const homeHref = (day: string, today: string) => (day === today ? '/' : `/?day=$
 
 export function CookPage() {
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const today = localToday()
   const day = () => (isIsoDate(params.day) ? params.day : today)
   const slot = (): MealSlot => {
     const parsed = parseMealSlot(params.meal)
     return parsed.ok ? parsed.value : DEFAULT_MEAL_SLOT
   }
-  const title = () => `${MEAL_SLOT_NAMES[slot()]}を作る`
+  const title = () => `${MEAL_SLOT_NAMES[slot()]}の料理番組`
+  const [shift, setShift] = createSignal(0)
+  const swipe = channelSwipe((by) => tuned()?.turn?.(by), setShift)
+  const leave = () =>
+    flashSnow(() => (canGoBackInApp() ? history.back() : navigate(homeHref(day(), today))), SWITCH_ON)
   keepScreenOn()
   return (
-    <div class="fixed inset-0 z-[25] mx-auto flex max-w-xl flex-col bg-canvas text-ink" data-cook>
+    <div
+      ref={swipe.attach}
+      class="fixed inset-0 z-[25] mx-auto flex max-w-xl touch-pan-y flex-col bg-canvas text-ink"
+      onPointerDown={swipe.down}
+      onPointerMove={swipe.move}
+      onPointerUp={swipe.up}
+      onPointerCancel={swipe.cancel}
+      data-cook
+    >
       <Title text={title()} />
-      <header class="flex shrink-0 items-center justify-between gap-2 border-b-[2.5px] border-ink bg-surface pt-[env(safe-area-inset-top)] pr-2 pl-4">
-        <h1 class="min-w-0 truncate py-2 font-display text-lg">{title()}</h1>
-        <a href={homeHref(day(), today)} class={[TEXT_ACTION, 'shrink-0 px-3 text-base']} data-cook-done>
-          できた
+      <header class="flex shrink-0 items-center gap-1.5 pt-[env(safe-area-inset-top)] pr-3 pl-1">
+        <a
+          href={homeHref(day(), today)}
+          class="flex min-h-11 shrink-0 items-center gap-0.5 px-2 text-sm font-bold text-ink/65"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+            e.preventDefault()
+            leave()
+          }}
+          data-cook-back
+        >
+          <Icon name="chevronLeft" class="size-4" />
+          戻る
         </a>
+        <span class="shrink-0 rounded-md border-2 border-ink bg-accent px-1.5 text-[11px] leading-4 font-black text-surface">
+          生
+        </span>
+        <h1 class="min-w-0 truncate text-xs font-black">{title()}</h1>
       </header>
       <Boundary>
-        <Cooking day={day()} slot={slot()} />
+        <Cooking day={day()} slot={slot()} shift={shift()} />
       </Boundary>
+      <div aria-hidden="true" class="crt-screen absolute inset-0" />
     </div>
   )
+}
+
+const SWIPE_AT = 40
+const FOLLOW_MAX = 60
+
+function channelSwipe(turn: Turn, follow: (shift: number) => void) {
+  let start: { x: number; y: number; id: number } | null = null
+  let sideways = false
+  let swallowClick = false
+  const finish = (e: PointerEvent, commit: boolean) => {
+    if (!start || e.pointerId !== start.id) return
+    const dx = e.clientX - start.x
+    const dy = e.clientY - start.y
+    const swiped = commit && Math.abs(dx) > SWIPE_AT && Math.abs(dx) > Math.abs(dy)
+    swallowClick = sideways || swiped
+    start = null
+    sideways = false
+    follow(0)
+    if (swiped) turn(dx < 0 ? 1 : -1)
+    else releaseSnow()
+  }
+  return {
+    attach(el: HTMLElement) {
+      el.addEventListener(
+        'click',
+        (e) => {
+          if (!swallowClick) return
+          swallowClick = false
+          e.preventDefault()
+          e.stopPropagation()
+        },
+        true,
+      )
+    },
+    down(e: PointerEvent) {
+      if (!e.isPrimary) return
+      start = { x: e.clientX, y: e.clientY, id: e.pointerId }
+      sideways = false
+      swallowClick = false
+    },
+    move(e: PointerEvent) {
+      if (!start || e.pointerId !== start.id) return
+      const dx = e.clientX - start.x
+      const dy = e.clientY - start.y
+      if (!sideways) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return
+        if (Math.abs(dy) >= Math.abs(dx)) {
+          start = null
+          return
+        }
+        sideways = true
+      }
+      if (!tuned()?.turn || reducedMotion()) return
+      follow(Math.sign(dx) * Math.min(FOLLOW_MAX, Math.abs(dx) * 0.5))
+      holdSnow(Math.min(0.6, Math.abs(dx) / 150))
+    },
+    up: (e: PointerEvent) => finish(e, true),
+    cancel: (e: PointerEvent) => finish(e, false),
+  }
 }
 
 function keepScreenOn() {
@@ -77,7 +169,7 @@ function keepScreenOn() {
   })
 }
 
-function Cooking(props: { day: string; slot: MealSlot }) {
+function Cooking(props: { day: string; slot: MealSlot; shift: number }) {
   const data = createMemo(() => getDays(monthOf(props.day)), lastAnswer(getDays, monthOf(props.day)))
   const plans = () =>
     data().plans.filter((p) => p.plannedOn === props.day && p.meal === props.slot && p.outcome === null)
@@ -86,7 +178,7 @@ function Cooking(props: { day: string; slot: MealSlot }) {
       when={plans().length > 0}
       fallback={<p class={[HINT, 'p-6 text-center']}>この食事に作る料理はありません</p>}
     >
-      <Pager plans={plans()} mealKey={cookingKey(props.day, props.slot)} />
+      <Channels plans={plans()} mealKey={cookingKey(props.day, props.slot)} shift={props.shift} />
     </Show>
   )
 }
@@ -96,103 +188,113 @@ const useRecipe = (dishId: () => string) => {
   return createMemo(() => readRecipe(data().dish.memo))
 }
 
-function Pager(props: { plans: PlanEntry[]; mealKey: string }) {
-  let scroller: HTMLDivElement | undefined
-  let settle: ReturnType<typeof setTimeout> | undefined
-  const tabs = new Map<string, HTMLElement>()
+function Channels(props: { plans: PlanEntry[]; mealKey: string; shift: number }) {
+  const count = () => props.plans.length
+  const index = () => Math.max(0, props.plans.findIndex((p) => p.id === openedDish(cookingLog(), props.mealKey)))
+  const at = (by: number) => props.plans[(index() + by + count()) % count()]!
+  const turn: Turn = (by) =>
+    flashSnow(() => {
+      const target = at(by)
+      changeCookingLog((log) => openDish(log, props.mealKey, target.id))
+    })
 
-  const activeId = () => {
-    const open = openedDish(cookingLog(), props.mealKey)
-    return props.plans.find((p) => p.id === open)?.id ?? props.plans[0]!.id
-  }
-  const indexOf = (planId: string) => props.plans.findIndex((p) => p.id === planId)
-  const open = (planId: string) => changeCookingLog((log) => openDish(log, props.mealKey, planId))
-  const scrollTo = (planId: string, behavior: ScrollBehavior) =>
-    scroller?.scrollTo({ left: indexOf(planId) * scroller.clientWidth, behavior })
-  const pick = (planId: string) => {
-    open(planId)
-    scrollTo(planId, 'smooth')
-  }
-  const settleScroll = () => {
-    clearTimeout(settle)
-    settle = setTimeout(() => {
-      if (!scroller) return
-      const shown = props.plans[Math.round(scroller.scrollLeft / scroller.clientWidth)]
-      if (shown && shown.id !== activeId()) open(shown.id)
-    }, 120)
-  }
-
+  createEffect(
+    () => ({ number: index() + 1, count: count(), next: dishLabel(at(1).dishName) }),
+    (channel) => {
+      tuneIn(channel, turn)
+    },
+  )
   onSettled(() => {
-    scrollTo(activeId(), 'instant')
-    return () => clearTimeout(settle)
-  })
-  createEffect(activeId, (planId) => {
-    tabs.get(planId)?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    for (const plan of props.plans) void getDish(plan.dishId).catch(() => undefined)
+    return () => tuneOut()
   })
 
   return (
-    <>
-      <div
-        role="tablist"
-        aria-label="料理"
-        class="flex shrink-0 gap-2 overflow-x-auto border-b-2 border-ink/15 bg-surface px-3 py-2 [scrollbar-width:none]"
-        data-cook-tabs
-      >
-        <For keyed={(p) => p.id} each={props.plans}>
-          {(plan) => (
-            <button
-              ref={(el) => {
-                tabs.set(plan().id, el)
-              }}
-              type="button"
-              role="tab"
-              id={`cook-tab-${plan().id}`}
-              aria-controls={`cook-panel-${plan().id}`}
-              aria-selected={plan().id === activeId() ? 'true' : 'false'}
-              class={toggleChip(plan().id === activeId())}
-              onClick={() => pick(plan().id)}
-              data-cook-tab={plan().id}
-            >
-              <span class="max-w-[8.5rem] truncate">{dishLabel(plan().dishName)}</span>
-              <Errored fallback={null}>
-                <Loading fallback={null}>
-                  <TabProgress plan={plan()} mealKey={props.mealKey} />
-                </Loading>
-              </Errored>
-            </button>
-          )}
-        </For>
-      </div>
-      <div
-        ref={(el) => (scroller = el)}
-        onScroll={settleScroll}
-        class="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
-        data-cook-pager
-      >
-        <For keyed={(p) => p.id} each={props.plans}>
-          {(plan) => (
-            <section
-              role="tabpanel"
-              id={`cook-panel-${plan().id}`}
-              aria-labelledby={`cook-tab-${plan().id}`}
-              class="h-full w-full shrink-0 snap-start snap-always overflow-y-auto overscroll-y-contain px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
-              data-cook-panel={plan().id}
-            >
-              <DishPanel plan={plan()} mealKey={props.mealKey} />
-            </section>
-          )}
-        </For>
-      </div>
-    </>
+    <div class="relative min-h-0 flex-1">
+      <For keyed={(p) => p.id} each={[at(0)]}>
+        {(plan) => (
+          <section
+            aria-label={dishLabel(plan().dishName)}
+            class={[
+              'h-full touch-pan-y overflow-y-auto overscroll-y-contain px-7 pt-1 pb-[calc(6rem+env(safe-area-inset-bottom))]',
+              props.shift === 0 ? 'transition-transform duration-200 ease-[cubic-bezier(.2,.9,.3,1.2)]' : '',
+            ]}
+            style={{ transform: props.shift === 0 ? '' : `translateX(${props.shift}px)` }}
+            data-cook-panel={plan().id}
+          >
+            <DishPanel plan={plan()} mealKey={props.mealKey} />
+          </section>
+        )}
+      </For>
+      <Show when={count() > 1}>
+        <div class="pointer-events-none absolute inset-x-0 top-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))]">
+          <EdgeMarker side="prev" number={((index() - 1 + count()) % count()) + 1} name={dishLabel(at(-1).dishName)} onTurn={() => turn(-1)} />
+          <EdgeMarker side="next" number={((index() + 1) % count()) + 1} name={dishLabel(at(1).dishName)} onTurn={() => turn(1)} />
+        </div>
+      </Show>
+    </div>
   )
 }
 
-function TabProgress(props: { plan: PlanEntry; mealKey: string }) {
+function EdgeMarker(props: { side: 'prev' | 'next'; number: number; name: string; onTurn: () => void }) {
+  const prev = () => props.side === 'prev'
+  return (
+    <button
+      type="button"
+      aria-label={`チャンネルを${props.name}に変える`}
+      class={[
+        'pointer-events-auto absolute top-1/2 flex size-11 -translate-y-1/2 items-center',
+        prev() ? 'left-0 justify-start' : 'right-0 justify-end',
+      ]}
+      onClick={() => props.onTurn()}
+      data-cook-edge={props.side}
+    >
+      <span
+        aria-hidden="true"
+        class={[
+          'flex items-center border-2 border-ink bg-ink py-1 font-display text-xs leading-none text-highlight tabular-nums',
+          prev() ? 'rounded-r-md border-l-0 pr-1' : 'flex-row-reverse rounded-l-md border-r-0 pl-1',
+        ]}
+      >
+        <Icon name={prev() ? 'chevronLeft' : 'chevronRight'} class="size-3 [stroke-width:3]" />
+        {props.number}
+      </span>
+    </button>
+  )
+}
+
+function StudioBand(props: { plan: PlanEntry; mealKey: string }) {
+  return (
+    <div class="tile-wall relative h-32 overflow-hidden rounded-[14px] border-[2.5px] border-ink" data-cook-studio>
+      <HangingUtensils />
+      <div class="wood-counter absolute inset-x-0 bottom-0 h-7.5 border-t-[3px] border-ink" />
+      <ChefPlaceholder class="absolute right-1.5 bottom-5 h-12 w-10" />
+      <div class="absolute right-14 bottom-2 left-3 flex flex-col items-start">
+        <div class="flex items-end gap-1.5">
+          <span class={CAPTION_TAB}>本日の一品</span>
+          <Errored fallback={null}>
+            <Loading fallback={null}>
+              <Progress plan={props.plan} mealKey={props.mealKey} />
+            </Loading>
+          </Errored>
+        </div>
+        <h2 class={CAPTION_NAME}>
+          <DishName name={props.plan.dishName} url={props.plan.referenceUrl} />
+        </h2>
+      </div>
+    </div>
+  )
+}
+
+function Progress(props: { plan: PlanEntry; mealKey: string }) {
   const recipe = useRecipe(() => props.plan.dishId)
   const label = () => progressLabel(doneSteps(cookingLog(), props.mealKey, props.plan.id), recipe().steps.length)
   return (
     <Show when={label()}>
-      <span class="text-xs tabular-nums opacity-80" data-cook-progress>
+      <span
+        class="mb-1 rounded-md bg-ink px-1.5 font-display text-[10px] leading-4 text-highlight tabular-nums"
+        data-cook-progress
+      >
         {label()}
       </span>
     </Show>
@@ -203,7 +305,7 @@ function DishPanel(props: { plan: PlanEntry; mealKey: string }) {
   const note = () => servingsNote(props.plan.servings, props.plan.dishServings)
   return (
     <div class="flex flex-col gap-4">
-      <h2 class="font-display text-xl leading-snug break-words">{dishLabel(props.plan.dishName)}</h2>
+      <StudioBand plan={props.plan} mealKey={props.mealKey} />
       <section>
         <h3 class={[LABEL, 'mb-1.5']}>
           材料<span class={SUBLABEL}>この予定の{props.plan.servings}人分</span>
