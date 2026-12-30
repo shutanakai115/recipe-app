@@ -66,17 +66,11 @@ function label(round: opentype.Font, size: number, centerX: number, top: number)
     <path transform="translate(${x + padX} ${top + padY + size * 0.86})" d="${text.d}" fill="${INK}"/>`
 }
 
-function sunburst(cx: number, cy: number, rays: number) {
-  const reach = WIDTH
-  const step = (Math.PI * 2) / rays
-  const wedges = Array.from({ length: rays / 2 }, (_, i) => {
-    const from = i * 2 * step
-    const to = from + step
-    const point = (angle: number) =>
-      `${(cx + reach * Math.cos(angle)).toFixed(1)} ${(cy + reach * Math.sin(angle)).toFixed(1)}`
-    return `M${cx} ${cy} L${point(from)} L${point(to)} Z`
-  })
-  return `<path d="${wedges.join(' ')}" fill="${INK}" fill-opacity="0.09"/>`
+function halftone() {
+  const dot = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="3.2" fill="${INK}" fill-opacity="0.12"/>`
+  return `
+    <defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">${dot(5, 5)}${dot(16, 16)}</pattern></defs>
+    <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#dots)"/>`
 }
 
 const display = await googleFont('Dela Gothic One', 400, 'uWaクッキング')
@@ -89,7 +83,7 @@ const { width: chefWidth = 0 } = await sharp(chef).metadata()
 const backdrop = `
   <svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">
     <rect width="${WIDTH}" height="${HEIGHT}" fill="${TOMATO}"/>
-    ${sunburst(WIDTH / 2, 200, 28)}
+    ${halftone()}
   </svg>`
 
 const front = `
