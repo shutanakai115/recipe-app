@@ -38,7 +38,6 @@ export const servingsNote = (planServings: number, dishServings: number) =>
   planServings === dishServings ? null : `手順の分量は${dishServings}人分のままです`
 
 export function progressLabel(done: number[], stepCount: number): string {
-  if (stepCount === 0) return '-'
   const count = done.filter((index) => index < stepCount).length
   return count === 0 ? '' : `${count}/${stepCount}`
 }

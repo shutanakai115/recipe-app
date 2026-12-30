@@ -25,7 +25,7 @@ import { Icon } from '../components/Icon'
 import { DishName } from '../components/LinkBadge'
 import { IngredientList } from '../components/RecipeSheet'
 import { CAPTION_NAME, CAPTION_TAB, HangingUtensils } from '../components/Studio'
-import { BUST, type HeadSprite, IDLE_A, frameSrc, isHeadSprite } from '../room/sprites'
+import { BUST, type HeadSprite, IDLE_A, frameSrc, isHeadSprite, propSrc } from '../room/sprites'
 import { HINT, LABEL, SUBLABEL } from '../components/looks'
 import { changeCookingLog, cookingLog } from '../cooking-log'
 import { reducedMotion } from '../motion'
@@ -276,7 +276,11 @@ function StudioBand(props: { plan: PlanEntry; mealKey: string }) {
     <div class="tile-wall relative h-32 overflow-hidden rounded-[14px] border-[2.5px] border-ink" data-cook-studio>
       <HangingUtensils />
       <Show when={head()}>{(sprite) => <GuestChef head={sprite()} />}</Show>
-      <div class="wood-counter absolute inset-x-0 bottom-0 h-7.5 border-t-[3px] border-ink" />
+      <div class="absolute inset-x-0 bottom-0 flex h-8.5 flex-col" data-cook-counter>
+        <div class="h-2.5 shrink-0 rounded-t-sm border-y-[2.5px] border-ink bg-surface" />
+        <div class="wood-counter flex-1" />
+      </div>
+      <img src={propSrc('dish-great')} alt="" class="absolute right-19 bottom-7.5 w-8" />
       <span class="absolute right-2 bottom-1 max-w-22 truncate rounded-md border-2 border-ink bg-surface px-1.5 text-[10px] leading-4 font-black">
         {formName(chef())}
       </span>
@@ -301,7 +305,7 @@ function GuestChef(props: { head: HeadSprite }) {
   const bust = () => BUST[props.head]
   return (
     <div
-      class="absolute right-0 bottom-6 w-25 overflow-hidden"
+      class="absolute right-0 bottom-7.5 w-25 overflow-hidden"
       style={{ height: `${Math.round(bust().height * bust().cut)}px` }}
       data-cook-chef={props.head}
     >

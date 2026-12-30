@@ -149,13 +149,14 @@ describe('人数と進み具合(B)', () => {
     expect(servingsNote(2, 2)).toBeNull()
   })
 
-  test('B-019: タブの進み具合は「線を引いた数/手順の数」、まだ線が無ければ何も出さない', () => {
+  test('B-019: 番組の進み具合は「線を引いた数/手順の数」、まだ線が無ければ何も出さない', () => {
     expect(progressLabel([0, 2], 5)).toBe('2/5')
     expect(progressLabel([], 5)).toBe('')
   })
 
-  test('B-020: 作り方の無い料理のタブは「-」', () => {
-    expect(progressLabel([], 0)).toBe('-')
+  test('B-020: 作り方の無い料理には進み具合を出さない', () => {
+    expect(progressLabel([], 0)).toBe('')
+    expect(progressLabel([0], 0)).toBe('')
   })
 
   test('B-021: 作り方を書き換えて手順が減ったら、無くなった手順の線は数えない', () => {
@@ -307,7 +308,7 @@ describe('プロパティ(P)', () => {
     fc.assert(
       fc.property(fc.uniqueArray(fc.nat(10)), fc.nat(8), (done, count) => {
         const label = progressLabel(done, count)
-        if (label === '-' || label === '') return
+        if (label === '') return
         const [n, total] = label.split('/').map(Number)
         expect(total).toBe(count)
         expect(n).toBeLessThanOrEqual(count)
