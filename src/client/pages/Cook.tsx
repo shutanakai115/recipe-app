@@ -4,6 +4,7 @@ import { monthOf } from '~/lib/calendar'
 import {
   cookingKey,
   doneSteps,
+  guestChef,
   openDish,
   openedDish,
   progressLabel,
@@ -12,6 +13,7 @@ import {
   toggleStep,
 } from '~/lib/cooking'
 import { isIsoDate, localToday } from '~/lib/dates'
+import { formName } from '~/lib/chef-page'
 import { dishLabel } from '~/lib/dishes'
 import { DEFAULT_MEAL_SLOT, MEAL_SLOT_NAMES, type MealSlot, parseMealSlot } from '~/lib/meal-slots'
 import { scaleIngredients } from '~/lib/recipe'
@@ -22,7 +24,8 @@ import { Boundary, Title } from '../components/Boundary'
 import { Icon } from '../components/Icon'
 import { DishName } from '../components/LinkBadge'
 import { IngredientList } from '../components/RecipeSheet'
-import { CAPTION_NAME, CAPTION_TAB, ChefPlaceholder, HangingUtensils } from '../components/Studio'
+import { CAPTION_NAME, CAPTION_TAB, HangingUtensils } from '../components/Studio'
+import { BUST, type HeadSprite, IDLE_A, frameSrc, isHeadSprite } from '../room/sprites'
 import { HINT, LABEL, SUBLABEL } from '../components/looks'
 import { changeCookingLog, cookingLog } from '../cooking-log'
 import { reducedMotion } from '../motion'
@@ -264,12 +267,20 @@ function EdgeMarker(props: { side: 'prev' | 'next'; number: number; name: string
 }
 
 function StudioBand(props: { plan: PlanEntry; mealKey: string }) {
+  const chef = () => guestChef(props.plan.id)
+  const head = () => {
+    const form = chef()
+    return isHeadSprite(form) ? form : undefined
+  }
   return (
     <div class="tile-wall relative h-32 overflow-hidden rounded-[14px] border-[2.5px] border-ink" data-cook-studio>
       <HangingUtensils />
+      <Show when={head()}>{(sprite) => <GuestChef head={sprite()} />}</Show>
       <div class="wood-counter absolute inset-x-0 bottom-0 h-7.5 border-t-[3px] border-ink" />
-      <ChefPlaceholder class="absolute right-1.5 bottom-5 h-12 w-10" />
-      <div class="absolute right-14 bottom-2 left-3 flex flex-col items-start">
+      <span class="absolute right-2 bottom-1 max-w-22 truncate rounded-md border-2 border-ink bg-surface px-1.5 text-[10px] leading-4 font-black">
+        {formName(chef())}
+      </span>
+      <div class="absolute right-26 bottom-2 left-3 flex flex-col items-start">
         <div class="flex items-end gap-1.5">
           <span class={CAPTION_TAB}>本日の一品</span>
           <Errored fallback={null}>
@@ -282,6 +293,24 @@ function StudioBand(props: { plan: PlanEntry; mealKey: string }) {
           <DishName name={props.plan.dishName} url={props.plan.referenceUrl} />
         </h2>
       </div>
+    </div>
+  )
+}
+
+function GuestChef(props: { head: HeadSprite }) {
+  const bust = () => BUST[props.head]
+  return (
+    <div
+      class="absolute right-0 bottom-6 w-25 overflow-hidden"
+      style={{ height: `${Math.round(bust().height * bust().cut)}px` }}
+      data-cook-chef={props.head}
+    >
+      <img
+        src={frameSrc(props.head, IDLE_A)}
+        alt=""
+        class="absolute top-0 left-1/2 w-auto max-w-none"
+        style={{ height: `${bust().height}px`, transform: `translateX(-${bust().faceX * 100}%)` }}
+      />
     </div>
   )
 }

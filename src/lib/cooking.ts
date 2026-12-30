@@ -1,3 +1,4 @@
+import { type FormId, MOODS, WAYS } from './chef'
 import type { MealSlot } from './meal-slots'
 
 export type Recipe = { steps: string[]; tips: string[] }
@@ -93,3 +94,8 @@ export function readCookingLog(raw: string | null): CookingLog {
     return {}
   }
 }
+
+const HEAD_CHEFS: readonly FormId[] = WAYS.flatMap((way) => MOODS.map((mood) => `head-${way}-${mood}` as const))
+
+export const guestChef = (planId: string): FormId =>
+  HEAD_CHEFS[[...planId].reduce((sum, char) => sum + char.codePointAt(0)!, 0) % HEAD_CHEFS.length]!

@@ -14,6 +14,7 @@ import {
   readRecipe,
   servingsNote,
   toggleStep,
+  guestChef,
 } from './cooking'
 
 const TODAY = '2026-12-15'
@@ -235,6 +236,19 @@ function apply(log: CookingLog, o: Op): CookingLog {
   if (o.kind === 'open') return openDish(log, o.key, o.plan)
   return forgetMeal(log, o.key)
 }
+
+describe('番組に出るシェフ(B)', () => {
+  test('B-029: 料理ごとに料理長の1人が出て、同じ予定なら何度開いても同じ料理長', () => {
+    expect(guestChef('plan-1')).toMatch(/^head-/)
+    expect(guestChef('plan-1')).toBe(guestChef('plan-1'))
+  })
+
+  test('B-030: 料理長は8人とも出番がある', () => {
+    const ids = Array.from({ length: 8 }, (_, i) => String.fromCodePoint(97 + i))
+    expect(new Set(ids.map(guestChef)).size).toBe(8)
+    expect(ids.map(guestChef).every((form) => form.startsWith('head-'))).toBe(true)
+  })
+})
 
 describe('プロパティ(P)', () => {
   test('P-001: 番号つきで1行に書いても、1行ずつ書いても、番号なしで1行ずつ書いても、手順は同じ', () => {
