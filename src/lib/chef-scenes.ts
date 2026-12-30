@@ -7,7 +7,7 @@ export const SIGHTS = ['arrived', 'toddler', 'apprentice', 'cook', 'head', 'grad
 export type Sight = (typeof SIGHTS)[number]
 
 export type GrownForm = { stage: GrownStage; form: FormId; temper: Temper; hidden: Hidden | null; since: string }
-export type ChefLife = { id: string; name: string; bornOn: string; graduated: boolean; forms: readonly GrownForm[] }
+export type ChefLife = { id: string; name: string; bornOn: string; leftOn: string | null; forms: readonly GrownForm[] }
 export type Seen = (chefId: string, sight: Sight) => boolean
 
 export type Scene =
@@ -19,7 +19,7 @@ const formNow = (chef: ChefLife): FormId => chef.forms.at(-1)?.form ?? 'baby'
 
 function scenesOf(chef: ChefLife, seen: Seen): Scene[] {
   const met = seen(chef.id, 'arrived')
-  if (chef.graduated) {
+  if (chef.leftOn !== null) {
     const missed = met && !seen(chef.id, 'graduated')
     return missed ? [{ kind: 'graduated', chefId: chef.id, name: chef.name, form: formNow(chef) }] : []
   }
@@ -66,7 +66,7 @@ export function frameColors(ids: readonly string[]): FrameColor[] {
 export type WallPhoto = { chefId: string; name: string; form: FormId; color: FrameColor; slot: number }
 
 export function wallPhotos(chefs: readonly ChefLife[]): WallPhoto[] {
-  const left = chefs.filter((chef) => chef.graduated)
+  const left = chefs.filter((chef) => chef.leftOn !== null)
   const colors = frameColors(left.map((chef) => chef.id))
   return left
     .map((chef, i) => ({ chefId: chef.id, name: chef.name, form: formNow(chef), color: colors[i]!, slot: i % WALL_PHOTOS }))
