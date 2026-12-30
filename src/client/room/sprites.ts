@@ -1,4 +1,4 @@
-import type { Outcome } from '~/lib/chef'
+import type { FormId, Outcome } from '~/lib/chef'
 import type { Sprite } from '~/lib/chef-show'
 
 export const HEIGHT: Record<Sprite, number> = {
@@ -63,6 +63,20 @@ export const ASPECT: Record<Sprite, number> = {
   'head-together-lively': 360 / 470,
   'head-together-calm': 384 / 364,
 }
+
+export type HeadSprite = Extract<Sprite, `head-${string}`>
+type Bust = { height: number; cut: number; faceX: number }
+export const BUST: Record<HeadSprite, Bust> = {
+  'head-night-lively': { height: 150, cut: 0.66, faceX: 0.5 },
+  'head-night-calm': { height: 205, cut: 0.48, faceX: 0.5 },
+  'head-adventure-lively': { height: 145, cut: 0.66, faceX: 0.56 },
+  'head-adventure-calm': { height: 112, cut: 0.7, faceX: 0.62 },
+  'head-devoted-lively': { height: 138, cut: 0.66, faceX: 0.5 },
+  'head-devoted-calm': { height: 98, cut: 1, faceX: 0.66 },
+  'head-together-lively': { height: 126, cut: 0.78, faceX: 0.5 },
+  'head-together-calm': { height: 126, cut: 0.78, faceX: 0.47 },
+}
+export const isHeadSprite = (form: FormId): form is HeadSprite => form in BUST
 
 export const IDLE_A = 1
 export const IDLE_B = 2

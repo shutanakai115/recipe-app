@@ -2,6 +2,7 @@ import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { Show, onSettled } from 'solid-js'
 import { TabBar } from './components/TabBar'
+import { TvPanel, TvSnow } from './components/Tv'
 import { doneNote, notice, signedOut } from './api'
 import { SignedOutPage } from './pages/SignedOut'
 import { rememberAppEntry } from './back'
@@ -35,6 +36,8 @@ export function Shell(props: { children: JSX.Element }) {
             </Show>
             <PageFrame>{props.children}</PageFrame>
             <TabBar />
+            <TvPanel />
+            <TvSnow />
             <ChefButton />
             <RoomStage />
           </div>

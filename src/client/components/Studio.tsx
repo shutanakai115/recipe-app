@@ -5,6 +5,11 @@ import { getDishes, getTags, lastAnswer } from '../api'
 import { DishName, dishInitial } from './LinkBadge'
 import { PhotoThumb } from './Photo'
 
+export const CAPTION_TAB =
+  'ml-2 rounded-t-md border-2 border-b-0 border-ink bg-highlight px-2.5 text-[10px] leading-4 font-black'
+export const CAPTION_NAME =
+  'line-clamp-2 max-w-full rounded-lg border-[2.5px] border-ink bg-surface px-3 py-0.5 font-display text-[17px] leading-snug break-words'
+
 export function StudioScene(props: {
   dishId: string
   dishName: string
@@ -35,10 +40,8 @@ export function StudioScene(props: {
       </Show>
       <ChefPlaceholder class="pointer-events-none absolute right-1.5 bottom-7 h-12 w-10" />
       <div class="pointer-events-none absolute right-14 bottom-2 left-3 flex flex-col items-start">
-        <span class="ml-2 rounded-t-md border-2 border-b-0 border-ink bg-highlight px-2.5 text-[10px] leading-4 font-black">
-          本日の一品
-        </span>
-        <span class="line-clamp-2 max-w-full rounded-lg border-[2.5px] border-ink bg-surface px-3 py-0.5 font-display text-[17px] leading-snug break-words">
+        <span class={CAPTION_TAB}>本日の一品</span>
+        <span class={CAPTION_NAME}>
           <DishName name={props.dishName} url={props.referenceUrl} />
         </span>
       </div>
@@ -83,7 +86,7 @@ function ChalkboardText(props: { dishId: string; initial: string }) {
   )
 }
 
-function HangingUtensils() {
+export function HangingUtensils() {
   return (
     <svg
       aria-hidden="true"

@@ -11,6 +11,7 @@ import { shoppingRange } from '../shopping-range'
 import { closePlacing, panRoom, pickFromRoom, placing, visitCounter } from '../room/motion'
 import type { RoomTab } from '../room/scene'
 import { pendingMarks } from '../sync'
+import { onAir, snow } from '../tv'
 import { Icon, type IconName } from './Icon'
 import { PlaceDishSheet, shortDay } from './PlaceDishSheet'
 
@@ -76,12 +77,21 @@ function Tab(props: { href: RoomTab; label: string; icon: IconName; paths: strin
 export function TabBar() {
   const location = useLocation()
   const shopping = createMemo(() => getShopping())
+  const offAir = () => !onAir(location.pathname)
   const addToPlan = () => {
     if (pickFromRoom('place')) return
     visitCounter(roomTabOf(location.pathname), dayToPlace(location))
   }
   return (
-    <nav data-tab-bar class="fixed inset-x-0 bottom-0 z-20 border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] [view-transition-name:tab-bar]">
+    <nav
+      data-tab-bar
+      inert={offAir() ? undefined : true}
+      class={[
+        'fixed inset-x-0 bottom-0 border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] transition-transform duration-380 ease-[cubic-bezier(.4,0,.2,1)] [view-transition-name:tab-bar] motion-reduce:transition-none',
+        offAir() ? 'delay-120' : 'translate-y-[110%]',
+        offAir() && snow() === 0 ? 'z-20' : 'z-[27]',
+      ]}
+    >
       <ul class="mx-auto grid max-w-xl grid-cols-5 items-start">
         <Tab href="/" label="予定" icon="calendar" paths={['/']} />
         <Tab href="/dishes" label="料理" icon="bookmark" paths={['/dishes']} />

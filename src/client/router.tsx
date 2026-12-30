@@ -1,4 +1,5 @@
 import { createRouter } from '@solidjs/router'
+import { CookPage } from './pages/Cook'
 import { DishPage } from './pages/Dish'
 import { DishesPage } from './pages/Dishes'
 import { EditDishPage } from './pages/EditDish'
@@ -26,6 +27,7 @@ export const Router = createRouter({
     { path: '/shopping', component: ShoppingPage },
     { path: '/shopping/new', component: ShoppingNewRedirect },
     { path: '/settings', component: SettingsPage },
+    { path: '/cook', component: CookPage },
     { path: '/record', component: RecordRedirect },
     { path: '/plan', component: PlanRedirect },
     { path: '/days', component: DaysRedirect },
