@@ -78,7 +78,7 @@ const round = await googleFont('Zen Maru Gothic', 700, TAGLINE)
 
 const trimmed = await sharp(SPRITE).trim().toBuffer()
 const chef = await sharp(trimmed).resize({ height: 432, kernel: 'lanczos3' }).png().toBuffer()
-const { width: chefWidth = 0 } = await sharp(chef).metadata()
+const { width: chefWidth } = await sharp(chef).metadata()
 
 const backdrop = `
   <svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">

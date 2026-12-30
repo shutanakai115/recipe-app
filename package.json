@@ -57,7 +57,7 @@
     "fast-check": "4.11.0",
     "opentype.js": "2.0.2",
     "oxlint": "1.98.0",
-    "sharp": "^0.35.6",
+    "sharp": "0.35.6",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.2",

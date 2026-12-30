@@ -9,7 +9,7 @@ type Shot = { size: number; headWidth: number; headY: number; corner: number }
 
 async function chefFace({ size, headWidth, headY, corner }: Shot) {
   const scale = (headWidth * size) / HEAD.width
-  const { width = 0 } = await sharp(SPRITE).metadata()
+  const { width } = await sharp(SPRITE).metadata()
   const padded = await sharp(SPRITE)
     .resize({ width: Math.round(width * scale), kernel: 'lanczos3' })
     .extend({ top: size, bottom: size, left: size, right: size, background: '#0000' })
