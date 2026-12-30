@@ -8,7 +8,7 @@ import { placeDay } from '~/lib/place-day'
 import { shoppingRows } from '~/lib/shopping'
 import { getShopping, showDone } from '../api'
 import { shoppingRange } from '../shopping-range'
-import { closePlacing, panRoom, placing, visitCounter } from '../room/motion'
+import { closePlacing, panRoom, pickFromRoom, placing, visitCounter } from '../room/motion'
 import type { RoomTab } from '../room/scene'
 import { pendingMarks } from '../sync'
 import { Icon, type IconName } from './Icon'
@@ -18,7 +18,10 @@ const matches = (pathname: string, path: string) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`)
 
 const ROOM_TABS = ['/', '/dishes', '/shopping', '/settings'] as const satisfies readonly RoomTab[]
-const roomTabOf = (pathname: string) => ROOM_TABS.find((tab) => matches(pathname, tab))
+export const roomTabOf = (pathname: string) => ROOM_TABS.find((tab) => matches(pathname, tab))
+
+export const dayToPlace = (location: { pathname: string; search: string }) =>
+  placeDay(location.pathname, Object.fromEntries(new URLSearchParams(location.search)), localToday())
 
 function ShoppingCount(props: { data: () => Awaited<ReturnType<typeof getShopping>> }) {
   const left = () => shoppingRows(props.data(), pendingMarks(), shoppingRange()).filter((r) => r.state === 'need').length
@@ -40,6 +43,7 @@ function Tab(props: { href: RoomTab; label: string; icon: IconName; paths: strin
   const active = () => props.paths.some((p) => matches(location.pathname, p))
   const panBeforeRouterSeesClick = (link: HTMLAnchorElement) =>
     link.addEventListener('click', (event) => {
+      if (pickFromRoom(props.href)) return event.preventDefault()
       const from = roomTabOf(location.pathname)
       if (!from || from === props.href || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
         return
@@ -73,9 +77,8 @@ export function TabBar() {
   const location = useLocation()
   const shopping = createMemo(() => getShopping())
   const addToPlan = () => {
-    const today = localToday()
-    const search = Object.fromEntries(new URLSearchParams(location.search))
-    visitCounter(roomTabOf(location.pathname), placeDay(location.pathname, search, today))
+    if (pickFromRoom('place')) return
+    visitCounter(roomTabOf(location.pathname), dayToPlace(location))
   }
   return (
     <nav data-tab-bar class="fixed inset-x-0 bottom-0 z-20 border-t-[2.5px] border-ink bg-surface pb-[env(safe-area-inset-bottom)] [view-transition-name:tab-bar]">

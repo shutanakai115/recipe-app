@@ -1,0 +1,127 @@
+import type { Outcome } from '~/lib/chef'
+import type { Sprite } from '~/lib/chef-show'
+
+export const HEIGHT: Record<Sprite, number> = {
+  baby: 70,
+  toddler: 95,
+  'toddler-calm': 95,
+  'apprentice-night': 115,
+  'apprentice-adventure': 115,
+  'apprentice-devoted': 115,
+  'apprentice-together': 115,
+  cook: 135,
+  'cook-night-calm': 203,
+  'cook-adventure-lively': 171,
+  'cook-adventure-calm': 120,
+  'cook-devoted-lively': 155,
+  'cook-devoted-calm': 83,
+  'cook-together-lively': 173,
+  'cook-together-calm': 156,
+  watcher: 150,
+  devotee: 136,
+  nightKing: 149,
+  wanderer: 173,
+  exploder: 104,
+  duo: 148,
+  'head-night-lively': 177,
+  'head-night-calm': 221,
+  'head-adventure-lively': 219,
+  'head-adventure-calm': 147,
+  'head-devoted-lively': 202,
+  'head-devoted-calm': 104,
+  'head-together-lively': 229,
+  'head-together-calm': 177,
+}
+export const ASPECT: Record<Sprite, number> = {
+  baby: 165 / 176,
+  toddler: 168 / 215,
+  'toddler-calm': 220 / 199,
+  'apprentice-night': 270 / 246,
+  'apprentice-adventure': 312 / 235,
+  'apprentice-devoted': 206 / 237,
+  'apprentice-together': 244 / 249,
+  cook: 230 / 277,
+  'cook-night-calm': 254 / 416,
+  'cook-adventure-lively': 348 / 350,
+  'cook-adventure-calm': 354 / 246,
+  'cook-devoted-lively': 350 / 318,
+  'cook-devoted-calm': 284 / 171,
+  'cook-together-lively': 482 / 355,
+  'cook-together-calm': 306 / 321,
+  watcher: 140 / 303,
+  devotee: 216 / 280,
+  nightKing: 342 / 306,
+  wanderer: 352 / 355,
+  exploder: 270 / 213,
+  duo: 302 / 303,
+  'head-night-lively': 280 / 364,
+  'head-night-calm': 242 / 454,
+  'head-adventure-lively': 452 / 449,
+  'head-adventure-calm': 474 / 302,
+  'head-devoted-lively': 428 / 415,
+  'head-devoted-calm': 330 / 213,
+  'head-together-lively': 360 / 470,
+  'head-together-calm': 384 / 364,
+}
+
+export const IDLE_A = 1
+export const IDLE_B = 2
+export const WALK_A = 3
+export const WALK_B = 4
+export const WIND = 5
+export const POP = 6
+export const COOK_A = 7
+export const COOK_B = 8
+export const EAT = 9
+export const MEAL_W: Record<Sprite, number> = {
+  baby: 206 / 165,
+  toddler: 240 / 168,
+  'toddler-calm': 220 / 220,
+  'apprentice-night': 300 / 270,
+  'apprentice-adventure': 330 / 312,
+  'apprentice-devoted': 278 / 206,
+  'apprentice-together': 348 / 244,
+  cook: 310 / 230,
+  'cook-night-calm': 346 / 254,
+  'cook-adventure-lively': 348 / 348,
+  'cook-adventure-calm': 354 / 354,
+  'cook-devoted-lively': 366 / 350,
+  'cook-devoted-calm': 284 / 284,
+  'cook-together-lively': 482 / 482,
+  'cook-together-calm': 306 / 306,
+  watcher: 200 / 140,
+  devotee: 302 / 216,
+  nightKing: 358 / 342,
+  wanderer: 352 / 352,
+  exploder: 274 / 270,
+  duo: 302 / 302,
+  'head-night-lively': 280 / 280,
+  'head-night-calm': 300 / 242,
+  'head-adventure-lively': 452 / 452,
+  'head-adventure-calm': 474 / 474,
+  'head-devoted-lively': 428 / 428,
+  'head-devoted-calm': 330 / 330,
+  'head-together-lively': 448 / 360,
+  'head-together-calm': 384 / 384,
+}
+
+export const frameSrc = (sprite: Sprite, frame: number) => `/room/chef/${sprite}-${frame}.webp`
+
+export type Prop = `dish-${Outcome}`
+const PROP_PX: Record<Prop, [number, number]> = {
+  'dish-plain': [75, 54],
+  'dish-burnt': [75, 78],
+  'dish-great': [75, 79],
+}
+const PX_PER_UNIT = 277 / 135
+export const propSrc = (prop: Prop) => `/room/chef/${prop}.webp`
+
+export const preload = (sprite: Sprite) => {
+  for (let frame = 1; frame <= EAT; frame++) new Image().src = frameSrc(sprite, frame)
+  for (const prop of Object.keys(PROP_PX) as Prop[]) new Image().src = propSrc(prop)
+}
+
+export function propBox(prop: Prop, at: { x: number; y: number }, unit: number) {
+  const [w, h] = PROP_PX[prop].map((px) => (px / PX_PER_UNIT) * unit) as [number, number]
+  return { left: `${at.x - w / 2}px`, top: `${at.y - h}px`, width: `${w}px`, height: `${h}px` }
+}

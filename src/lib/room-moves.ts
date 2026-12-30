@@ -10,6 +10,7 @@ const CLOSE: Record<Surface, number> = { screen: 220, book: 440, memo: 140, phon
 const OPEN: Record<Surface, number> = { screen: 280, book: 400, memo: 140, phone: 0, board: 200 }
 const GROW: Record<Surface, number> = { screen: 380, book: 380, memo: 480, phone: 480, board: 420 }
 const travelMs = (columns: number) => 360 + 40 * columns
+const ROOM_TRAVEL = 520
 
 const timed = (phases: Phase[], turnAt: PhaseKind | null): RoomMove => {
   const kept = phases.filter((p) => p.ms > 0)
@@ -46,12 +47,36 @@ export function visitMove(from: Stop, to: Stop, reducedMotion: boolean): Visit |
   return reducedMotion || !out || !back ? null : { out, back }
 }
 
+export function pullMove(from: Stop, reducedMotion: boolean): RoomMove | null {
+  if (reducedMotion) return null
+  return timed(
+    [
+      { kind: 'shrink', ms: SHRINK[from.surface] },
+      { kind: 'close', ms: CLOSE[from.surface] },
+      { kind: 'travel', ms: ROOM_TRAVEL },
+    ],
+    null,
+  )
+}
+
+export function enterMove(to: Stop, reducedMotion: boolean): RoomMove | null {
+  if (reducedMotion) return null
+  return timed(
+    [
+      { kind: 'travel', ms: ROOM_TRAVEL },
+      { kind: 'open', ms: OPEN[to.surface] },
+      { kind: 'grow', ms: GROW[to.surface] },
+    ],
+    'travel',
+  )
+}
+
 export function launchMove(pathname: string, reducedMotion: boolean): RoomMove | null {
   if (pathname !== '/' || reducedMotion) return null
   return timed(
     [
       { kind: 'hold', ms: 300 },
-      { kind: 'travel', ms: 520 },
+      { kind: 'travel', ms: ROOM_TRAVEL },
       { kind: 'open', ms: OPEN.screen },
       { kind: 'grow', ms: 420 },
     ],
