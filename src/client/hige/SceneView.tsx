@@ -1,16 +1,12 @@
 import type { JSX } from '@solidjs/web'
 import { For, Show } from 'solid-js'
 import { type Broadcast, PROGRAM_NAME, type Scene, caption } from '~/lib/hige-bangumi'
-import { IDLE_A, IDLE_B, EAT, POP, frameSrc } from '../room/sprites'
+import { EAT, IDLE_A, IDLE_B, POP, frameSrc } from '../room/sprites'
 import { IngredientArt, POURED, SeasoningJar } from './art'
 
 export function SceneView(props: { broadcast: Broadcast; scene: Scene }) {
   return (
-    <svg
-      viewBox="0 0 340 556"
-      class="absolute inset-0 size-full overflow-visible"
-      data-scene={props.scene.kind}
-    >
+    <svg viewBox="0 0 340 556" class="absolute inset-0 size-full overflow-visible">
       <Wall />
       <Utensils />
       <Stage broadcast={props.broadcast} scene={props.scene} />
@@ -194,7 +190,7 @@ function Caption(props: { tab: string; text: string }) {
   const size = () => (props.text.length > 9 ? 20 : 25)
   const width = () => Math.max(120, props.text.length * size() * 1.02 + 34)
   return (
-    <g class="hige-pop motion-reduce:animate-none" data-caption>
+    <g class="hige-pop motion-reduce:animate-none">
       <rect
         x="30"
         y="462"

@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal } from 'solid-js'
+import { For, Show, createEffect, createSignal } from 'solid-js'
 import {
   SCENE_MS,
   SWITCHED_ON,
@@ -54,7 +54,6 @@ export function Television() {
             onPointerCancel={() => {
               pressedAt = null
             }}
-            data-screen
           >
             <Show when={onScreen()} keyed>
               {(shown) => <SceneView broadcast={shown.broadcast} scene={shown.scene} />}
@@ -68,10 +67,7 @@ export function Television() {
             <div aria-hidden="true" class="crt-screen absolute inset-0" />
           </div>
           <div class="absolute inset-x-3.5 bottom-3.5 flex h-19 items-center gap-3 rounded-[14px] border-[2.5px] border-ink bg-done px-3.5 py-1">
-            <p
-              class="min-w-12.5 rounded-lg bg-ink px-2 py-0.75 text-center font-display text-2xl leading-[1.1] font-normal text-highlight"
-              data-channel
-            >
+            <p class="min-w-12.5 rounded-lg bg-ink px-2 py-0.75 text-center font-display text-2xl leading-[1.1] font-normal text-highlight">
               <span class="sr-only">チャンネル</span>
               {channelOf(viewing())}
             </p>
@@ -93,9 +89,9 @@ export function Television() {
               <span aria-hidden="true">チャンネル</span>
             </div>
             <div aria-hidden="true" class="ml-auto grid gap-1">
-              <span class="h-1.25 w-[clamp(36px,17vw,70px)] rounded-sm bg-ink" />
-              <span class="h-1.25 w-[clamp(36px,17vw,70px)] rounded-sm bg-ink" />
-              <span class="h-1.25 w-[clamp(36px,17vw,70px)] rounded-sm bg-ink" />
+              <For each={[0, 1, 2]}>
+                {() => <span class="h-1.25 w-[clamp(36px,17vw,70px)] rounded-sm bg-ink" />}
+              </For>
             </div>
             <EyeEmblem />
           </div>
