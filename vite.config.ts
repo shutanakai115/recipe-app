@@ -14,6 +14,9 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  environments: {
+    client: { build: { rollupOptions: { input: { index: 'index.html', hige: 'cook/hige.html' } } } },
+  },
   plugins: [
     tailwindcss(),
     cloudflare({ remoteBindings: hasCloudflareLogin }),
@@ -41,8 +44,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,webp,webmanifest}'],
+        globIgnores: ['cook/**', 'assets/hige-*'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/photos\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/photos\//, /^\/cook\/hige/],
         runtimeCaching: [
           {
             urlPattern: ({ url, request, sameOrigin }) =>
