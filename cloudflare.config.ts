@@ -8,9 +8,10 @@ export default defineConfig({
     entrypoint: 'src/worker/index.ts',
     assets: {
       notFoundHandling: 'single-page-application',
-      runWorkerFirst: ['/api/*', '/photos/*'],
+      runWorkerFirst: ['/api/*', '/photos/*', '/cook/hige'],
     },
     env: {
+      ASSETS: bindings.assets(),
       DB: bindings.d1({
         name: 'jisui-log',
         id: '7c750005-c621-4dcc-8ea4-82528063ecd8',

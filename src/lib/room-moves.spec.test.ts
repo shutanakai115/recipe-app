@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { type RoomMove, type Stop, enterMove, launchMove, phaseAt, pullMove, roomMove, totalMs, visitMove } from './room-moves'
+import { type RoomMove, type Stop, enterMove, launchMove, phaseAt, programMove,
+  pullMove, roomMove, totalMs, visitMove } from './room-moves'
 
 const tv: Stop = { surface: 'screen', column: 0 }
 const shelf: Stop = { surface: 'book', column: 1 }
@@ -146,6 +147,17 @@ describe('振る舞い(B)', () => {
   test('B-019: 動きを減らす設定では、部屋はその場で出て、物を押すとその場でページが変わる', () => {
     expect(pullMove(tv, true)).toBeNull()
     expect(enterMove(tv, true)).toBeNull()
+  })
+
+  test('B-020: 番組のページは、部屋の全体を見せてからテレビに寄り、テレビがついて番組に入る。2秒以内', () => {
+    const move = programMove(false)
+    expect(kinds(move)).toEqual(['hold', 'travel', 'open', 'grow'])
+    expect(move?.turnAt).toBeNull()
+    expect(totalMs(move!)).toBe(1920)
+  })
+
+  test('B-021: 動きを減らす設定では、番組のページは部屋を通らず番組から始まる', () => {
+    expect(programMove(true)).toBeNull()
   })
 })
 
