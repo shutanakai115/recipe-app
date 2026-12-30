@@ -1,22 +1,38 @@
 import { Show, createSignal } from 'solid-js'
 import { errorMessage } from '../api'
-import { moveToNewHost } from '../move'
+import { type MoveOutcome, handoff, moveToNewHost, newHost } from '../move'
 import { Button } from './Button'
+import { InviteCode } from './Invite'
 
 export function MoveBanner() {
   const [busy, setBusy] = createSignal(false)
-  const [blocked, setBlocked] = createSignal<string | null>(null)
+  const [outcome, setOutcome] = createSignal<MoveOutcome | null>(null)
 
   const move = async () => {
     setBusy(true)
-    setBlocked(null)
+    setOutcome(null)
     try {
-      setBlocked(await moveToNewHost())
+      setOutcome(await moveToNewHost())
     } catch (error) {
-      setBlocked(errorMessage(error))
+      setOutcome({ kind: 'blocked', reason: errorMessage(error) })
     } finally {
       setBusy(false)
     }
+  }
+
+  const blocked = () => {
+    const current = outcome()
+    return current?.kind === 'blocked' ? current.reason : null
+  }
+  const code = () => {
+    const current = outcome()
+    return current?.kind === 'code' ? current.code : null
+  }
+
+  const label = () => {
+    if (busy()) return '準備しています…'
+    if (handoff === 'link') return '新しいアドレスへ移る'
+    return code() ? 'コードを出し直す' : '引っ越しのコードを出す'
   }
 
   return (
@@ -28,14 +44,29 @@ export function MoveBanner() {
         uMaクッキングに引っ越しました
       </h2>
       <p class="text-sm leading-relaxed">
-        下のボタンで新しいアドレス(cooking.uwagoto.com)に移ります。開いた画面は Safari
-        で開き直してホーム画面に追加し、いまのアイコンは消してください。
+        {handoff === 'code'
+          ? `新しいアドレス(${newHost})でアイコンを作り直します。下のボタンで引っ越しのコードを出してください。`
+          : `下のボタンで新しいアドレス(${newHost})に移ります。移った先でホーム画面に追加し直し、いまのアイコンは消してください。`}
       </p>
       <Show when={blocked()}>
         {(message) => <p class="text-sm font-black text-accent">{message()}</p>}
       </Show>
+      <Show when={code()}>
+        {(current) => (
+          <div class="flex flex-col gap-3 rounded-xl border-2 border-ink bg-surface p-3" data-move-code>
+            <InviteCode code={current()} />
+            <p class="text-center text-xs">24時間のうちに1回だけ使えます</p>
+            <ol class="list-decimal pl-5 text-sm leading-relaxed">
+              <li>Safari で {newHost} を開く</li>
+              <li>ホーム画面に追加する</li>
+              <li>追加したアイコンを開いて、このコードを入れる</li>
+              <li>入れたら、いまのアイコンを消す</li>
+            </ol>
+          </div>
+        )}
+      </Show>
       <Button variant="primary" disabled={busy()} onClick={() => void move()} class="self-start">
-        {busy() ? '準備しています…' : '新しいアドレスへ移る'}
+        {label()}
       </Button>
     </section>
   )

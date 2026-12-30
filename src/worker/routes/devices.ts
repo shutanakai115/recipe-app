@@ -65,6 +65,6 @@ export const inviteRoutes = new Hono<AppEnv>()
   })
   .post('/move', async (c) => {
     const { householdId, sessionId, memberId } = c.var.auth
-    const { token } = await createInvite(getDb(), householdId, sessionId, memberId)
-    return c.json({ token }, 200)
+    const { token, code } = await createInvite(getDb(), householdId, sessionId, memberId)
+    return c.json({ token, code: formatInviteCode(code) }, 200)
   })

@@ -31,9 +31,13 @@ export function startPwa() {
 
 export const applyUpdate = () => updateServiceWorker?.(true)
 
-export function currentInstallGuide(): InstallGuide {
-  const standalone =
+export function isStandalone(): boolean {
+  return (
     matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
-  return installGuide(navigator.userAgent, standalone, navigator.maxTouchPoints)
+  )
+}
+
+export function currentInstallGuide(): InstallGuide {
+  return installGuide(navigator.userAgent, isStandalone(), navigator.maxTouchPoints)
 }

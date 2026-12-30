@@ -1,10 +1,21 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
 import type { JoinAs } from './auth'
-import { MOVE, forwardOnOpen, joinAsFor, moveBlocker, movedUrl, sessionEndedByJoin } from './move'
+import { MOVE, forwardOnOpen, joinAsFor, moveBlocker, moveHandoff, movedUrl, sessionEndedByJoin } from './move'
 
 const OLD = 'https://jisui-log.uwagoto.workers.dev'
 const NEW = 'https://cooking.uwagoto.com'
+
+const IPHONE_HOME_SCREEN =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
+const IPHONE_SAFARI =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
+const IPAD_HOME_SCREEN =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)'
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+const MAC_CHROME =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 
 const moveInvite = { memberId: 'm1', createdBySessionId: 's-old' }
 const plainInvite = { memberId: null, createdBySessionId: 's-host' }
@@ -67,6 +78,18 @@ describe('振る舞い(B)', () => {
 
   test('B-013: ふつうの招待で入っても、招待を作った端末はログインしたまま', () => {
     expect(sessionEndedByJoin(plainInvite)).toBeNull()
+  })
+
+  test('B-014: iPhone・iPad のホーム画面のアイコンからは、リンクで開かずに引っ越しのコードを出す', () => {
+    expect(moveHandoff(IPHONE_HOME_SCREEN, true, 5)).toBe('code')
+    expect(moveHandoff(IPAD_HOME_SCREEN, true, 5)).toBe('code')
+  })
+
+  test('B-015: Android・パソコンのアプリや、iPhone の Safari では、リンクで新しいアドレスを開く', () => {
+    expect(moveHandoff(ANDROID, true, 5)).toBe('link')
+    expect(moveHandoff(MAC_CHROME, true, 0)).toBe('link')
+    expect(moveHandoff(IPHONE_SAFARI, false, 5)).toBe('link')
+    expect(moveHandoff(ANDROID, false, 5)).toBe('link')
   })
 })
 
