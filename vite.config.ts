@@ -21,10 +21,10 @@ export default defineConfig({
     ...VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['apple-touch-icon.png', 'favicon.ico', 'favicon.svg'],
+      includeAssets: ['apple-touch-icon.png', 'favicon.ico'],
       manifest: {
-        name: 'じすいログ',
-        short_name: 'じすいログ',
+        name: 'uMaクッキング',
+        short_name: 'uMaクッキング',
         description: '2人で作った料理を記録して、次の献立を選ぶ',
         lang: 'ja',
         start_url: '/',

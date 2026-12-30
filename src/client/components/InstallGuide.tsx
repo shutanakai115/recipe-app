@@ -74,7 +74,7 @@ export function InstallGuide(props: { kind: GuideKind; code: string; onUseInBrow
             <CopyButton text={location.href} label="このページのリンクをコピー" class="self-start" />
           </Match>
           <Match when={installed()}>
-            <p class="text-sm">追加しました。ホーム画面の「じすいログ」を開いてください。</p>
+            <p class="text-sm">追加しました。ホーム画面の「uMaクッキング」を開いてください。</p>
           </Match>
           <Match when={installPrompt()}>
             <button

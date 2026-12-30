@@ -1,4 +1,4 @@
-# じすいログ
+# uMaクッキング
 
 同棲中の2人が、作ったものを評価して、次の献立を立てるのを楽にするためのアプリ。前もって献立の予定を立てると材料の買い物リストが自動ででき、作った日に予定の状態(予定どおり作った・別の料理を作った・作らなかった)と、一人ずつの反応のタグとコメントを付ける。食べた物を全部記録する機能は持たない。スマホのホーム画面に追加して使う前提で作っている(PWA)。仕様はコード(`src/db/schema.ts`、`src/worker/`、`src/client/`、`src/lib/`)が正。判断の理由は [じすいログ 設計の判断](https://claude.ai/artifact/6AvPZkn179RU5JmviECZUX) に置く。
 
@@ -79,7 +79,7 @@ seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、
 pnpm invite:create --local --household わが家
 
 # 本番。--origin に本番の URL を渡す。--members で最初のメンバーも一緒に作れる
-pnpm invite:create --remote --household わが家 --members わたし,パートナー --origin https://jisui-log.<アカウント>.workers.dev
+pnpm invite:create --remote --household わが家 --members わたし,パートナー --origin https://cooking.uwagoto.com
 ```
 
 メンバーを作らなくても、招待を開いた画面の「新しい人」で足せる(1〜8人)。同じ名前の家がもうあれば、その家(一番古いもの)に招待を足す。
@@ -167,4 +167,4 @@ main に入って ci が通ると、`.github/workflows/deploy.yml` が本番の 
 - 記録の「作った人」は `cook_log_cooks`(0人でもよい)。一覧は `?cook=<memberId>` でその人が作った記録のある料理に絞れる
 - メンバーは「外す」と記録のシートの作った人の行から消えるが、過去の反応・コメント・作った人には名前で残る。`members.sort_order` は前の版の並び替えの名残で、使っていない
 - 削除の確認は画面内の2段階ボタン(`ConfirmButton`)。確定は出てから400ms押せず、行の右端に置けば1回目を押した位置には「やめる」が来る
-- ホーム画面のアイコンは `node scripts/make-icons.ts` で作り直せる
+- ホーム画面のアイコンとファビコンは `node scripts/make-icons.ts` で作り直せる。シェフ(`public/room/chef/cook-2.webp`)の顔を切り出して紺の地に置く

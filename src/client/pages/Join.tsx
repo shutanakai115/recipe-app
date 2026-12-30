@@ -16,7 +16,7 @@ export function JoinPage() {
   return (
     <main class="mx-auto flex min-h-dvh max-w-sm flex-col px-6 py-10">
       <Title text="招待" />
-      <p class="mb-6 text-sm font-semibold text-brand-700">じすいログ</p>
+      <p class="mb-6 text-sm font-semibold text-brand-700">uMaクッキング</p>
       <Boundary>
         <Show
           when={useHere()}
