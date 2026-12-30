@@ -1,4 +1,4 @@
-import { type FormSnapshot, type SavedDraft, draftOf, parseSavedFields } from '~/lib/form-draft'
+import { type FormSnapshot, type SavedDraft, draftOf, newDishStart, parseSavedFields } from '~/lib/form-draft'
 import type { ResizedPhoto } from './photo-upload'
 
 const DB_NAME = 'jisui-log-drafts'
@@ -82,3 +82,5 @@ export function clearNewDishDraft() {
     store.delete(PHOTO)
   })
 }
+
+export const hasNewDishDraft = async () => newDishStart(await loadNewDishDraft(), '').restored
