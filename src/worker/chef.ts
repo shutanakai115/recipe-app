@@ -124,7 +124,7 @@ async function chefLives(db: Db, householdId: string): Promise<ChefLife[]> {
       .flatMap(({ row }) => (row.chefId === chefId ? [row] : []))
       .sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage))
       .map((row) => ({ stage: row.stage, form: formOf(chefOfRow(row)), temper: row.temper, hidden: row.hidden, since: row.since }))
-  return chefRows.map(({ id, name, bornOn, graduatedOn }) => ({ id, name, bornOn, graduated: graduatedOn !== null, forms: grownOf(id) }))
+  return chefRows.map(({ id, name, bornOn, graduatedOn }) => ({ id, name, bornOn, leftOn: graduatedOn, forms: grownOf(id) }))
 }
 
 async function farewellOf(db: Db, lives: ChefLife[], chefId: string): Promise<Farewell> {

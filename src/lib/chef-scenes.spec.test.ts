@@ -32,14 +32,14 @@ const FORM_OF: Record<GrownStage, GrownForm['form']> = {
 }
 const grown = (stage: GrownStage): GrownForm => ({ stage, form: FORM_OF[stage], temper: 'nightOwl', hidden: null, since: `on-${stage}` })
 const ALL: GrownStage[] = ['toddler', 'apprentice', 'cook', 'head']
-const life = (id: string, stages: GrownStage[] = [], graduated = false): ChefLife => ({
+const life = (id: string, stages: GrownStage[] = [], leftOn: string | null = null): ChefLife => ({
   id,
   name: `${id}の名前`,
   bornOn: 'born',
-  graduated,
+  leftOn,
   forms: stages.map(grown),
 })
-const left = (id: string) => life(id, ALL, true)
+const left = (id: string) => life(id, ALL, 'left')
 const saw =
   (sights: Record<string, Sight[]>): Seen =>
   (chefId, sight) =>
@@ -119,7 +119,7 @@ describe('振る舞い(B)', () => {
 
     test('B-010: 写真には、その子の名前と最後の姿が入る。育つ前なら赤ちゃんの姿が入る', () => {
       expect(wallPhotos([left('a')])[0]).toMatchObject({ name: 'aの名前', form: 'head-night-calm' })
-      expect(wallPhotos([life('a', [], true)])[0]).toMatchObject({ form: 'baby' })
+      expect(wallPhotos([life('a', [], 'left')])[0]).toMatchObject({ form: 'baby' })
     })
 
     test('B-011: 旅立ちを見るまでは、その子の写真を壁に出さない', () => {
