@@ -123,7 +123,12 @@ const FRAME_BG: Record<FrameColor, string> = {
   walnut: 'var(--color-shelf-board)',
 }
 
-export function WallPhotos(props: { room: RoomLayout; photos: ChefView['wall']; fresh: string | null }) {
+export function WallPhotos(props: {
+  room: RoomLayout
+  photos: ChefView['wall']
+  fresh: string | null
+  onOpen?: (chefId: string) => void
+}) {
   const room = untrack(() => props.room)
   const u = room.unit
   return (
@@ -131,12 +136,13 @@ export function WallPhotos(props: { room: RoomLayout; photos: ChefView['wall']; 
       {(photo) => {
         const spot = photoSpot(room, untrack(() => photo().slot))
         const fresh = untrack(() => photo().chefId === props.fresh)
-        let el: HTMLDivElement | undefined
+        let el: HTMLButtonElement | undefined
         onSettled(() => {
           if (fresh) animate(el!, [{ opacity: 0 }, { opacity: 1 }], { duration: 1400 })
         })
         return (
-          <div
+          <button
+            type="button"
             ref={(node) => (el = node)}
             class="absolute flex flex-col bg-surface"
             style={{
@@ -145,8 +151,9 @@ export function WallPhotos(props: { room: RoomLayout; photos: ChefView['wall']; 
               'border-radius': `${3 * u}px`,
               'box-shadow': `0 0 0 ${2.5 * u}px ${FRAME_BG[photo().color]}, 0 0 0 ${4.5 * u}px var(--color-ink)`,
             }}
-            role="img"
+            disabled={!props.onOpen}
             aria-label={photo().name ? `旅立った${photo().name}の写真` : '旅立ったシェフの写真'}
+            onClick={() => props.onOpen?.(photo().chefId)}
             data-wall-photo={photo().color}
           >
             <div class="flex min-h-0 flex-1 items-end justify-center overflow-hidden bg-highlight">
@@ -162,7 +169,7 @@ export function WallPhotos(props: { room: RoomLayout; photos: ChefView['wall']; 
                 </p>
               )}
             </Show>
-          </div>
+          </button>
         )
       }}
     </For>

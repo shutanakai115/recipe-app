@@ -37,6 +37,7 @@ const OUTCOME_TEXT: Record<Outcome, { head: string; sub: string | null }> = {
 }
 
 const REACT_MS = { wind: 260, total: 1100 }
+const TAG_MS = 4000
 const CARD_LIFT_MAX = 190
 
 type Doing =
@@ -76,7 +77,13 @@ const beatAt = (beats: Beat[], elapsed: number) => {
   return null
 }
 
-export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; resident: Resident | null; resting: boolean }) {
+export function ChefActor(props: {
+  room: RoomLayout
+  cue: ChefCue | null
+  resident: Resident | null
+  resting: boolean
+  onOpen: () => void
+}) {
   const room = props.room
   const u = room.unit
   const floor = floorOf(room)
@@ -84,6 +91,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; reside
   const [card, setCard] = createSignal<{ dish?: string | null; head: string; sub: string | null; outcome: Outcome } | null>(null)
   const [bubble, setBubble] = createSignal<string | null>(null)
   const [prop, setProp] = createSignal<Prop | null>(null)
+  const [tag, setTag] = createSignal<{ x: number; y: number; until: number } | null>(null)
   let shown: Sprite | null = null
   let el: HTMLButtonElement | undefined
   let img: HTMLImageElement | undefined
@@ -135,7 +143,9 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; reside
       const since = now - doing.at
       if (since >= REACT_MS.total) {
         setBubble(null)
-        return rest(now)
+        setTag({ x: pose.x, y: pose.y, until: now + TAG_MS })
+        doing = { kind: 'idle', until: now + TAG_MS }
+        return
       }
       const popped = since >= REACT_MS.wind
       if (popped && doing.reaction === 'hop') pose.lift = Math.sin(((since - REACT_MS.wind) / (REACT_MS.total - REACT_MS.wind)) * Math.PI) * 14 * u
@@ -232,6 +242,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; reside
 
   const begin = (next: ChefCue) => {
     played = next
+    setTag(null)
     setCard(null)
     setBubble(null)
     setProp(null)
@@ -244,6 +255,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; reside
     const reaction = reactionOf(Math.random)
     if (reaction === 'turn') pose.dir = -pose.dir
     setBubble(reaction === 'say' ? '♪' : null)
+    setTag(null)
     doing = { kind: 'react', reaction, at: performance.now() }
   }
 
@@ -255,6 +267,7 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; reside
       last = now
       if (props.resident !== living) settle(props.resident)
       if (props.cue && props.cue !== played) begin(props.cue)
+      if (tag() && now > tag()!.until) setTag(null)
       if (shown) {
         step(now, dt)
         place()
@@ -302,6 +315,21 @@ export function ChefActor(props: { room: RoomLayout; cue: ChefCue | null; reside
                 style={{ ...propBox(p(), floor.counterTop, u), 'z-index': String(Math.round(floor.counter.y) - 1) }}
                 data-chef-prop={p()}
               />
+            )}
+          </Show>
+          <Show when={props.resting && tag()}>
+            {(at) => (
+              <button
+                type="button"
+                class="absolute z-[10001] flex min-h-11 -translate-x-1/2 items-center"
+                style={{ left: `${at().x}px`, top: `${at().y}px` }}
+                onClick={() => props.onOpen()}
+                data-chef-tag
+              >
+                <span class="rounded-full border-2 border-ink bg-highlight px-3 py-1 text-xs font-black whitespace-nowrap text-ink shadow-hard-sm">
+                  {props.resident?.name ? `${props.resident.name}のこと ›` : 'この子のこと ›'}
+                </span>
+              </button>
             )}
           </Show>
           <Show when={bubble()}>

@@ -53,7 +53,7 @@ export function chefPages(chefs: readonly ChefLife[], cooked: readonly ChefCooke
   return [...pages.filter((p) => p.leftOn === null), ...pages.filter((p) => p.leftOn !== null).reverse()]
 }
 
-export const openingPage = (pages: readonly ChefPage[], chefId: string | null) =>
+export const openingPage = (pages: readonly Pick<ChefPage, 'chefId'>[], chefId: string | null) =>
   Math.max(
     0,
     pages.findIndex((p) => p.chefId === chefId),

@@ -93,6 +93,6 @@ describe('シェフの場面', () => {
     await thanks.tap()
     await screen.getByText('こむぎ、旅立つ').waitFor({ timeout: 60_000 })
 
-    await expect(screen.getByRole('img', '旅立ったこむぎの写真')).toBeVisible()
+    await expect(screen.getByRole('button', '旅立ったこむぎの写真')).toBeVisible()
   })
 })

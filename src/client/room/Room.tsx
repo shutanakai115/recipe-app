@@ -37,6 +37,7 @@ import {
 } from './scene'
 import { SKIES } from './sky'
 import { type ChefCue, type ChefShow, ChefActor, type Resident } from './Chef'
+import { ChefPagesSheet } from './ChefPages'
 import { NamingSheet, QUIET, RestingBundle, type SceneCue, SceneHud, SceneStage, WallPhotos } from './Scenes'
 
 const READY_BUDGET = { launch: 300, move: 150, visit: 150, rest: 300 }
@@ -352,6 +353,8 @@ function RoomOverlay(props: { motion: RoomMotion }) {
   const [bundled, setBundled] = createSignal(false)
   const [wall, setWall] = createSignal<ChefView['wall']>([])
   const [fresh, setFresh] = createSignal<string | null>(null)
+  const [reading, setReading] = createSignal<{ chefId: string | null } | null>(null)
+  let closeReading: (() => void) | null = null
   let chefName = ''
   const parts: Parts = {}
   let root: HTMLDivElement | undefined
@@ -686,6 +689,13 @@ function RoomOverlay(props: { motion: RoomMotion }) {
         await nameInRoom()
         continue
       }
+      if (typeof picked === 'object') {
+        await new Promise<void>((resolve) => {
+          closeReading = resolve
+          setReading(picked)
+        })
+        continue
+      }
       const tab = picked
       const enter = enterMove(stopOf(tab)!, reducedMotion())
       if (tab !== 'place') {
@@ -810,7 +820,19 @@ function RoomOverlay(props: { motion: RoomMotion }) {
       <Show when={hud().ask === 'name'}>
         <NamingSheet name={chefName} onNamed={(name) => answerName(name)} onLater={() => answerName(null)} />
       </Show>
-      <Show when={!staying() && hud().ask !== 'name'}>
+      <Show when={reading()}>
+        {(open) => (
+          <ChefPagesSheet
+            chefId={open().chefId}
+            onClose={() => {
+              setReading(null)
+              closeReading?.()
+              closeReading = null
+            }}
+          />
+        )}
+      </Show>
+      <Show when={!staying() && hud().ask !== 'name' && !reading()}>
         <div
           class="fixed inset-0 z-[25]"
           onPointerDown={() => {
@@ -884,7 +906,7 @@ function RoomScene(props: {
           </div>
         )}
       </For>
-      <WallPhotos room={props.room} photos={props.wall} fresh={props.fresh} />
+      <WallPhotos room={props.room} photos={props.wall} fresh={props.fresh} onOpen={props.resting ? (chefId) => pickFromRoom({ chefId }) : undefined} />
       <For each={props.room.floor}>
         {(placed) => (
           <>
@@ -968,7 +990,7 @@ function RoomScene(props: {
           <span class="rounded-full border-2 border-ink bg-highlight px-2.5 py-1 text-xs font-black whitespace-nowrap text-ink">名前をつける</span>
         </button>
       </Show>
-      <ChefActor room={props.room} cue={props.cue} resident={props.resident} resting={props.resting} />
+      <ChefActor room={props.room} cue={props.cue} resident={props.resident} resting={props.resting} onOpen={() => pickFromRoom({ chefId: null })} />
       <Show when={props.scene} keyed>
         {(cue) => <SceneStage room={props.room} cue={cue} />}
       </Show>

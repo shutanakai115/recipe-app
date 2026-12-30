@@ -17,7 +17,7 @@ export type RoomMotion =
 const [motion, setMotion] = createSignal<RoomMotion | null>(null)
 export { motion as roomMotion }
 
-export type RoomPick = RoomTab | 'bundle' | 'name'
+export type RoomPick = RoomTab | 'bundle' | 'name' | { chefId: string | null }
 
 const [pick, setPick] = createSignal<((picked: RoomPick) => void) | null>(null)
 

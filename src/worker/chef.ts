@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, isNull, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db } from '~/db/client'
 import { appOpens, chefCooks, chefForms, chefSights, chefs, cookLogCooks, cookLogs, dishes, logReactions, meals, tags } from '~/db/schema'
 import { type Chef, type FormId, type Growth, type Omen, type Random, STAGES, type Stage, formOf, omenOf } from '~/lib/chef'
@@ -14,6 +14,7 @@ import {
   growUp,
   timesBefore,
 } from '~/lib/chef-life'
+import { type ChefPage, chefPages } from '~/lib/chef-page'
 import {
   type ChefLife,
   type GrownForm,
@@ -33,6 +34,7 @@ import { dishStats } from './queries'
 export type ChefLook = { form: FormId; stage: Stage; shiny: boolean }
 export type Farewell = { album: Keepsake[]; dish: { name: string; times: number; photoKey: string | null } | null; photo: WallPhoto }
 export type SceneView = Exclude<Scene, { kind: 'graduated' }> | (Extract<Scene, { kind: 'graduated' }> & Farewell)
+export type ChefPageView = Omit<ChefPage, 'favorite'> & { favorite: { name: string; times: number; photoKey: string | null } | null }
 export type ChefView = ChefLook & { name: string; omen: Omen; scenes: SceneView[]; wall: WallPhoto[] }
 
 type FormRow = typeof chefForms.$inferSelect
@@ -142,6 +144,28 @@ async function farewellOf(db: Db, lives: ChefLife[], chefId: string): Promise<Fa
     dish: favorite && dish ? { ...dish, times: favorite.times } : null,
     photo: wallPhotos(lives.slice(0, at + 1)).at(-1)!,
   }
+}
+
+export async function chefPagesOf(db: Db, householdId: string): Promise<ChefPageView[]> {
+  const [lives, cooked] = await Promise.all([
+    chefLives(db, householdId),
+    db
+      .select({ chefId: chefCooks.chefId, dishId: chefCooks.dishId, on: meals.eatenOn, at: chefCooks.createdAt, outcome: chefCooks.outcome })
+      .from(chefCooks)
+      .innerJoin(meals, eq(meals.id, chefCooks.mealId))
+      .innerJoin(chefs, eq(chefs.id, chefCooks.chefId))
+      .where(eq(chefs.householdId, householdId)),
+  ])
+  const pages = chefPages(lives, cooked)
+  const dishIds = [...new Set(pages.flatMap((p) => (p.favorite ? [p.favorite.dishId] : [])))]
+  const dishRows = dishIds.length
+    ? await db.select({ id: dishes.id, name: dishes.name, photoKey: dishStats.photoKey }).from(dishes).where(inArray(dishes.id, dishIds))
+    : []
+  const dishOf = new Map(dishRows.map(({ id, ...dish }) => [id, dish]))
+  return pages.map(({ favorite, ...page }) => {
+    const dish = favorite && dishOf.get(favorite.dishId)
+    return { ...page, favorite: favorite && dish ? { ...dish, times: favorite.times } : null }
+  })
 }
 
 export async function viewChef(db: Db, householdId: string, memberId: string, today: string): Promise<ChefView> {
