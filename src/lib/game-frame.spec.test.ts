@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { gameTarget, isGameOrigin, leaveMessage, navMessage, readyMessage, tabFrom } from './game-frame'
+import { frameAncestors, gameTarget, isGameOrigin, leaveMessage, navMessage, opensInFrame, readyMessage, tabFrom } from './game-frame'
 
 const GAMES = [
   'https://uwai.uwagoto.com',
@@ -25,17 +24,6 @@ const OTHERS = [
   'https://pr-534-studio.uwagoto.workers.dev.example.com',
 ]
 const LOCAL = ['http://localhost:5173', 'http://127.0.0.1:5173']
-
-const headers = () => {
-  const rules = new Map<string, string[]>()
-  let path = ''
-  for (const line of readFileSync('public/_headers', 'utf8').split('\n')) {
-    if (!line.trim()) continue
-    if (line.startsWith(' ')) rules.get(path)!.push(line.trim())
-    else rules.set((path = line), [])
-  }
-  return rules
-}
 
 describe('振る舞い(B)', () => {
   test('B-001: 話す相手は、ゲームの本番・staging・studio と、その PR プレビューだけ', () => {
@@ -85,11 +73,19 @@ describe('振る舞い(B)', () => {
     expect(tabFrom({ origin: 'http://localhost:5173', data: { type: 'frame:tab', id: 3 } }, true)).toBe(3)
   })
 
-  test('B-007: 番組のページだけに、ゲームからの埋め込みだけを許すヘッダーが付く', () => {
-    const rules = headers()
-    expect([...rules.keys()]).toEqual(['/cook/hige'])
-    expect(rules.get('/cook/hige')).toEqual([
-      'Content-Security-Policy: frame-ancestors https://uwai.uwagoto.com https://stg-uwai.uwagoto.com https://studio.uwagoto.com https://*.uwagoto.workers.dev',
-    ])
+  test('B-007: 番組のページを埋め込めるのは、ゲームの origin だけ。開発中だけ、手元で動くゲームも埋め込める', () => {
+    const games =
+      'frame-ancestors https://uwai.uwagoto.com https://stg-uwai.uwagoto.com https://studio.uwagoto.com https://*.uwagoto.workers.dev'
+    expect(frameAncestors(false)).toBe(games)
+    expect(frameAncestors(true)).toBe(`${games} http://localhost:* http://127.0.0.1:*`)
+  })
+
+  test('B-008: 番組のページは、埋め込みとして開いたときだけ出す。アドレスを直接開いても出さない', () => {
+    expect(opensInFrame('iframe')).toBe(true)
+    for (const dest of ['document', 'empty', 'object', 'embed']) expect(opensInFrame(dest), dest).toBe(false)
+  })
+
+  test('B-009: 開き方を教えない古いブラウザには、サーバーでは断らない', () => {
+    expect(opensInFrame(undefined)).toBe(true)
   })
 })

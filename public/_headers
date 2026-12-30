@@ -1,2 +1,0 @@
-/cook/hige
-  Content-Security-Policy: frame-ancestors https://uwai.uwagoto.com https://stg-uwai.uwagoto.com https://studio.uwagoto.com https://*.uwagoto.workers.dev

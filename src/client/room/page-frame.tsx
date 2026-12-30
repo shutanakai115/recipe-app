@@ -14,6 +14,18 @@ export function PageFrame(props: { children: JSX.Element }) {
 
 export type PageLook = { visible: boolean; clip: Rect | null; filter: string | null; opacity: number }
 
+export const HIDDEN: PageLook = { visible: false, clip: null, filter: null, opacity: 1 }
+export const SHOWN: PageLook = { visible: true, clip: null, filter: null, opacity: 1 }
+
+export function dressPage(el: HTMLElement, view: Rect, transform: string, look: PageLook) {
+  el.style.transform = transform
+  el.style.visibility = look.visible ? '' : 'hidden'
+  el.style.opacity = look.opacity === 1 ? '' : String(look.opacity)
+  el.style.filter = look.filter ?? ''
+  const c = look.clip
+  el.style.clipPath = c ? `inset(${c.y}px ${view.w - c.x - c.w}px ${view.h - c.y - c.h}px ${c.x}px)` : ''
+}
+
 export type StagedPage = {
   view: Rect
   scrolled: number
@@ -49,14 +61,7 @@ export function stagePage(): StagedPage | null {
   return {
     view,
     scrolled,
-    place(transform, look) {
-      el.style.transform = transform
-      el.style.visibility = look.visible ? '' : 'hidden'
-      el.style.opacity = look.opacity === 1 ? '' : String(look.opacity)
-      el.style.filter = look.filter ?? ''
-      const c = look.clip
-      el.style.clipPath = c ? `inset(${c.y}px ${view.w - c.x - c.w}px ${view.h - c.y - c.h}px ${c.x}px)` : ''
-    },
+    place: (transform, look) => dressPage(el, view, transform, look),
     scrollBack(remaining) {
       inner.style.marginTop = `${-scrolled * remaining}px`
     },

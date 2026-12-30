@@ -9,6 +9,18 @@ const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/
 export const isGameOrigin = (origin: string, dev: boolean) =>
   GAME_ORIGINS.some((game) => game.test(origin)) || (dev && LOCAL_ORIGIN.test(origin))
 
+export const frameAncestors = (dev: boolean) =>
+  [
+    'frame-ancestors',
+    'https://uwai.uwagoto.com',
+    'https://stg-uwai.uwagoto.com',
+    'https://studio.uwagoto.com',
+    'https://*.uwagoto.workers.dev',
+    ...(dev ? ['http://localhost:*', 'http://127.0.0.1:*'] : []),
+  ].join(' ')
+
+export const opensInFrame = (fetchDest: string | undefined) => fetchDest === undefined || fetchDest === 'iframe'
+
 export function gameTarget(parentOrigin: string | undefined, dev: boolean): string | null {
   if (parentOrigin === undefined) return '*'
   return isGameOrigin(parentOrigin, dev) ? parentOrigin : null

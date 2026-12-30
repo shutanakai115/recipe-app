@@ -3,14 +3,13 @@ import { For, Show, createSignal, flush, onSettled } from 'solid-js'
 import { residentForm, sightOf } from '~/lib/chef-scenes'
 import { spriteOf } from '~/lib/chef-show'
 import { type PhaseKind, type RoomMove, type Surface, enterMove, phaseAt, pullMove, totalMs } from '~/lib/room-moves'
-import { skyBand } from '~/lib/sky-band'
 import type { ChefView, SceneView } from '~/worker/chef'
 import { call, client, getChef } from '../api'
-import { Masthead } from '../components/Masthead'
 import { dayToPlace } from '../components/TabBar'
 import { reducedMotion } from '../motion'
 import { type RoomMotion, closePlacing, endRoomMotion, openPlacing, pickFromRoom, roomMotion, waitForPick } from './motion'
-import { type PageLook, type StagedPage, fadePage, stagePage } from './page-frame'
+import { FloorShadow, RoomWalls, TvScreen, assetsReady, box, depthOf } from './Furniture'
+import { HIDDEN, type PageLook, SHOWN, type StagedPage, fadePage, stagePage } from './page-frame'
 import {
   type Area,
   type Camera,
@@ -22,7 +21,6 @@ import {
   cameraTransform,
   counterSpots,
   ease,
-  fitAspect,
   fraction,
   framing,
   inset,
@@ -35,7 +33,7 @@ import {
   within,
   zoomBetween,
 } from './scene'
-import { SKIES } from './sky'
+import { type Beam, beamAt, crt, pageTransform, tvPage, tvShot } from './tv-set'
 import { type ChefCue, type ChefShow, ChefActor, type Resident } from './Chef'
 import { ChefPagesSheet } from './ChefPages'
 import { NamingSheet, QUIET, RestingBundle, type SceneCue, SceneHud, SceneStage, WallPhotos } from './Scenes'
@@ -68,15 +66,6 @@ function measureRoom(): RoomLayout | null {
   })
 }
 
-const ready = (root: HTMLElement, budget: number) =>
-  Promise.race([
-    Promise.all([...root.querySelectorAll('img[data-room-asset]')].map((img) => (img as HTMLImageElement).decode())).then(
-      () => true,
-      () => false,
-    ),
-    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), budget)),
-  ])
-
 type Side = {
   placed: PlacedFloorObject
   surface: Surface
@@ -89,9 +78,6 @@ type BookLook = { rect: Rect; angle: number }
 type CardLook = { rect: Rect; sheet: number }
 type Look = { page: PageLook; book: BookLook | null; beam?: Beam; pin?: Rect | null; card?: CardLook | null }
 
-const HIDDEN: PageLook = { visible: false, clip: null, filter: null, opacity: 1 }
-const SHOWN: PageLook = { visible: true, clip: null, filter: null, opacity: 1 }
-
 type SurfaceMotion = {
   pageRect: (side: Side, stage: Stage) => Rect
   shot: (side: Side, stage: Stage) => Camera
@@ -102,30 +88,6 @@ type SurfaceMotion = {
 const scaledInto = (target: Rect, local: Rect, stage: Stage): Rect => {
   const k = target.w / local.w
   return { x: target.x - local.x * k, y: target.y - local.y * k, w: stage.view.w * k, h: stage.view.h * k }
-}
-
-type Beam = { across: number; tall: number; glow: number }
-
-const beamAt = (open: number): Beam => ({
-  across: Math.max(0.03, span(open, 0, 0.3)),
-  tall: ease(span(open, 0.3, 1)),
-  glow: open > 0 && open < 1 ? 1 - ease(span(open, 0.3, 1)) : 0,
-})
-
-function crt(open: number, stage: Stage): PageLook {
-  if (open <= 0) return HIDDEN
-  if (open >= 1) return SHOWN
-  const { w: vw, h: vh } = stage.view
-  const { across, tall } = beamAt(open)
-  const line = vh * 0.012
-  const w = vw * across
-  const h = line + (vh - line) * tall
-  return {
-    visible: true,
-    clip: { x: (vw - w) / 2, y: (vh - h) / 2, w, h },
-    filter: `brightness(${1 + 3 * (1 - tall)}) saturate(${0.3 + 0.7 * tall})`,
-    opacity: 1,
-  }
 }
 
 const bookRect = (side: Side, stage: Stage): Rect => {
@@ -174,9 +136,9 @@ const coverAngle = (shut: number) => (-180 / Math.PI) * Math.acos(1 - 2 * ease(s
 
 const SURFACES: Record<Surface, SurfaceMotion> = {
   screen: {
-    pageRect: (side, stage) => fitAspect(inset(side.rect, 0.04), stage.aspect),
-    shot: (side, stage) => framing(side.placed, 0.86, stage.area),
-    look: (_side, stage, open) => ({ page: crt(open, stage), book: null, beam: beamAt(open) }),
+    pageRect: (side, stage) => tvPage(side.rect, stage.aspect),
+    shot: (side, stage) => tvShot(side.placed, stage.area),
+    look: (_side, stage, open) => ({ page: crt(open, stage.view), book: null, beam: beamAt(open) }),
   },
   book: {
     pageRect: bookRect,
@@ -243,11 +205,6 @@ const pageRectOf = (side: Side, stage: Stage) => SURFACES[side.surface].pageRect
 const shotOf = (side: Side, stage: Stage) => SURFACES[side.surface].shot(side, stage)
 const pageCamera = (side: Side, stage: Stage) => onto(pageRectOf(side, stage), stage.view)
 const nearOf = (side: Side, stage: Stage) => (SURFACES[side.surface].near ?? pageCamera)(side, stage)
-
-const pageTransform = (camera: Camera, rect: Rect, view: Rect) =>
-  `translate(${camera.x + camera.scale * rect.x - view.x}px, ${camera.y + camera.scale * rect.y - view.y}px) scale(${
-    (camera.scale * rect.w) / view.w
-  })`
 
 type Frame = { camera: Camera; side: Side | null; open: number; grow: number; scrolled: number }
 
@@ -523,7 +480,7 @@ function RoomOverlay(props: { motion: RoomMotion }) {
 
   const show = async (first: Frame, stage: Stage) => {
     paint(first, stage)
-    if (!(await ready(root!, READY_BUDGET[motion.kind])) || ended) return false
+    if (!(await assetsReady(root!, READY_BUDGET[motion.kind])) || ended) return false
     parts.back!.style.visibility = 'visible'
     return true
   }
@@ -878,52 +835,18 @@ function RoomScene(props: {
   wall: ChefView['wall']
   fresh: string | null
 }) {
-  const sky = SKIES[skyBand(new Date().getHours())]
   return (
     <>
-      <div class="tile-wall absolute -inset-x-[600px] -top-[600px]" style={{ height: `${props.room.wallY + 600}px` }} />
-      <div
-        class="wood-counter absolute -inset-x-[600px] h-[1600px] border-t-[3px] border-ink"
-        style={{ top: `${props.room.wallY}px` }}
-      />
-      <div
-        class="absolute"
-        style={{
-          left: `${props.room.sign.x}px`,
-          top: `${props.room.sign.y}px`,
-          transform: `translate(-50%, -50%) scale(${props.room.sign.scale})`,
-        }}
-      >
-        <Masthead />
-      </div>
-      <For each={props.room.wall}>
-        {(placed) => (
-          <div class="absolute" style={box(placed)} data-room-object={placed.id}>
-            <Show when={placed.object.sky}>
-              {(rect) => <div class="absolute" style={{ ...fraction(rect(), placed.object.size), background: sky }} data-sky />}
-            </Show>
-            <img data-room-asset src={placed.object.src} alt="" draggable={false} class="absolute inset-0 size-full" />
-          </div>
-        )}
-      </For>
+      <RoomWalls room={props.room} />
       <WallPhotos room={props.room} photos={props.wall} fresh={props.fresh} onOpen={props.resting ? (chefId) => pickFromRoom({ chefId }) : undefined} />
       <For each={props.room.floor}>
         {(placed) => (
           <>
-            <div
-              class="absolute rounded-[50%] bg-[radial-gradient(circle,rgb(42_29_21/0.45)_1px,transparent_1.4px)] bg-size-[4px_4px]"
-              style={{
-                'z-index': depthOf(placed),
-                left: `${placed.x + placed.w * 0.06}px`,
-                top: `${placed.y + placed.h - 5 * props.room.unit}px`,
-                width: `${placed.w * 0.88}px`,
-                height: `${9 * props.room.unit}px`,
-              }}
-            />
+            <FloorShadow placed={placed} unit={props.room.unit} />
             <div class="absolute" style={{ ...box(placed), 'z-index': depthOf(placed) }} data-room-object={placed.id}>
               <img data-room-asset src={placed.object.src} alt="" draggable={false} class="absolute inset-0 size-full" />
               <Show when={placed.object.entry.surface === 'screen'}>
-                <TvScreen placed={placed} parts={props.parts} />
+                <TvScreen placed={placed} beam={(el) => (props.parts.beam = el)} />
               </Show>
               <Show when={placed.object.entry.pin}>
                 {(pin) => (
@@ -993,50 +916,6 @@ function RoomScene(props: {
       <ChefActor room={props.room} cue={props.cue} resident={props.resident} resting={props.resting} onOpen={() => pickFromRoom({ chefId: null })} />
       <Show when={props.scene} keyed>
         {(cue) => <SceneStage room={props.room} cue={cue} />}
-      </Show>
-    </>
-  )
-}
-
-const depthOf = (placed: PlacedFloorObject) => Math.round(placed.y + placed.h)
-
-const box = (r: Rect) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` })
-
-function TvScreen(props: { placed: PlacedFloorObject; parts: Parts }) {
-  const object = () => props.placed.object
-  const lamp = () => {
-    const l = object().lamp
-    if (!l) return null
-    const [w, h] = object().size
-    return { left: `${((l.cx - l.r) / w) * 100}%`, top: `${((l.cy - l.r) / h) * 100}%`, width: `${((2 * l.r) / w) * 100}%` }
-  }
-  return (
-    <>
-      <div
-        class="absolute overflow-hidden rounded-[16%/19%] bg-ink"
-        style={fraction(object().entry!.rect, object().size)}
-        data-tv-screen
-      >
-        <div class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(0deg,rgb(255_255_255/0.04)_0_1px,transparent_1px_3px),radial-gradient(ellipse_at_center,rgb(90_110_100/0.35),transparent_75%)] shadow-[inset_0_0_6px_rgb(40_20_8/0.5)]" />
-        <div
-          ref={(el) => (props.parts.beam = el)}
-          class="absolute inset-x-[4%] inset-y-0 bg-[radial-gradient(ellipse_at_center,#fffef6_35%,rgb(255_250_225/0.6)_60%,transparent_75%)] opacity-0"
-        />
-      </div>
-      <Show when={lamp()}>
-        {(style) => (
-          <div
-            class="absolute flex aspect-square items-center justify-center rounded-full border border-ink bg-accent"
-            style={style()}
-            data-tv-lamp
-          >
-            <svg viewBox="0 0 24 24" class="size-[78%]">
-              <path d="M3 12 Q12 4 21 12 Q12 20 3 12Z" fill="var(--color-surface)" stroke="var(--color-ink)" stroke-width="2.2" />
-              <path d="M3 12 Q12 4 21 12Z" fill="var(--color-ink)" />
-              <circle cx="15" cy="14" r="2.6" fill="var(--color-ink)" />
-            </svg>
-          </div>
-        )}
       </Show>
     </>
   )

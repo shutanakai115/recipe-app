@@ -1,7 +1,6 @@
 import { gameTarget, leaveMessage, navMessage, readyMessage, tabFrom } from '~/lib/game-frame'
 
 export function joinGame() {
-  if (window.self === window.top) return
   const dev = import.meta.env.DEV
   const target = gameTarget(location.ancestorOrigins?.[0], dev)
   if (target === null) return

@@ -1,7 +1,7 @@
 import { render } from '@solidjs/web'
 import './hige.css'
-import { Television } from './Television'
+import { Entrance } from './Entrance'
 import { joinGame } from './game'
 
-render(() => <Television />, document.getElementById('app')!)
-joinGame()
+if (window.self === window.top) location.replace('/')
+else render(() => <Entrance onReady={joinGame} />, document.getElementById('app')!)

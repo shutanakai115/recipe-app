@@ -6,10 +6,6 @@ body {
   overflow: hidden;
 }
 
-@utility hige-step-back {
-  animation: hige-step-back 0.65s cubic-bezier(0.4, 0, 0.2, 1) 0.7s backwards;
-}
-
 @utility hige-pop {
   animation: hige-pop 0.4s ease-out;
 }
@@ -20,12 +16,6 @@ body {
 
 @utility hige-steam {
   animation: hige-steam 1.6s linear infinite;
-}
-
-@keyframes hige-step-back {
-  from {
-    transform: scale(1.22);
-  }
 }
 
 @keyframes hige-pop {
