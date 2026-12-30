@@ -6,6 +6,8 @@ export default defineConfig({
     compatibilityDate: '2026-11-01',
     compatibilityFlags: ['nodejs_compat'],
     entrypoint: 'src/worker/index.ts',
+    domains: ['cooking.uwagoto.com'],
+    workersDev: true,
     assets: {
       notFoundHandling: 'single-page-application',
       runWorkerFirst: ['/api/*', '/photos/*'],
