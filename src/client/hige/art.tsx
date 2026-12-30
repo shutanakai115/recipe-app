@@ -5,7 +5,6 @@ import type { Ingredient, Seasoning } from '~/lib/hige-bangumi'
 const LINE = '#2b1b12'
 
 const JAR: Record<Seasoning, string> = {
-  醤油: '#3b1d12',
   酢: '#dcebf0',
   みそ: '#b06a2c',
   塩: '#fdfdf8',
@@ -13,7 +12,6 @@ const JAR: Record<Seasoning, string> = {
 }
 
 export const POURED: Record<Seasoning, string> = {
-  醤油: '#3b1d12',
   酢: '#9cc7d6',
   みそ: '#a05c22',
   塩: '#fff',
@@ -52,14 +50,24 @@ const SPINES = [
   [15, 8],
 ]
 
+const SHELLS: [number, number, number, string][] = [
+  [-13, 5, -10, '#c9b48f'],
+  [14, 6, 12, '#b39a78'],
+  [1, -9, 3, '#ddccaa'],
+]
+
 const DRAWINGS: Record<Ingredient, () => JSX.Element> = {
-  鰹: () => (
-    <>
-      <path d="M-18 1Q-6 -12 10 -2L18 -10L16 1L18 11L10 4Q-6 13 -18 1Z" fill="#46688a" />
-      <path d="M-14 4Q-4 10 9 4Q-4 5 -14 4Z" fill="#e9eef0" stroke="none" />
-      <path d="M-6 1H8M-5 4H6" />
-      <Eye x={-12} y={-1} />
-    </>
+  浅蜊: () => (
+    <g transform="translate(2 4) scale(.78)">
+      <For each={SHELLS}>
+        {([x, y, turn, fill]) => (
+          <g transform={`translate(${x} ${y}) rotate(${turn})`}>
+            <path d="M0 11Q-17 8 -16 -3Q-13 -13 0 -13Q13 -13 16 -3Q17 8 0 11Z" fill={fill} />
+            <path d="M0 10Q-9 0 -10 -9M0 10V-12M0 10Q9 0 10 -9" fill="none" stroke-width="1.3" />
+          </g>
+        )}
+      </For>
+    </g>
   ),
   雲丹: () => (
     <>
