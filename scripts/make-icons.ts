@@ -3,7 +3,7 @@ import sharp from 'sharp'
 
 const SPRITE = 'public/room/chef/cook-2.webp'
 const HEAD = { x: 97, y: 78, width: 160 }
-const BACKGROUND = '#2b3a67'
+const BACKGROUND = '#d9583b'
 
 type Shot = { size: number; headWidth: number; headY: number; corner: number }
 
