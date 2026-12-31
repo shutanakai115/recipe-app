@@ -1,5 +1,5 @@
-export type Seasoning = '醤油' | '酢' | 'みそ' | '塩' | '砂糖'
-export type Ingredient = '鰹' | '雲丹' | '蛸' | '鴨'
+export type Seasoning = '酢' | 'みそ' | '塩' | '砂糖'
+export type Ingredient = '浅蜊' | '雲丹' | '蛸' | '鴨'
 
 export type Broadcast = {
   episode: number
@@ -36,9 +36,9 @@ const BROADCASTS = new Map<number, Broadcast>([
     {
       episode: 58,
       rerun: false,
-      ingredient: '鰹',
-      dish: '鰹のみそ煮',
-      seasonings: ['みそ', '砂糖', '醤油'],
+      ingredient: '浅蜊',
+      dish: '浅蜊の酢みそ和え',
+      seasonings: ['酢', '塩', 'みそ'],
       letter: ['先週のキーワードは「月」。', 'すぐわかりました！'],
       closing: CLOSING,
     },
