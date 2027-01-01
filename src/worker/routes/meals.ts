@@ -10,6 +10,7 @@ import { type ReactionInput, type ValidReaction, parseReaction, reactionTagIds }
 import { type PlanFate, canFinishMeal, canStartMeal, coversPlans, mealsToAsk, mealsToFinish } from '~/lib/meals'
 import { type MealSlot, parseMealSlot } from '~/lib/meal-slots'
 import { ASK_DAYS } from '~/lib/plans'
+import type { DishRef } from '~/lib/record'
 import {
   dishIdByName,
   ensureDish,
@@ -24,8 +25,6 @@ import { type AppEnv, fail, jsonBody, requireSession } from '../session'
 
 const NOT_FOUND = '食事が見つかりません'
 const CHANGED = '予定が変わりました。開き直してください'
-
-type DishRef = { dishId: string } | { name: string }
 
 export type StartMealRequest = {
   date: string

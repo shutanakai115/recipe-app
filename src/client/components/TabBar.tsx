@@ -124,7 +124,7 @@ export function TabBar() {
             onClose={closePlacing}
             onPlaced={(placed) =>
               showDone(
-                `「${dishLabel(placed.name)}」を${shortDay(placed.date, localToday())}の${MEAL_SLOT_NAMES[placed.meal]}に追加しました`,
+                `「${dishLabel(placed.name)}」を${shortDay(placed.date, localToday())}の${MEAL_SLOT_NAMES[placed.meal]}に${placed.cooked ? '記録' : '追加'}しました`,
               )
             }
           />

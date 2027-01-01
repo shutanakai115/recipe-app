@@ -36,7 +36,8 @@ export function DishForm(props: {
   submitLabel: string
   importInitialLink?: boolean
   pasteLabel?: string
-  onOpenRegistered?: (id: string) => void
+  onOpenRegistered?: (dish: { id: string; name: string }) => void
+  registeredLabel?: string
   onSubmit: (dish: DishRequest, photo: PhotoChange) => Promise<unknown>
   onChange?: (snapshot: FormSnapshot<ResizedPhoto>) => void
   onClear?: () => void
@@ -274,7 +275,12 @@ export function DishForm(props: {
           {(link) => (
             <Errored fallback={null}>
               <Loading fallback={null}>
-                <RegisteredDishes link={link()} name={name()} onOpen={(id) => props.onOpenRegistered?.(id)} />
+                <RegisteredDishes
+                  link={link()}
+                  name={name()}
+                  label={props.registeredLabel}
+                  onOpen={(dish) => props.onOpenRegistered?.(dish)}
+                />
               </Loading>
             </Errored>
           )}
@@ -380,7 +386,12 @@ export function DishForm(props: {
   )
 }
 
-function RegisteredDishes(props: { link: string; name: string; onOpen: (id: string) => void }) {
+function RegisteredDishes(props: {
+  link: string
+  name: string
+  label: string | undefined
+  onOpen: (dish: { id: string; name: string }) => void
+}) {
   const data = createMemo(() => getDishes({}))
   const found = createMemo(() => findRegistered(data().dishes, props.link, props.name))
   return (
@@ -392,10 +403,11 @@ function RegisteredDishes(props: { link: string; name: string; onOpen: (id: stri
           data-registered
           onClick={(event) => {
             event.preventDefault()
-            props.onOpen(dish().id)
+            props.onOpen({ id: dish().id, name: dish().name })
           }}
         >
           もう登録してあります: {dishLabel(dish().name)}
+          {props.label}
         </a>
       )}
     </For>

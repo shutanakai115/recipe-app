@@ -7,7 +7,7 @@ export const SORT_KEYS = ['liked', 'stale', 'count'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
 export const DEFAULT_SORT: SortKey = 'count'
 
-export type DishesSearch = { sort?: SortKey; q?: string; tags?: string; cook?: string }
+export type DishesSearch = { sort?: SortKey; q?: string; tags?: string; cook?: string; recipe?: 'none' }
 
 export function parseDishesSearch(search: Record<string, unknown>): DishesSearch {
   const sort = search.sort === 'rating' ? 'liked' : SORT_KEYS.find((k) => k === search.sort)
@@ -19,6 +19,7 @@ export function parseDishesSearch(search: Record<string, unknown>): DishesSearch
     ...(q ? { q } : {}),
     ...(tags ? { tags } : {}),
     ...(cook ? { cook } : {}),
+    ...(search.recipe === 'none' ? { recipe: 'none' as const } : {}),
   }
 }
 
@@ -82,6 +83,10 @@ export const DISH_NAME_MAX = 100
 
 export const NO_NAME = '名前なし'
 export const dishLabel = (name: string) => name || NO_NAME
+
+export const NO_RECIPE = 'レシピがまだ'
+export const lacksRecipe = (dish: { referenceUrl: string | null; ingredients: Ingredient[]; memo: string | null }) =>
+  !dish.referenceUrl && dish.ingredients.length === 0 && !dish.memo
 
 export type DishInput = {
   name: string

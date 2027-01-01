@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal, flush, onSettled } from 'solid-js'
 import { daysAgoText, daysBetween, formatDay, todayInJapan } from '~/lib/dates'
-import { DEFAULT_SORT, type DishesSearch, type SortKey, parseDishesSearch, rankDishes, tagIdsOf } from '~/lib/dishes'
+import { DEFAULT_SORT, type DishesSearch, NO_RECIPE, type SortKey, parseDishesSearch, rankDishes, tagIdsOf } from '~/lib/dishes'
 import { offersBulkImport } from '~/lib/muse-import'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, searchWords } from '~/lib/search'
@@ -10,6 +10,7 @@ import { getDish, getDishes, getMe, getTags } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { BulkImportLink } from '../components/BulkImportLink'
 import { DishFinder } from '../components/DishFinder'
+import { Chip } from '../components/Chip'
 import { Icon } from '../components/Icon'
 import { DishName, LinkBadge, dishInitial } from '../components/LinkBadge'
 import { PickDaySheet } from '../components/PickDaySheet'
@@ -72,7 +73,7 @@ function Spines() {
 export function DishesPage() {
   const [params, setParams] = useSearchParams()
   const search = createMemo(() =>
-    parseDishesSearch({ sort: params.sort, q: params.q, tags: params.tags, cook: params.cook }),
+    parseDishesSearch({ sort: params.sort, q: params.q, tags: params.tags, cook: params.cook, recipe: params.recipe }),
   )
   const data = createMemo(() => getDishes(search().cook ? { cook: search().cook } : {}))
   const tags = createMemo(() => getTags())
@@ -81,7 +82,14 @@ export function DishesPage() {
   const [sort, setSort] = createSignal<SortKey>(() => search().sort ?? DEFAULT_SORT)
   const [draft, setDraft] = createSignal(() => search().q ?? '')
   const tagIds = () => tagIdsOf(search())
-  const ranked = createMemo(() => rankDishes(filterDishes(data().dishes, searchWords(draft()), tagIds()), sort()))
+  const onlyNoRecipe = () => search().recipe === 'none'
+  const noRecipeCount = () => data().dishes.filter((d) => d.lacksRecipe).length
+  const ranked = createMemo(() =>
+    rankDishes(
+      filterDishes(data().dishes, searchWords(draft()), tagIds()).filter((d) => !onlyNoRecipe() || d.lacksRecipe),
+      sort(),
+    ),
+  )
   const [sorting, setSorting] = createSignal(false)
   const [planFor, setPlanFor] = createSignal<{ name: string; id: string } | null>(null)
   const navigate = useNavigate()
@@ -92,7 +100,7 @@ export function DishesPage() {
 
   const update = (patch: Partial<DishesSearch>) => {
     const next = parseDishesSearch({ ...search(), ...patch })
-    setParams({ sort: next.sort, q: next.q, tags: next.tags, cook: next.cook }, { replace: true })
+    setParams({ sort: next.sort, q: next.q, tags: next.tags, cook: next.cook, recipe: next.recipe }, { replace: true })
   }
 
   const onSearchInput = (value: string) => {
@@ -188,6 +196,19 @@ export function DishesPage() {
           </div>
         </Show>
 
+        <Show when={noRecipeCount() > 0 || onlyNoRecipe()}>
+          <div class="mb-4 flex text-sm">
+            <button
+              type="button"
+              aria-pressed={onlyNoRecipe() ? 'true' : 'false'}
+              class={chip(onlyNoRecipe())}
+              onClick={() => update({ recipe: onlyNoRecipe() ? undefined : 'none' })}
+            >
+              {NO_RECIPE}の料理({noRecipeCount()})
+            </button>
+          </div>
+        </Show>
+
         <Show
           when={ranked().length > 0}
           fallback={<p class="py-10 text-center text-sm text-stone-400">見つかりませんでした</p>}
@@ -246,6 +267,9 @@ export function DishesPage() {
                               <LinkBadge url={url()} />
                             </div>
                           )}
+                        </Show>
+                        <Show when={dish().lacksRecipe}>
+                          <Chip class="mt-1 border-dashed text-ink/70">{NO_RECIPE}</Chip>
                         </Show>
                         <Show when={dish().courseTagIds.length + dish().reactions.length > 0}>
                           <div class="mt-1 flex flex-wrap gap-1" data-dish-tags>

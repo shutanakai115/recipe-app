@@ -1,7 +1,7 @@
 import { useParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
-import { dishLabel } from '~/lib/dishes'
+import { NO_RECIPE, dishLabel, lacksRecipe } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
 import { photoUrl } from '~/lib/photos'
 import { client, getDish, getMe, getTags, send } from '../api'
@@ -10,6 +10,7 @@ import { Boundary, Title } from '../components/Boundary'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { Icon } from '../components/Icon'
 import { DishName, ReferenceLink } from '../components/LinkBadge'
+import { NOTE } from '../components/looks'
 import { LogCooks, LogReactions } from '../components/LogReactions'
 import { LogPhotoActions, PhotoThumb } from '../components/Photo'
 import { PlanRow } from '../components/PlanRow'
@@ -87,6 +88,18 @@ export function DishPage() {
               <ReferenceLink url={url()} />
             </div>
           )}
+        </Show>
+
+        <Show when={lacksRecipe(dish())}>
+          <section class={[NOTE, 'mb-4 flex items-center justify-between gap-2 py-1 pr-1']} data-no-recipe>
+            <p>{NO_RECIPE}の料理です</p>
+            <a
+              href={`/dishes/${encodeURIComponent(dish().id)}/edit`}
+              class="flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 font-black underline active:bg-ink/10"
+            >
+              レシピを入れる
+            </a>
+          </section>
         </Show>
 
         <section class="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-stone-200 bg-white p-3 text-center">

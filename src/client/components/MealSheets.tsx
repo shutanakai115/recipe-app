@@ -1,4 +1,5 @@
 import { revalidate, useLocation } from '@solidjs/router'
+import type { JSX } from '@solidjs/web'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 import { cookingForm } from '~/lib/chef-scenes'
 import { spriteOf } from '~/lib/chef-show'
@@ -7,6 +8,7 @@ import { dishLabel } from '~/lib/dishes'
 import type { MealSlot } from '~/lib/meal-slots'
 import type { PlanFate } from '~/lib/meals'
 import { type ReactionChoice, splitReaction } from '~/lib/reactions'
+import type { DishRef } from '~/lib/record'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
 import type { LogEntry, PlanEntry } from '~/worker/queries'
 import { client, errorMessage, getChef, getChoices, getMe, getMeal, getTags, send, showNotice } from '../api'
@@ -25,15 +27,12 @@ import { Sheet } from './Sheet'
 import { roomTabOf } from './TabBar'
 import { TextInput } from './TextInput'
 
-
-type DishRef = { dishId: string } | { name: string }
-
 const toggleId = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])
 type Picked = { key: string; ref: DishRef; label: string }
 type Photo = { resized: ResizedPhoto; preview: string }
 const pickedDishIds = (added: Picked[]) => added.flatMap((a) => ('dishId' in a.ref ? [a.ref.dishId] : []))
 
-function usePhotos() {
+export function usePhotos() {
   const [photos, setPhotos] = createSignal<Record<string, Photo>>({})
   const [busy, setBusy] = createSignal<string | null>(null)
   const drop = (key: string) =>
@@ -183,7 +182,16 @@ function AddedList(props: {
   )
 }
 
-function CooksPicker(props: { cooks: string[]; onToggle: (id: string) => void }) {
+export function useCooks() {
+  const me = createMemo(() => getMe())
+  const [cooks, setCooks] = createSignal<string[]>(() => {
+    const { session, members } = me()
+    return members.some((m) => m.id === session.memberId && !m.archived) ? [session.memberId] : []
+  })
+  return [cooks, (id: string) => setCooks((prev) => toggleId(prev, id))] as const
+}
+
+export function CooksPicker(props: { cooks: string[]; onToggle: (id: string) => void }) {
   const me = createMemo(() => getMe())
   const activeMembers = createMemo(() => me().members.filter((m) => !m.archived))
   return (
@@ -211,7 +219,53 @@ function CooksPicker(props: { cooks: string[]; onToggle: (id: string) => void })
 }
 
 type Unchecked = { fate: 'move'; to: string } | { fate: 'stop' }
-const moveTo = (fate: Unchecked) => (fate.fate === 'move' ? fate.to : null)
+export type Fate = { fate: 'cooked' } | Unchecked
+const moveTo = (fate: Fate | undefined) => (fate?.fate === 'move' ? fate.to : null)
+
+export function FateChoice(props: {
+  date: string
+  fate: Fate | undefined
+  onChange: (fate: Unchecked) => void
+  children?: JSX.Element
+}) {
+  const today = localToday()
+  const [choosingDay, setChoosingDay] = createSignal(false)
+  return (
+    <div class="flex flex-col gap-2">
+      <div class="flex flex-wrap gap-2">
+        {props.children}
+        <button
+          type="button"
+          aria-pressed={props.fate?.fate === 'move' ? 'true' : 'false'}
+          class={toggleChip(props.fate?.fate === 'move')}
+          onClick={() => props.onChange({ fate: 'move', to: firstMoveDay(props.date, today) })}
+        >
+          別の日にずらす
+        </button>
+        <button
+          type="button"
+          aria-pressed={props.fate?.fate === 'stop' ? 'true' : 'false'}
+          class={toggleChip(props.fate?.fate === 'stop')}
+          onClick={() => props.onChange({ fate: 'stop' })}
+        >
+          やめる
+        </button>
+      </div>
+      <Show when={moveTo(props.fate)}>
+        {(to) => (
+          <>
+            <button type="button" class={[TEXT_ACTION, 'self-start']} onClick={() => setChoosingDay((open) => !open)}>
+              {formatDay(to())}にずらす(日を選ぶ)
+            </button>
+            <Show when={choosingDay()}>
+              <MoveDayPicker value={to()} onChange={(day) => props.onChange({ fate: 'move', to: day })} />
+            </Show>
+          </>
+        )}
+      </Show>
+    </div>
+  )
+}
 
 export function StartMealSheet(props: {
   date: string
@@ -236,16 +290,10 @@ function StartMealForm(props: {
   onClose: () => void
 }) {
   const today = localToday()
-  const me = createMemo(() => getMe())
-  const activeMembers = createMemo(() => me().members.filter((m) => !m.archived))
   const [unchecked, setUnchecked] = createSignal<Record<string, Unchecked>>({})
   const [added, setAdded] = createSignal<Picked[]>([])
   const [adding, setAdding] = createSignal(false)
-  const [choosingDay, setChoosingDay] = createSignal<string | null>(null)
-  const [cooks, setCooks] = createSignal<string[]>(() => {
-    const id = me().session.memberId
-    return activeMembers().some((m) => m.id === id) ? [id] : []
-  })
+  const [cooks, toggleCook] = useCooks()
   const [saving, setSaving] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
   const photos = usePhotos()
@@ -324,44 +372,12 @@ function StartMealForm(props: {
                   fallback={<PhotoSlot photos={photos} key={`plan:${plan().id}`} disabled={saving()} />}
                 >
                   {(fate) => (
-                    <div class="flex flex-col gap-2 pl-8" data-unchecked-fate={fate().fate}>
-                      <div class="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          aria-pressed={fate().fate === 'move' ? 'true' : 'false'}
-                          class={toggleChip(fate().fate === 'move')}
-                          onClick={() => setFate(plan().id, { fate: 'move', to: firstMoveDay(props.date, today) })}
-                        >
-                          別の日にずらす
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={fate().fate === 'stop' ? 'true' : 'false'}
-                          class={toggleChip(fate().fate === 'stop')}
-                          onClick={() => setFate(plan().id, { fate: 'stop' })}
-                        >
-                          やめる
-                        </button>
-                      </div>
-                      <Show when={moveTo(fate())}>
-                        {(to) => (
-                          <>
-                            <button
-                              type="button"
-                              class={[TEXT_ACTION, 'self-start']}
-                              onClick={() => setChoosingDay(choosingDay() === plan().id ? null : plan().id)}
-                            >
-                              {formatDay(to())}にずらす(日を選ぶ)
-                            </button>
-                            <Show when={choosingDay() === plan().id}>
-                              <MoveDayPicker
-                                value={to()}
-                                onChange={(day) => setFate(plan().id, { fate: 'move', to: day })}
-                              />
-                            </Show>
-                          </>
-                        )}
-                      </Show>
+                    <div class="pl-8" data-unchecked-fate={fate().fate}>
+                      <FateChoice
+                        date={props.date}
+                        fate={fate()}
+                        onChange={(next) => setFate(plan().id, next)}
+                      />
                     </div>
                   )}
                 </Show>
@@ -399,7 +415,7 @@ function StartMealForm(props: {
       </section>
 
       <Show when={makesMeal()}>
-        <CooksPicker cooks={cooks()} onToggle={(id) => setCooks((prev) => toggleId(prev, id))} />
+        <CooksPicker cooks={cooks()} onToggle={toggleCook} />
       </Show>
 
       <Show when={error()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>

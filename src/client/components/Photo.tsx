@@ -52,12 +52,14 @@ export function PhotoThumb(props: { photoKey: string; alt: string; class?: strin
 export function PhotoPicker(props: {
   label: string
   disabled?: boolean
+  class?: string
   onPick: (file: File) => void
 }) {
   return (
     <label
       class={[
-        'inline-flex min-h-11 cursor-pointer items-center rounded-full px-2 text-sm font-black text-ink underline decoration-ink/40 decoration-2 underline-offset-4 active:bg-ink/10',
+        'inline-flex min-h-11 cursor-pointer items-center text-sm font-black text-ink',
+        props.class ?? 'rounded-full px-2 underline decoration-ink/40 decoration-2 underline-offset-4 active:bg-ink/10',
         { 'pointer-events-none opacity-50': !!props.disabled },
       ]}
     >

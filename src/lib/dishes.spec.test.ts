@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_SORT, NO_NAME, SORT_KEYS, dishLabel, parseDishInput, parseDishesSearch, rankDishes, summarizeReactions } from './dishes'
+import { DEFAULT_SORT, NO_NAME, SORT_KEYS, dishLabel, lacksRecipe, parseDishInput, parseDishesSearch, rankDishes, summarizeReactions } from './dishes'
 import { DEFAULT_TAGS, type TagKey } from './tags'
 
 const rating = (name: string) => {
@@ -111,6 +111,19 @@ describe('振る舞い(B)', () => {
 
   test('B-014: 材料が読めない料理は保存しない', () => {
     expect(parseDishInput({ name: 'カレー', ingredients: 'じゃがいも' })).toEqual({ ok: false, error: '材料が読めませんでした' })
+  })
+
+  test('B-015: 参考リンク・材料・作り方が3つとも空の料理は「レシピがまだ」。どれか1つでも入れると消える', () => {
+    const empty = { referenceUrl: null, ingredients: [], memo: null }
+    expect(lacksRecipe(empty)).toBe(true)
+    expect(lacksRecipe({ ...empty, referenceUrl: 'https://example.com/yakisoba' })).toBe(false)
+    expect(lacksRecipe({ ...empty, ingredients: [{ name: '中華麺', amount: 2, unit: '玉' }] })).toBe(false)
+    expect(lacksRecipe({ ...empty, memo: '麺をほぐして炒める' })).toBe(false)
+  })
+
+  test('B-016: 「レシピがまだ」の絞り込みも URL に残る', () => {
+    expect(parseDishesSearch({ recipe: 'none' })).toEqual({ recipe: 'none' })
+    expect(parseDishesSearch({ recipe: 'all' })).toEqual({})
   })
 })
 

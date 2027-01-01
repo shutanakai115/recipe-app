@@ -1,17 +1,21 @@
 import { For, Show, createMemo, createSignal, flush, untrack } from 'solid-js'
 import { addDays, daysAgoText, formatDay, localToday } from '~/lib/dates'
-import { DEFAULT_SORT, type SortKey, rankDishes } from '~/lib/dishes'
+import { DEFAULT_SORT, type SortKey, dishLabel, rankDishes } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
-import { DEFAULT_MEAL_SLOT, type MealSlot } from '~/lib/meal-slots'
+import { DEFAULT_MEAL_SLOT, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import type { DishSummary } from '~/worker/queries'
-import { client, errorMessage, getChoices, send } from '../api'
+import { client, errorMessage, getChoices, send, showNotice } from '../api'
 import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
+import { Button } from './Button'
 import { DishFinder } from './DishFinder'
 import { Icon } from './Icon'
 import { DASHED_ACTION, ERROR, HINT, LABEL, LIST, TEXT_ACTION, toggleChip } from './looks'
 import { DishName, dishInitial } from './LinkBadge'
+import { NewDishForm } from './NewDishForm'
+import { RecordMeal } from './RecordMeal'
+import { SegmentedTabs } from './SegmentedTabs'
 import { Sheet } from './Sheet'
 import { SortTabs } from './SortTabs'
 import { CookCount, MealPicker } from './Tags'
@@ -19,7 +23,9 @@ import { CookCount, MealPicker } from './Tags'
 const SUGGEST_SHOWN = 3
 const QUICK_DAYS = 7
 
-export type Placed = { date: string; meal: MealSlot; name: string }
+export type Placed = { date: string; meal: MealSlot; name: string; cooked: boolean }
+
+type Mode = 'plan' | 'cooked'
 
 export function PlaceDishSheet(props: {
   date: string
@@ -28,37 +34,121 @@ export function PlaceDishSheet(props: {
   onClose: () => void
   onPlaced?: (placed: Placed) => void
 }) {
+  const today = localToday()
+  const [date, setDate] = createSignal(untrack(() => props.date))
+  const [meal, setMeal] = createSignal<MealSlot>(DEFAULT_MEAL_SLOT)
+  const [mode, setMode] = createSignal<Mode>(untrack(() => (props.date < today ? 'cooked' : 'plan')))
+  const [registering, setRegistering] = createSignal<{ name: string } | null>(null)
+  const [unplaced, setUnplaced] = createSignal<string | null>(null)
+  const title = () => {
+    const what = registering() ? '新しい料理を登録' : mode() === 'cooked' ? '作ったものを記録' : '献立に追加'
+    return props.pickDay || registering() ? what : `${formatDay(date())}の${what}`
+  }
+  const done = (name: string, cooked: boolean) => {
+    props.onPlaced?.({ date: date(), meal: meal(), name, cooked })
+    props.onClose()
+  }
+  const slotLabel = () => `${shortDay(date(), today)}の${MEAL_SLOT_NAMES[meal()]}`
+  const plan = (dishId: string) =>
+    send(() => client.api.plans.$post({ json: { plannedOn: date(), meal: meal(), dishId } }))
+
+  const placeRegistered = async (dish: { id: string; name: string }) => {
+    try {
+      await plan(dish.id)
+      done(dish.name, false)
+    } catch (e) {
+      setUnplaced(`「${dishLabel(dish.name)}」は登録してあります。献立には追加できませんでした: ${errorMessage(e)}`)
+      setRegistering(null)
+    }
+  }
+
   return (
-    <Sheet
-      title={props.pickDay ? '献立に追加' : `${formatDay(props.date)}の献立に追加`}
-      inRoom={props.inRoom}
-      onClose={props.onClose}
-    >
+    <Sheet title={title()} inRoom={props.inRoom} onClose={props.onClose}>
       <Boundary>
-        <PlaceDish
-          date={props.date}
-          pickDay={props.pickDay ?? false}
-          onDone={(placed) => {
-            props.onPlaced?.(placed)
-            props.onClose()
-          }}
-        />
+        <Show
+          when={registering()}
+          fallback={
+            <div class="flex flex-col gap-4">
+              <div class="flex flex-col items-center gap-1">
+                <SegmentedTabs
+                  label="これからか、もう作ったか"
+                  value={mode()}
+                  options={[
+                    { value: 'plan', label: 'これから作る' },
+                    { value: 'cooked', label: 'もう作った', disabled: date() > today },
+                  ]}
+                  onChange={setMode}
+                />
+                <Show when={date() > today}>
+                  <p class={HINT}>明日からの分は、その日になってから記録できます</p>
+                </Show>
+              </div>
+              <Show when={props.pickDay}>
+                <Show when={mode() === 'cooked'} fallback={<DayPicker value={date()} onChange={setDate} />}>
+                  <DayPicker past value={date()} onChange={setDate} />
+                </Show>
+              </Show>
+              <MealPicker selected={meal()} onChange={setMeal} />
+              <Show
+                when={mode() === 'plan'}
+                fallback={<RecordMeal date={date()} meal={meal()} onDone={(name) => done(name, true)} />}
+              >
+                <Show when={unplaced()}>{(message) => <p class={ERROR}>{message()}</p>}</Show>
+                <PlaceDish
+                  date={date()}
+                  meal={meal()}
+                  onRegister={(name) => {
+                    setUnplaced(null)
+                    setRegistering({ name })
+                  }}
+                  onDone={(name) => done(name, false)}
+                />
+              </Show>
+            </div>
+          }
+        >
+          {(start) => (
+            <div class="flex flex-col gap-3">
+              <button type="button" class={[TEXT_ACTION, 'self-start']} onClick={() => setRegistering(null)}>
+                <Icon name="chevronLeft" class="size-4" />
+                料理を選ぶほうへ戻る
+              </button>
+              <NewDishForm
+                name={start().name}
+                submitLabel={`登録して${slotLabel()}に追加`}
+                registeredLabel={`を${slotLabel()}に追加`}
+                onOpenRegistered={(dish) => void placeRegistered(dish)}
+                onSaved={async (dish) => {
+                  if (dish.photoError) showNotice('写真は送れませんでした。料理の編集から付け直してください')
+                  await placeRegistered(dish)
+                }}
+              />
+            </div>
+          )}
+        </Show>
       </Boundary>
     </Sheet>
   )
 }
 
 export const shortDay = (day: string, today: string) =>
-  day === today ? '今日' : day === addDays(today, 1) ? '明日' : formatDay(day)
+  day === today
+    ? '今日'
+    : day === addDays(today, 1)
+      ? '明日'
+      : day === addDays(today, -1)
+        ? '昨日'
+        : formatDay(day)
 
-function DayPicker(props: { value: string; onChange: (day: string) => void }) {
+function DayPicker(props: { value: string; past?: boolean; onChange: (day: string) => void }) {
   const today = localToday()
   const first = untrack(() => props.value)
-  const quick = Array.from({ length: QUICK_DAYS }, (_, i) => addDays(today, i))
+  const past = untrack(() => props.past ?? false)
+  const quick = Array.from({ length: QUICK_DAYS }, (_, i) => addDays(today, past ? -i : i))
   const days = quick.includes(first) ? quick : [first, ...quick]
   return (
     <fieldset class="flex flex-col gap-1.5" data-place-day>
-      <legend class={[LABEL, 'mb-1']}>作る日</legend>
+      <legend class={[LABEL, 'mb-1']}>{past ? '作った日' : '作る日'}</legend>
       <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         <For each={days}>
           {(day) => (
@@ -69,7 +159,7 @@ function DayPicker(props: { value: string; onChange: (day: string) => void }) {
               onClick={() => props.onChange(day)}
             >
               {shortDay(day, today)}
-              <Show when={day === today || day === addDays(today, 1)}>
+              <Show when={shortDay(day, today) !== formatDay(day)}>
                 <span class="text-xs opacity-70">{formatDay(day)}</span>
               </Show>
             </button>
@@ -79,6 +169,7 @@ function DayPicker(props: { value: string; onChange: (day: string) => void }) {
           ほかの日
           <input
             type="date"
+            max={past ? today : undefined}
             class="min-h-9 min-w-0 bg-transparent text-sm font-black outline-none"
             value={props.value}
             onInput={(e) => e.currentTarget.value && props.onChange(e.currentTarget.value)}
@@ -89,14 +180,17 @@ function DayPicker(props: { value: string; onChange: (day: string) => void }) {
   )
 }
 
-function PlaceDish(props: { date: string; pickDay: boolean; onDone: (placed: Placed) => void }) {
-  const [date, setDate] = createSignal(untrack(() => props.date))
-  const data = createMemo(() => getChoices(date()))
+function PlaceDish(props: {
+  date: string
+  meal: MealSlot
+  onRegister: (name: string) => void
+  onDone: (name: string) => void
+}) {
+  const data = createMemo(() => getChoices(props.date))
   const today = localToday()
   const [query, setQuery] = createSignal('')
   const [tagIds, setTagIds] = createSignal<string[]>([])
   const [sort, setSort] = createSignal<SortKey>(DEFAULT_SORT)
-  const [meal, setMeal] = createSignal<MealSlot>(DEFAULT_MEAL_SLOT)
   const [offset, setOffset] = createSignal(0)
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)
@@ -139,11 +233,10 @@ function PlaceDish(props: { date: string; pickDay: boolean; onDone: (placed: Pla
     if (busy()) return
     setBusy(true)
     setError(null)
-    const plannedOn = date()
     const chosen = dish.dishId ? { dishId: dish.dishId } : { name: dish.name }
     try {
-      await send(() => client.api.plans.$post({ json: { plannedOn, meal: meal(), ...chosen } }))
-      props.onDone({ date: plannedOn, meal: meal(), name: dish.name })
+      await send(() => client.api.plans.$post({ json: { plannedOn: props.date, meal: props.meal, ...chosen } }))
+      props.onDone(dish.name)
     } catch (e) {
       setError(errorMessage(e))
       setBusy(false)
@@ -154,10 +247,10 @@ function PlaceDish(props: { date: string; pickDay: boolean; onDone: (placed: Pla
 
   return (
     <div class="flex flex-col gap-4">
-      <Show when={props.pickDay}>
-        <DayPicker value={date()} onChange={setDate} />
-      </Show>
-      <MealPicker selected={meal()} onChange={setMeal} />
+      <Button variant="accent" size="lg" onClick={() => props.onRegister(q())}>
+        <Icon name="plus" class="size-4" />
+        新しい料理を登録して追加
+      </Button>
 
       <Show when={!searching() && data().suggestions.length > 0}>
         <section aria-label="おすすめ">

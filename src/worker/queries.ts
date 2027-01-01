@@ -16,7 +16,7 @@ import {
   shoppingMarks,
   tags,
 } from '~/db/schema'
-import { type ReactionCount, summarizeReactions } from '~/lib/dishes'
+import { type ReactionCount, lacksRecipe, summarizeReactions } from '~/lib/dishes'
 import { type Ingredient, readIngredients } from '~/lib/ingredients'
 import type { Outcome } from '~/lib/plans'
 import { dishSearchText } from '~/lib/search'
@@ -168,6 +168,7 @@ export type DishSummary = {
   disliked: boolean
   tagIds: string[]
   searchText: string
+  lacksRecipe: boolean
 }
 
 export async function listDishSummaries(db: Db, householdId: string, today: string, where?: SQL): Promise<DishSummary[]> {
@@ -207,7 +208,8 @@ export async function listDishSummaries(db: Db, householdId: string, today: stri
   const coursesByDish = groupBy(courses, byDish, (r) => r.tagId)
   const reactionsByDish = groupBy(reactions, byDish, ({ tagId, name, key }) => ({ tagId, name, key }))
   const commentsByDish = groupBy(comments, byDish, (r) => [r.comment, r.legacy])
-  return rows.map(({ ingredients, memo, ...row }) => {
+  return rows.map(({ ingredients: savedIngredients, memo, ...row }) => {
+    const ingredients = readIngredients(savedIngredients)
     const courseTagIds = coursesByDish.get(row.id) ?? []
     const summary = summarizeReactions(reactionsByDish.get(row.id) ?? [])
     return {
@@ -217,10 +219,11 @@ export async function listDishSummaries(db: Db, householdId: string, today: stri
       tagIds: [...courseTagIds, ...summary.reactions.map((r) => r.tagId)],
       searchText: dishSearchText([
         row.name,
-        ...readIngredients(ingredients).map((i) => i.name),
+        ...ingredients.map((i) => i.name),
         memo,
         ...new Set((commentsByDish.get(row.id) ?? []).flat()),
       ]),
+      lacksRecipe: lacksRecipe({ referenceUrl: row.referenceUrl, ingredients, memo }),
     }
   })
 }

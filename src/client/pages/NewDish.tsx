@@ -1,17 +1,13 @@
 import { useNavigate, useSearchParams } from '@solidjs/router'
-import { Show, createSignal, onSettled, untrack } from 'solid-js'
+import { Show, createSignal, untrack } from 'solid-js'
 import { dishLabel } from '~/lib/dishes'
-import { type NewDishStart, newDishStart } from '~/lib/form-draft'
-import { client, send } from '../api'
 import { Title } from '../components/Boundary'
 import { BulkImportLink } from '../components/BulkImportLink'
-import { DishForm } from '../components/DishForm'
 import { Button } from '../components/Button'
 import { Icon } from '../components/Icon'
 import { HINT } from '../components/looks'
+import { NewDishForm, type SavedDish } from '../components/NewDishForm'
 import { PickDay } from '../components/PickDaySheet'
-import { clearNewDishDraft, loadNewDishDraft, saveNewDishDraft } from '../new-dish-draft'
-import { type ResizedPhoto, uploadDishPhoto } from '../photo-upload'
 
 export function NewDishPage() {
   const [params] = useSearchParams()
@@ -32,51 +28,23 @@ export function NewDishPage() {
 }
 
 export function NewDishFlow(props: { sharedUrl: string; onFinish: (to: string) => void }) {
-  const [start, setStart] = createSignal<NewDishStart<ResizedPhoto> | null>(null)
-  const [saved, setSaved] = createSignal<{ id: string; name: string; photoError: boolean } | null>(null)
-
-  onSettled(() => {
-    let open = true
-    const sharedUrl = untrack(() => props.sharedUrl)
-    void loadNewDishDraft().then((draft) => open && setStart(newDishStart(draft, sharedUrl)))
-    return () => {
-      open = false
-    }
-  })
+  const [saved, setSaved] = createSignal<SavedDish | null>(null)
 
   return (
     <Show
       when={saved()}
       fallback={
-        <Show when={start()} keyed>
-          {(form) => (
-            <div class="flex flex-col gap-4">
-              <BulkImportLink onOpen={props.onFinish} />
-              <DishForm
-                initial={form.fields}
-                initialPhoto={form.photo}
-                importInitialLink={!form.restored}
-                pasteLabel="コピーしたリンクで登録"
-                onOpenRegistered={(id) => props.onFinish(`/dishes/${encodeURIComponent(id)}`)}
-                onChange={(snapshot) => void saveNewDishDraft(snapshot)}
-                onClear={form.restored ? () => setStart(newDishStart(null, '')) : undefined}
-                submitLabel="登録する"
-                onSubmit={async (dish, photo) => {
-                  const result = await send(() => client.api.dishes.$post({ json: dish }))
-                  const photoError =
-                    photo.kind === 'new'
-                      ? await uploadDishPhoto(result.id, photo.photo, null).then(
-                          () => false,
-                          () => true,
-                        )
-                      : false
-                  void clearNewDishDraft()
-                  setSaved({ id: result.id, name: dish.name?.trim() ?? '', photoError })
-                }}
-              />
-            </div>
-          )}
-        </Show>
+        <div class="flex flex-col gap-4">
+          <BulkImportLink onOpen={props.onFinish} />
+          <NewDishForm
+            sharedUrl={props.sharedUrl}
+            submitLabel="登録する"
+            onOpenRegistered={(dish) => props.onFinish(`/dishes/${encodeURIComponent(dish.id)}`)}
+            onSaved={(dish) => {
+              setSaved(dish)
+            }}
+          />
+        </div>
       }
     >
       {(dish) => (
