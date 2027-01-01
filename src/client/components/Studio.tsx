@@ -2,6 +2,8 @@ import type { JSX } from '@solidjs/web'
 import { Errored, Loading, Show, createMemo } from 'solid-js'
 import { dishLabel } from '~/lib/dishes'
 import { getDishes, getTags, lastAnswer } from '../api'
+import { MetChef } from '../room/MetChef'
+import { IDLE_A, frameSrc } from '../room/sprites'
 import { DishName, dishInitial } from './LinkBadge'
 import { PhotoThumb } from './Photo'
 
@@ -38,7 +40,17 @@ export function StudioScene(props: {
           </div>
         )}
       </Show>
-      <ChefPlaceholder class="pointer-events-none absolute right-1.5 bottom-7 h-12 w-10" />
+      <MetChef unmet={<ChefPlaceholder class="pointer-events-none absolute right-1.5 bottom-7 h-12 w-10" />}>
+        {(sprite) => (
+          <img
+            src={frameSrc(sprite(), IDLE_A)}
+            alt=""
+            draggable={false}
+            class="pointer-events-none absolute right-1 bottom-6 h-20 w-13 object-contain object-bottom"
+            data-kitchen-chef={sprite()}
+          />
+        )}
+      </MetChef>
       <div class="pointer-events-none absolute right-14 bottom-2 left-3 flex flex-col items-start">
         <span class={CAPTION_TAB}>本日の一品</span>
         <span class={CAPTION_NAME}>
