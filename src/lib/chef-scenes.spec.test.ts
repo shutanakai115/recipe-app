@@ -10,6 +10,7 @@ import {
   type Scene,
   type Seen,
   type Sight,
+  buttonForm,
   cookingForm,
   favoriteDish,
   frameColors,
@@ -105,6 +106,16 @@ describe('振る舞い(B)', () => {
       expect(residentForm([{ kind: 'grew', chefId: 'a', from: 'baby', to: grown('toddler') }], 'toddler-lively')).toBe('baby')
       expect(residentForm([{ kind: 'arrived', chefId: 'a', name: '' }], 'baby')).toBeNull()
       expect(residentForm([farewell('a')], 'baby')).toBeNull()
+    })
+
+    test('B-020: シェフの部屋を見るボタンには、今の姿の顔を出す。進化や旅立ちの場面を見るまでは前の姿の顔のままで、登場を見るまでは顔を出さない', () => {
+      const arrived: Scene = { kind: 'arrived', chefId: 'a', name: '' }
+      const grew: Scene = { kind: 'grew', chefId: 'a', from: 'toddler-calm', to: grown('apprentice') }
+      expect(buttonForm([], 'cook-night-calm')).toBe('cook-night-calm')
+      expect(buttonForm([grew], 'apprentice-night')).toBe('toddler-calm')
+      expect(buttonForm([farewell('a')], 'baby')).toBe('head-night-calm')
+      expect(buttonForm([arrived], 'baby')).toBeNull()
+      expect(buttonForm([arrived, grew], 'apprentice-night')).toBeNull()
     })
   })
 

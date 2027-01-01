@@ -78,6 +78,43 @@ export const BUST: Record<HeadSprite, Bust> = {
 }
 export const isHeadSprite = (form: FormId): form is HeadSprite => form in BUST
 
+type Face = { x: number; y: number; size: number }
+const FACE: Record<Sprite, Face> = {
+  baby: { x: 0.5, y: 0.51, size: 0.78 },
+  toddler: { x: 0.47, y: 0.48, size: 0.83 },
+  'toddler-calm': { x: 0.5, y: 0.38, size: 0.73 },
+  'apprentice-night': { x: 0.6, y: 0.31, size: 0.63 },
+  'apprentice-adventure': { x: 0.41, y: 0.25, size: 0.5 },
+  'apprentice-devoted': { x: 0.47, y: 0.37, size: 0.81 },
+  'apprentice-together': { x: 0.48, y: 0.36, size: 0.61 },
+  cook: { x: 0.59, y: 0.33, size: 0.69 },
+  'cook-night-calm': { x: 0.44, y: 0.29, size: 0.57 },
+  'cook-adventure-lively': { x: 0.51, y: 0.23, size: 0.43 },
+  'cook-adventure-calm': { x: 0.55, y: 0.27, size: 0.38 },
+  'cook-devoted-lively': { x: 0.47, y: 0.27, size: 0.43 },
+  'cook-devoted-calm': { x: 0.73, y: 0.27, size: 0.55 },
+  'cook-together-lively': { x: 0.49, y: 0.28, size: 0.57 },
+  'cook-together-calm': { x: 0.54, y: 0.51, size: 0.66 },
+  watcher: { x: 0.5, y: 0.44, size: 0.92 },
+  devotee: { x: 0.5, y: 0.71, size: 0.88 },
+  nightKing: { x: 0.46, y: 0.37, size: 0.47 },
+  wanderer: { x: 0.55, y: 0.55, size: 0.45 },
+  exploder: { x: 0.5, y: 0.5, size: 0.6 },
+  duo: { x: 0.47, y: 0.5, size: 0.58 },
+  'head-night-lively': { x: 0.48, y: 0.39, size: 0.59 },
+  'head-night-calm': { x: 0.47, y: 0.38, size: 0.7 },
+  'head-adventure-lively': { x: 0.48, y: 0.29, size: 0.48 },
+  'head-adventure-calm': { x: 0.6, y: 0.25, size: 0.4 },
+  'head-devoted-lively': { x: 0.45, y: 0.32, size: 0.43 },
+  'head-devoted-calm': { x: 0.62, y: 0.3, size: 0.58 },
+  'head-together-lively': { x: 0.48, y: 0.59, size: 0.62 },
+  'head-together-calm': { x: 0.54, y: 0.38, size: 0.6 },
+}
+export function faceBox(sprite: Sprite) {
+  const { x, y, size } = FACE[sprite]
+  return { width: `${100 / size}%`, left: `${50 - (x / size) * 100}%`, top: `${50 - (y / size) * 100}%` }
+}
+
 export const IDLE_A = 1
 export const IDLE_B = 2
 export const WALK_A = 3

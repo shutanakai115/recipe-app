@@ -48,6 +48,9 @@ export function residentForm([first]: readonly Scene[], now: FormId): FormId | n
   return first.kind === 'grew' ? first.from : null
 }
 
+export const buttonForm = (scenes: readonly Scene[], now: FormId): FormId | null =>
+  scenes[0]?.kind === 'arrived' ? null : cookingForm(scenes, now)
+
 export const FRAME_COLORS = ['sage', 'tomato', 'sky', 'rose', 'walnut'] as const
 export type FrameColor = (typeof FRAME_COLORS)[number]
 export const WALL_PHOTOS = 2
