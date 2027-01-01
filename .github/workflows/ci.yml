@@ -27,6 +27,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: コメント
         run: pnpm lint
+      - name: Solid の設定
+        run: pnpm lint:solid
       - name: 型検査
         run: pnpm typecheck
       - name: テスト

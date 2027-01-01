@@ -118,7 +118,9 @@ export function DishForm(props: {
       memo: memo(),
       photo: photoChange(),
     }),
-    (snapshot) => props.onChange?.(snapshot),
+    (snapshot) => {
+      props.onChange?.(snapshot)
+    },
   )
 
   const formState = (): DraftState => ({

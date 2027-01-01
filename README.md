@@ -49,6 +49,7 @@ seed が出した招待リンク(`http://localhost:3210/join?t=…`)を開き、
 | `pnpm spec:mutants` | Stryker で `stryker.config.json` の `mutate` のファイルをわざと壊し、テストが全部落ちるかを見る(100% でないと落ちる) |
 | `pnpm spec:arch` | `src/lib` が `src/db`・`src/worker`・`src/client` を import していないかを見る |
 | `pnpm spec:doc` | `SPEC.md` の決まりの表を仕様テストから作り直す(`--check` で古いかだけを見る) |
+| `pnpm lint:solid` | Solid 2 の設定(依存・tsconfig・Vite)に、React や Solid 1.x が混ざっていないかを見る(`solid2-kit doctor`)。`solid2-agent-kit` を上げたら `node_modules/solid2-agent-kit/files/skills/solid-2/` を `.claude/skills/solid-2/` に写し直し、`files/shared/rules-body.md` の変わったところを `.claude/rules/solid-2.md` に反映する。`solid2-kit init` と `sync` は `CLAUDE.md` に全文を書き込むので使わない |
 | `pnpm typecheck` | `cf workers types` で `cloudflare.config.ts` から `.cloudflare/types/index.d.ts` を作ってから `tsc --noEmit` |
 | `pnpm db:generate` | `src/db/schema.ts` を変えたあと、`drizzle/` にマイグレーションを足す |
 | `pnpm db:migrate:local` | local D1 にマイグレーションを流す |
