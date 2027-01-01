@@ -1,33 +1,11 @@
 import { useLocation } from '@solidjs/router'
 import { Errored, Loading, Show, createMemo } from 'solid-js'
-import { buttonForm } from '~/lib/chef-scenes'
-import { spriteOf } from '~/lib/chef-show'
 import { getChef } from '../api'
 import { ChefPlaceholder } from '../components/Studio'
 import { roomTabOf } from '../components/TabBar'
+import { MetChef } from './MetChef'
 import { pullToRoom, roomMotion } from './motion'
 import { IDLE_A, faceBox, frameSrc } from './sprites'
-
-const Unmet = () => <ChefPlaceholder class="absolute bottom-0 left-1/2 h-12 w-10 -translate-x-1/2" />
-
-function ChefFace() {
-  const chef = createMemo(() => getChef())
-  const form = () => buttonForm(chef().scenes, chef().form)
-  return (
-    <Show when={form()} fallback={<Unmet />}>
-      {(shown) => (
-        <img
-          src={frameSrc(spriteOf(shown()), IDLE_A)}
-          alt=""
-          draggable={false}
-          class="absolute max-w-none"
-          style={faceBox(spriteOf(shown()))}
-          data-chef-face={shown()}
-        />
-      )}
-    </Show>
-  )
-}
 
 function SceneWaiting() {
   const chef = createMemo(() => getChef())
@@ -61,11 +39,18 @@ export function ChefButton() {
         data-chef-button
       >
         <span class="relative block size-full overflow-hidden rounded-full">
-          <Errored fallback={<Unmet />}>
-            <Loading fallback={<Unmet />}>
-              <ChefFace />
-            </Loading>
-          </Errored>
+          <MetChef unmet={<ChefPlaceholder class="absolute bottom-0 left-1/2 h-12 w-10 -translate-x-1/2" />}>
+            {(sprite) => (
+              <img
+                src={frameSrc(sprite(), IDLE_A)}
+                alt=""
+                draggable={false}
+                class="absolute max-w-none"
+                style={faceBox(sprite())}
+                data-chef-face={sprite()}
+              />
+            )}
+          </MetChef>
         </span>
         <Errored fallback={null}>
           <Loading fallback={null}>
