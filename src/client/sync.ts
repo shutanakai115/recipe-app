@@ -32,6 +32,8 @@ function setQueue(next: Mark[]) {
   setPendingMarks(next)
 }
 
+export const hasUnsentMarks = () => queue.length > 0
+
 export function forgetMarks() {
   setQueue([])
 }

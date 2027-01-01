@@ -10,6 +10,7 @@ import { type ReactionChoice, splitReaction } from '~/lib/reactions'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
 import type { LogEntry, PlanEntry } from '~/worker/queries'
 import { client, errorMessage, getChef, getChoices, getMe, getMeal, getTags, send, showNotice } from '../api'
+import { forgetCooking } from '../cooking-log'
 import { pullToRoom } from '../room/motion'
 import { type ResizedPhoto, resizePhoto, uploadLogPhoto } from '../photo-upload'
 import { Boundary } from './Boundary'
@@ -279,6 +280,7 @@ function StartMealForm(props: {
           }),
         { revalidate: false },
       )
+      forgetCooking(props.date, props.slot)
       const keys = [...cookedPlans().map((p) => `plan:${p.id}`), ...added().map((a) => a.key)]
       await photos.upload(result.logIds.map((logId, i) => ({ key: keys[i]!, logId })))
       props.onClose()

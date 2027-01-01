@@ -55,9 +55,16 @@ export const sessionRoutes = new Hono<AppEnv>()
     return c.json({ ok: true as const, self: id === sessionId }, 200)
   })
 
-export const inviteRoutes = new Hono<AppEnv>().use(requireSession).post('/', async (c) => {
-  const { householdId, sessionId } = c.var.auth
-  const { token, code, expiresAt } = await createInvite(getDb(), householdId, sessionId)
-  const url = `${new URL(c.req.url).origin}/join?t=${token}`
-  return c.json({ url, code: formatInviteCode(code), expiresAt }, 200)
-})
+export const inviteRoutes = new Hono<AppEnv>()
+  .use(requireSession)
+  .post('/', async (c) => {
+    const { householdId, sessionId } = c.var.auth
+    const { token, code, expiresAt } = await createInvite(getDb(), householdId, sessionId)
+    const url = `${new URL(c.req.url).origin}/join?t=${token}`
+    return c.json({ url, code: formatInviteCode(code), expiresAt }, 200)
+  })
+  .post('/move', async (c) => {
+    const { householdId, sessionId, memberId } = c.var.auth
+    const { token, code } = await createInvite(getDb(), householdId, sessionId, memberId)
+    return c.json({ token, code: formatInviteCode(code) }, 200)
+  })

@@ -71,18 +71,21 @@ export function enterMove(to: Stop, reducedMotion: boolean): RoomMove | null {
   )
 }
 
-export function launchMove(pathname: string, reducedMotion: boolean): RoomMove | null {
-  if (pathname !== '/' || reducedMotion) return null
-  return timed(
+const intoTv = (hold: number) =>
+  timed(
     [
-      { kind: 'hold', ms: 300 },
+      { kind: 'hold', ms: hold },
       { kind: 'travel', ms: ROOM_TRAVEL },
       { kind: 'open', ms: OPEN.screen },
       { kind: 'grow', ms: 420 },
     ],
     null,
   )
-}
+
+export const launchMove = (pathname: string, reducedMotion: boolean): RoomMove | null =>
+  pathname !== '/' || reducedMotion ? null : intoTv(300)
+
+export const programMove = (reducedMotion: boolean): RoomMove | null => (reducedMotion ? null : intoTv(700))
 
 export const totalMs = (move: RoomMove) => move.phases.reduce((sum, p) => sum + p.ms, 0)
 

@@ -21,7 +21,7 @@ export function JoinFlow(props: {
   preview: InvitePreview
 }) {
   const navigate = useNavigate()
-  const [choice, setChoice] = createSignal<string | null>(null)
+  const [choice, setChoice] = createSignal<string | null>(() => props.preview.mover?.id ?? null)
   const [newName, setNewName] = createSignal('')
   const [deviceName, setDeviceName] = createSignal(() => props.preview.suggestedDeviceName)
   const [busy, setBusy] = createSignal(false)
@@ -60,54 +60,68 @@ export function JoinFlow(props: {
 
   return (
     <form class="flex flex-col gap-4" onSubmit={submit}>
-      <div>
-        <p class="text-sm text-stone-500">{props.preview.household.name}に入ります</p>
-        <h2 class="text-xl font-bold">あなたは誰ですか</h2>
-      </div>
-      <div class="flex flex-col gap-2" role="radiogroup" aria-label="あなたは誰ですか">
-        <For keyed={(item) => item.id} each={props.preview.members}>
-          {(member) => (
-            <button
-              type="button"
-              role="radio"
-              aria-checked={choice() === member().id ? 'true' : 'false'}
-              class={option(choice() === member().id)}
-              onClick={() => setChoice(member().id)}
-            >
-              {member().name}
-            </button>
-          )}
-        </For>
-        <Show
-          when={props.preview.canAddMember}
-          fallback={
-            <p class="rounded-xl bg-stone-100 px-3 py-2.5 text-sm text-stone-600">
-              メンバーは{MAX_MEMBERS}人までなので、新しい人は足せません
-            </p>
-          }
-        >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={choice() === NEW ? 'true' : 'false'}
-            class={option(choice() === NEW)}
-            onClick={() => setChoice(NEW)}
-          >
-            <Icon name="plus" class="size-4" />
-            新しい人
-          </button>
-          <Show when={choice() === NEW}>
-            <input
-              maxlength={20}
-              placeholder="名前"
-              aria-label="新しい人の名前"
-              class={inputClass}
-              value={newName()}
-              onInput={(e) => setNewName(e.currentTarget.value)}
-            />
-          </Show>
-        </Show>
-      </div>
+      <Show
+        when={props.preview.mover}
+        fallback={
+          <>
+            <div>
+              <p class="text-sm text-stone-500">{props.preview.household.name}に入ります</p>
+              <h2 class="text-xl font-bold">あなたは誰ですか</h2>
+            </div>
+            <div class="flex flex-col gap-2" role="radiogroup" aria-label="あなたは誰ですか">
+              <For keyed={(item) => item.id} each={props.preview.members}>
+                {(member) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={choice() === member().id ? 'true' : 'false'}
+                    class={option(choice() === member().id)}
+                    onClick={() => setChoice(member().id)}
+                  >
+                    {member().name}
+                  </button>
+                )}
+              </For>
+              <Show
+                when={props.preview.canAddMember}
+                fallback={
+                  <p class="rounded-xl bg-stone-100 px-3 py-2.5 text-sm text-stone-600">
+                    メンバーは{MAX_MEMBERS}人までなので、新しい人は足せません
+                  </p>
+                }
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={choice() === NEW ? 'true' : 'false'}
+                  class={option(choice() === NEW)}
+                  onClick={() => setChoice(NEW)}
+                >
+                  <Icon name="plus" class="size-4" />
+                  新しい人
+                </button>
+                <Show when={choice() === NEW}>
+                  <input
+                    maxlength={20}
+                    placeholder="名前"
+                    aria-label="新しい人の名前"
+                    class={inputClass}
+                    value={newName()}
+                    onInput={(e) => setNewName(e.currentTarget.value)}
+                  />
+                </Show>
+              </Show>
+            </div>
+          </>
+        }
+      >
+        {(mover) => (
+          <div>
+            <p class="text-sm text-stone-500">{props.preview.household.name}の新しいアドレスに移ります</p>
+            <h2 class="text-xl font-bold">{mover().name}として入ります</h2>
+          </div>
+        )}
+      </Show>
 
       <label class="flex flex-col gap-1">
         <span class="text-sm text-stone-600">この端末の名前(なくてもよい)</span>

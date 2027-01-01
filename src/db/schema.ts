@@ -267,6 +267,7 @@ export const invites = sqliteTable('invites', {
   createdBySessionId: text('created_by_session_id').references(() => sessions.id, {
     onDelete: 'set null',
   }),
+  memberId: text('member_id').references(() => members.id, { onDelete: 'cascade' }),
   createdAt: createdAt(),
   expiresAt: integer('expires_at').notNull(),
   usedAt: integer('used_at'),

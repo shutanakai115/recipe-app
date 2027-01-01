@@ -36,7 +36,7 @@ export function Title(props: { text: string }) {
   createEffect(
     () => props.text,
     (text) => {
-      document.title = `${text} | じすいログ`
+      document.title = `${text} | uMaクッキング`
     },
   )
   return null

@@ -13,13 +13,15 @@ import {
   newToken,
   recordCodeFailure,
 } from '~/lib/auth'
+import type { InviteBinding } from '~/lib/move'
 
-export type UsableInvite = { id: string; householdId: string }
+export type UsableInvite = { id: string; householdId: string } & InviteBinding
 
 export async function createInvite(
   db: Db,
   householdId: string,
   createdBySessionId: string | null,
+  memberId: string | null = null,
   now = Date.now(),
 ) {
   const token = newToken()
@@ -31,6 +33,7 @@ export async function createInvite(
     tokenHash: await hashToken(token),
     codeHash: await hashToken(code),
     createdBySessionId,
+    memberId,
     createdAt: now,
     expiresAt,
   })
@@ -46,12 +49,16 @@ export async function findUsableInvite(db: Db, ref: InviteRef, now: number) {
     .select({
       id: invites.id,
       householdId: invites.householdId,
+      memberId: invites.memberId,
+      createdBySessionId: invites.createdBySessionId,
       expiresAt: invites.expiresAt,
       usedAt: invites.usedAt,
     })
     .from(invites)
     .where(where)
-  return isInviteUsable(row, now) ? { id: row!.id, householdId: row!.householdId } : null
+  if (!row || !isInviteUsable(row, now)) return null
+  const { id, householdId, memberId, createdBySessionId } = row
+  return { id, householdId, memberId, createdBySessionId }
 }
 
 export type CodeCheck =

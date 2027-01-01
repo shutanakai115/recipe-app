@@ -17,6 +17,7 @@ import {
   parseJoinInput,
 } from '~/lib/auth'
 import { MAX_MEMBERS } from '~/lib/members'
+import { joinAsFor, sessionEndedByJoin } from '~/lib/move'
 import { type UsableInvite, checkInvite, findUsableInvite } from '../invites'
 import { activeOnly, listMembers } from '../queries'
 import { fail, jsonBody, setSessionCookie } from '../session'
@@ -36,6 +37,7 @@ async function preview(db: Db, c: Context, invite: UsableInvite) {
   return {
     household: { name: household?.name ?? '' },
     members: active,
+    mover: active.find((member) => member.id === invite.memberId) ?? null,
     canAddMember: active.length < MAX_MEMBERS,
     suggestedDeviceName: guessDeviceName(c.req.header('User-Agent') ?? ''),
   }
@@ -73,14 +75,14 @@ export const joinRoutes = new Hono()
     const db = getDb()
     const now = Date.now()
     const { householdId } = invite
+    const as = joinAsFor(invite, input.as)
+    const ended = sessionEndedByJoin(invite)
     const sessionId = crypto.randomUUID()
-    const memberId = input.as.kind === 'member' ? input.as.memberId : crypto.randomUUID()
+    const memberId = as.kind === 'member' ? as.memberId : crypto.randomUUID()
     const token = newToken()
     const usable = sql`exists (select 1 from invites where id = ${invite.id} and used_at is null and expires_at > ${now})`
     const results = await batchSql([
-      ...(input.as.kind === 'new'
-        ? [insertMemberSql(householdId, memberId, input.as.name, usable)]
-        : []),
+      ...(as.kind === 'new' ? [insertMemberSql(householdId, memberId, as.name, usable)] : []),
       sql`
         insert into sessions (id, household_id, member_id, name, token_hash, created_at, last_used_at)
         select ${sessionId}, ${householdId}, ${memberId}, ${input.deviceName}, ${await hashToken(token)}, ${now}, ${now}
@@ -89,6 +91,11 @@ export const joinRoutes = new Hono()
       sql`
         update households set owner_member_id = ${memberId}
         where id = ${householdId} and owner_member_id is null and exists (select 1 from sessions where id = ${sessionId})`,
+      ...(ended
+        ? [sql`
+        update sessions set revoked_at = ${now}
+        where id = ${ended} and revoked_at is null and exists (select 1 from sessions where id = ${sessionId})`]
+        : []),
       sql`
         update invites set used_at = ${now}
         where id = ${invite.id} and used_at is null and exists (select 1 from sessions where id = ${sessionId})`,
@@ -96,7 +103,7 @@ export const joinRoutes = new Hono()
     const consumed = results.at(-1)!.meta.changes === 1
     if (!consumed) {
       if (!(await findUsableInvite(db, input.invite, now))) return fail(c, 404, INVITE_UNUSABLE)
-      if (input.as.kind === 'new') return fail(c, 409, `メンバーは${MAX_MEMBERS}人までです`)
+      if (as.kind === 'new') return fail(c, 409, `メンバーは${MAX_MEMBERS}人までです`)
       return fail(c, 400, 'メンバーが見つかりません')
     }
     setSessionCookie(c, token)

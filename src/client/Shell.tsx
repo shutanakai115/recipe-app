@@ -1,10 +1,13 @@
 import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
-import { Show, onSettled } from 'solid-js'
+import { Show, createEffect, onSettled } from 'solid-js'
+import { MoveBanner } from './components/MoveBanner'
 import { TabBar } from './components/TabBar'
+import { TvPanel, TvSnow } from './components/Tv'
 import { doneNote, notice, signedOut } from './api'
 import { SignedOutPage } from './pages/SignedOut'
 import { rememberAppEntry } from './back'
+import { forwardToNewHost, onOldHost } from './move'
 import { applyUpdate, needRefresh, online } from './pwa'
 import { ChefButton } from './room/ChefButton'
 import { RoomStage } from './room/Room'
@@ -18,10 +21,13 @@ export function Shell(props: { children: JSX.Element }) {
     const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 500))
     idle(preloadRoom)
   })
+  createEffect(signedOut, (out) => {
+    if (out) forwardToNewHost(true)
+  })
   return (
     <>
       <Show when={location.pathname !== '/join'} fallback={props.children}>
-        <Show when={!signedOut()} fallback={<SignedOutPage />}>
+        <Show when={!signedOut()} fallback={onOldHost ? null : <SignedOutPage />}>
           <div class="mx-auto min-h-dvh max-w-xl pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
             <Show when={!online()}>
               <p
@@ -33,8 +39,13 @@ export function Shell(props: { children: JSX.Element }) {
                   : 'オフラインです。前に開いたときの内容を出しています。記録や変更は送れません'}
               </p>
             </Show>
+            <Show when={onOldHost}>
+              <MoveBanner />
+            </Show>
             <PageFrame>{props.children}</PageFrame>
             <TabBar />
+            <TvPanel />
+            <TvSnow />
             <ChefButton />
             <RoomStage />
           </div>
