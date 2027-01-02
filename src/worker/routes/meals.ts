@@ -7,7 +7,7 @@ import { cookLogCooks, cookLogs, dishes, logComments, logReactions, mealFinishes
 import { addDays, isIsoDate } from '~/lib/dates'
 import { type Validation, parseDishName } from '~/lib/log-input'
 import { type ReactionInput, type ValidReaction, parseReaction, reactionTagIds } from '~/lib/reactions'
-import { type PlanFate, canFinishMeal, canStartMeal, coversPlans, mealsToAsk, mealsToFinish } from '~/lib/meals'
+import { type DishRef, type PlanFate, canFinishMeal, canStartMeal, coversPlans, mealsToAsk, mealsToFinish, planForDish } from '~/lib/meals'
 import { type MealSlot, parseMealSlot } from '~/lib/meal-slots'
 import { ASK_DAYS } from '~/lib/plans'
 import {
@@ -25,8 +25,6 @@ import { type AppEnv, fail, houseToday, jsonBody, requireSession } from '../sess
 const NOT_FOUND = '食事が見つかりません'
 const CHANGED = '予定が変わりました。開き直してください'
 
-type DishRef = { dishId: string } | { name: string }
-
 export type StartMealRequest = {
   date: string
   meal: MealSlot
@@ -35,6 +33,8 @@ export type StartMealRequest = {
   cooks?: string[]
 }
 type ValidStart = { date: string; meal: MealSlot; plans: PlanFate[]; added: DishRef[]; cooks: string[] }
+
+export type CookedRequest = { date: string; meal: MealSlot; dish: DishRef }
 
 export type AddDishesRequest = { added: DishRef[]; cooks?: string[] }
 
@@ -86,6 +86,15 @@ function parseStart(raw: unknown): Validation<ValidStart> {
   }
 }
 
+function parseCooked(raw: unknown): Validation<CookedRequest> {
+  if (!isRecord(raw) || !isIsoDate(raw.date)) return { ok: false, error: '日付が正しくありません' }
+  const meal = parseMealSlot(raw.meal)
+  if (!meal.ok) return meal
+  const dishes = parseDishRefs([raw.dish])
+  if (!dishes.ok) return dishes
+  return { ok: true, value: { date: raw.date, meal: meal.value, dish: dishes.value[0]! } }
+}
+
 function parseFinish(raw: unknown): Validation<ValidFinish> {
   if (!isRecord(raw) || !Array.isArray(raw.items)) return { ok: false, error: '入力が読めませんでした' }
   const items: ValidFinish['items'] = []
@@ -122,6 +131,34 @@ async function ownsDishes(db: Db, householdId: string, refs: DishRef[]) {
 
 type LogStatements = { logId: string; statements: BatchItem<'sqlite'>[] }
 
+const stillOpen = (householdId: string, planId: string) =>
+  and(eq(mealPlans.id, planId), eq(mealPlans.householdId, householdId), isNull(mealPlans.outcome))
+
+const openMeal = (db: Db, householdId: string, mealId: string, at: { date: string; meal: MealSlot }, startedBy: string) =>
+  db.insert(meals).values({ id: mealId, householdId, eatenOn: at.date, meal: at.meal, startedBy })
+
+const cookStatements = (db: Db, logId: string, cooks: string[]) =>
+  cooks.length > 0 ? [db.insert(cookLogCooks).values(cooks.map((memberId) => ({ logId, memberId })))] : []
+
+function cookPlanStatements(
+  db: Db,
+  householdId: string,
+  mealId: string,
+  date: string,
+  plan: { id: string; dishId: string },
+  cooks: string[],
+): LogStatements {
+  const logId = crypto.randomUUID()
+  return {
+    logId,
+    statements: [
+      db.insert(cookLogs).values({ id: logId, dishId: plan.dishId, cookedOn: date, mealId }),
+      ...cookStatements(db, logId, cooks),
+      db.update(mealPlans).set({ outcome: 'cooked', cookLogId: logId }).where(stillOpen(householdId, plan.id)),
+    ],
+  }
+}
+
 function addDishStatements(
   db: Db,
   householdId: string,
@@ -138,7 +175,7 @@ function addDishStatements(
       statements: [
         ...('name' in ref ? [ensureDish(db, householdId, ref.name)] : []),
         db.insert(cookLogs).values({ id: logId, dishId, cookedOn: date, mealId }),
-        ...(cooks.length > 0 ? [db.insert(cookLogCooks).values(cooks.map((memberId) => ({ logId, memberId })))] : []),
+        ...cookStatements(db, logId, cooks),
       ],
     }
   })
@@ -157,7 +194,7 @@ export const mealRoutes = new Hono<AppEnv>()
       listPlans(db, householdId, and(gte(mealPlans.plannedOn, from), lt(mealPlans.plannedOn, date), isNull(mealPlans.outcome))),
       listMeals(db, householdId, and(gte(meals.eatenOn, from), lt(meals.eatenOn, date))),
     ])
-    return c.json({ ask: mealsToAsk(plans, started, date), finish: mealsToFinish(started, memberId, date) }, 200)
+    return c.json({ ask: mealsToAsk(plans, date), finish: mealsToFinish(started, memberId, date) }, 200)
   })
   .get('/:id', async (c) => {
     const { householdId } = c.var.auth
@@ -186,21 +223,20 @@ export const mealRoutes = new Hono<AppEnv>()
     const cooked = input.plans.filter((p) => p.fate === 'cooked')
     const makesMeal = cooked.length + input.added.length > 0
     if (makesMeal) {
-      const can = canStartMeal(input.date, existing !== undefined, today)
+      const can = canStartMeal(input.date, today)
       if (!can.ok) return fail(c, can.status, can.error)
     }
     if (!coversPlans(open.map((p) => p.id), input.plans)) return fail(c, 409, CHANGED)
     if (input.plans.some((p) => p.fate === 'move' && p.to < today)) return fail(c, 400, 'ずらす日は今日からにしてください')
 
-    const stillOpen = (planId: string) => and(eq(mealPlans.id, planId), eq(mealPlans.householdId, householdId), isNull(mealPlans.outcome))
     const keepBought: BatchItem<'sqlite'>[] = (
       await Promise.all(input.plans.filter((p) => p.fate === 'stop').map((p) => keepBoughtShares(db, householdId, p.planId)))
     ).flat()
     const rest = input.plans.flatMap((p): BatchItem<'sqlite'>[] =>
       p.fate === 'move'
-        ? [db.update(mealPlans).set({ plannedOn: p.to }).where(stillOpen(p.planId))]
+        ? [db.update(mealPlans).set({ plannedOn: p.to }).where(stillOpen(householdId, p.planId))]
         : p.fate === 'stop'
-          ? [db.update(mealPlans).set({ outcome: 'skipped' }).where(stillOpen(p.planId))]
+          ? [db.update(mealPlans).set({ outcome: 'skipped' }).where(stillOpen(householdId, p.planId))]
           : [],
     )
     if (!makesMeal) {
@@ -209,33 +245,55 @@ export const mealRoutes = new Hono<AppEnv>()
       return c.json({ ok: true as const, mealId: null, logIds: [] as string[] }, 200)
     }
 
-    const mealId = crypto.randomUUID()
+    const mealId = existing?.id ?? crypto.randomUUID()
     const dishOf = new Map(open.map((p) => [p.id, p.dishId]))
-    const fromPlans = cooked.map((p): LogStatements => {
-      const logId = crypto.randomUUID()
-      return {
-        logId,
-        statements: [
-          db.insert(cookLogs).values({ id: logId, dishId: dishOf.get(p.planId)!, cookedOn: input.date, mealId }),
-          ...(input.cooks.length > 0 ? [db.insert(cookLogCooks).values(input.cooks.map((cook) => ({ logId, memberId: cook })))] : []),
-          db.update(mealPlans).set({ outcome: 'cooked', cookLogId: logId }).where(stillOpen(p.planId)),
-        ],
-      }
-    })
+    const fromPlans = cooked.map((p) =>
+      cookPlanStatements(db, householdId, mealId, input.date, { id: p.planId, dishId: dishOf.get(p.planId)! }, input.cooks),
+    )
     const fromAdded = addDishStatements(db, householdId, mealId, input.date, input.added, input.cooks)
     const logs = [...fromPlans, ...fromAdded]
     try {
-      await db.batch([
-        db.insert(meals).values({ id: mealId, householdId, eatenOn: input.date, meal: input.meal, startedBy: memberId }),
+      const [first, ...others] = [
+        ...(existing ? [] : [openMeal(db, householdId, mealId, input, memberId)]),
         ...logs.flatMap((l) => l.statements),
         ...keepBought,
         ...rest,
-      ])
+      ]
+      await db.batch([first!, ...others])
     } catch (e) {
-      if (isUniqueViolation(e)) return fail(c, 409, 'この食事はもういただきますしてあります')
+      if (isUniqueViolation(e)) return fail(c, 409, CHANGED)
       throw e
     }
     return c.json({ ok: true as const, mealId, logIds: logs.map((l) => l.logId) }, 200)
+  })
+  .post('/cooked', jsonBody<CookedRequest, CookedRequest>(parseCooked), async (c) => {
+    const { dish, ...at } = c.req.valid('json')
+    const { householdId, memberId } = c.var.auth
+    const db = getDb()
+    const can = canStartMeal(at.date, houseToday(c))
+    if (!can.ok) return fail(c, can.status, can.error)
+    const [open, [existing], dishOk] = await Promise.all([
+      listPlans(db, householdId, and(eq(mealPlans.plannedOn, at.date), eq(mealPlans.meal, at.meal), isNull(mealPlans.outcome))),
+      listMeals(db, householdId, and(eq(meals.eatenOn, at.date), eq(meals.meal, at.meal))),
+      ownsDishes(db, householdId, [dish]),
+    ])
+    if (!dishOk) return fail(c, 404, '料理が見つかりません')
+    const mealId = existing?.id ?? crypto.randomUUID()
+    const plan = planForDish(open, dish)
+    const log = plan
+      ? cookPlanStatements(db, householdId, mealId, at.date, plan, [memberId])
+      : addDishStatements(db, householdId, mealId, at.date, [dish], [memberId])[0]!
+    const [first, ...others] = [
+      ...(existing ? [] : [openMeal(db, householdId, mealId, at, memberId)]),
+      ...log.statements,
+    ]
+    try {
+      await db.batch([first!, ...others])
+    } catch (e) {
+      if (isUniqueViolation(e)) return fail(c, 409, CHANGED)
+      throw e
+    }
+    return c.json({ ok: true as const, logId: log.logId }, 200)
   })
   .post('/:id/dishes', jsonBody<AddDishesRequest, { added: DishRef[]; cooks: string[] }>((raw) => {
     const added = parseDishRefs(isRecord(raw) ? raw.added : undefined)

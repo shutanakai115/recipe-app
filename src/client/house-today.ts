@@ -1,3 +1,4 @@
+import { type MealSlot, mealSlotAt } from '~/lib/meal-slots'
 import { DEFAULT_DAY_START, localToday, parseDayStart } from '~/lib/today'
 
 const STORAGE_KEY = 'jisui-day-start'
@@ -14,6 +15,8 @@ function load(): number {
 let dayStart = load()
 
 export const houseToday = () => localToday(dayStart)
+
+export const mealSlotNow = (): MealSlot => mealSlotAt(new Date().getHours(), dayStart)
 
 export function rememberDayStart(raw: unknown) {
   const next = parseDayStart(raw)

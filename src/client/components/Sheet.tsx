@@ -3,7 +3,7 @@ import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from 
 import { createSignal, onSettled, untrack } from 'solid-js'
 import { Icon } from './Icon'
 
-export function Sheet(props: { title: string; onClose: () => void; inRoom?: boolean; children: JSX.Element }) {
+export function Sheet(props: { title: string; onClose: () => void; inRoom?: boolean; focus?: string; children: JSX.Element }) {
   const inRoom = untrack(() => props.inRoom ?? false)
   const [open, setOpen] = createSignal(inRoom)
 
@@ -23,7 +23,7 @@ export function Sheet(props: { title: string; onClose: () => void; inRoom?: bool
       <DrawerBackdrop class="bg-ink/45" />
       {/* iOS keeps dvh at full height under the keyboard; the drawer sets --available-height to the room above it. */}
       <DrawerContent
-        initialFocus="content"
+        initialFocus={props.focus ?? 'content'}
         class={[
           'mx-auto flex max-h-[min(88dvh,calc(var(--available-height,100dvh)-env(safe-area-inset-top)))] w-full max-w-xl flex-col overflow-hidden rounded-t-[22px] border-[2.5px] border-b-0 border-ink bg-surface text-ink outline-none',
           inRoom && 'h-[min(88dvh,calc(var(--available-height,100dvh)-env(safe-area-inset-top)))]',

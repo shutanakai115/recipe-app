@@ -3,13 +3,14 @@ import { describe, expect, test } from 'vitest'
 import { addDays } from './dates'
 import {
   type PlanFate,
+  asksToStart,
   canFinishMeal,
   canStartMeal,
   coversPlans,
   finishProgress,
-  mealStatus,
   mealsToAsk,
   mealsToFinish,
+  planForDish,
 } from './meals'
 import { MEAL_SLOTS, type MealSlot } from './meal-slots'
 import { ASK_DAYS } from './plans'
@@ -31,23 +32,22 @@ const plan = (id: string, plannedOn: string, meal: MealSlot, outcome: string | n
 
 describe('振る舞い(B)', () => {
   test('B-001: 明日以降の食事には、作ったかどうかを聞かない(いただきますを出さない・押せない)', () => {
-    expect(mealStatus(TOMORROW, false, TODAY)).toBe('later')
-    expect(canStartMeal(TOMORROW, false, TODAY)).toMatchObject({ ok: false, status: 409 })
+    expect(asksToStart(TOMORROW, 1, TODAY)).toBe(false)
+    expect(canStartMeal(TOMORROW, TODAY)).toMatchObject({ ok: false, status: 409 })
   })
 
-  test('B-002: 今日の食事は、まだ誰も押していなければ、いただきますを押せる', () => {
-    expect(mealStatus(TODAY, false, TODAY)).toBe('open')
-    expect(canStartMeal(TODAY, false, TODAY)).toEqual({ ok: true })
+  test('B-002: 今日の食事は、作っていない予定が残っているあいだ、いただきますを押せる', () => {
+    expect(asksToStart(TODAY, 1, TODAY)).toBe(true)
+    expect(canStartMeal(TODAY, TODAY)).toEqual({ ok: true })
   })
 
-  test('B-003: いただきますは1つの食事に1回。押したあとは、その食事はごちそうさまを待つ', () => {
-    expect(mealStatus(TODAY, true, TODAY)).toBe('eating')
-    expect(canStartMeal(TODAY, true, TODAY)).toMatchObject({ ok: false, status: 409 })
+  test('B-003: 予定が残っていない食事には、いただきますを出さない', () => {
+    expect(asksToStart(TODAY, 0, TODAY)).toBe(false)
   })
 
-  test('B-004: 前の日の、いただきますを押さなかった食事は、あとからいただきますを押せる', () => {
-    expect(mealStatus(YESTERDAY, false, TODAY)).toBe('open')
-    expect(canStartMeal(YESTERDAY, false, TODAY)).toEqual({ ok: true })
+  test('B-004: 前の日の、作ったかどうかが分からない予定は、あとからいただきますを押せる', () => {
+    expect(asksToStart(YESTERDAY, 1, TODAY)).toBe(true)
+    expect(canStartMeal(YESTERDAY, TODAY)).toEqual({ ok: true })
   })
 
   test('B-005: ごちそうさまは、いただきますのあとに、外していないメンバーが自分の分を送る', () => {
@@ -66,29 +66,28 @@ describe('振る舞い(B)', () => {
     expect(finishProgress([ME], ['m-archived'])).toEqual({ done: [], remaining: 1 })
   })
 
-  test('B-008: いただきますを押さなかった食事は、次の日に食事ごとにまとめて聞く', () => {
+  test('B-008: 作ったかどうかが分からない予定は、次の日に食事ごとにまとめて聞く。いただきますを押した食事に残った予定も聞く', () => {
     const plans = [plan('p1', YESTERDAY, DINNER), plan('p2', YESTERDAY, DINNER), plan('p3', YESTERDAY, LUNCH)]
-    const asked = mealsToAsk(plans, [], TODAY)
+    const asked = mealsToAsk(plans, TODAY)
     expect(asked).toHaveLength(2)
     expect(asked.find((m) => m.meal === DINNER)?.plans.map((p) => p.id)).toEqual(['p1', 'p2'])
     expect(asked.find((m) => m.meal === LUNCH)?.plans.map((p) => p.id)).toEqual(['p3'])
   })
 
-  test('B-009: 今日と明日以降の食事、いただきますを押した食事、状態の付いた予定は聞かない', () => {
+  test('B-009: 今日と明日以降の食事、状態の付いた予定は聞かない', () => {
     const plans = [
       plan('today', TODAY, DINNER),
       plan('tomorrow', TOMORROW, DINNER),
-      plan('started', YESTERDAY, DINNER),
       plan('skipped', YESTERDAY, LUNCH, 'skipped'),
     ]
-    expect(mealsToAsk(plans, [{ date: YESTERDAY, meal: DINNER }], TODAY)).toEqual([])
+    expect(mealsToAsk(plans, TODAY)).toEqual([])
   })
 
   test('B-010: 聞くのは7日前まで。新しい日から順に聞く', () => {
     expect(ASK_DAYS).toBe(7)
     const old = addDays(TODAY, -ASK_DAYS)
     const tooOld = addDays(TODAY, -ASK_DAYS - 1)
-    const asked = mealsToAsk([plan('a', old, DINNER), plan('b', YESTERDAY, DINNER), plan('c', tooOld, DINNER)], [], TODAY)
+    const asked = mealsToAsk([plan('a', old, DINNER), plan('b', YESTERDAY, DINNER), plan('c', tooOld, DINNER)], TODAY)
     expect(asked.map((m) => m.date)).toEqual([YESTERDAY, old])
   })
 
@@ -124,6 +123,21 @@ describe('振る舞い(B)', () => {
     expect(coversPlans(['p1'], [{ planId: 'other', fate: 'cooked' }])).toBe(false)
     expect(coversPlans(['p1', 'p2'], [cooked, { planId: 'other', fate: 'stop' }])).toBe(false)
   })
+
+  test('B-016: 予定にある料理を「作った！」で入れると、2つに増えず、その予定が「作った」になる', () => {
+    const open = [
+      { id: 'p1', dishId: 'd-shogayaki', dishName: '豚の生姜焼き' },
+      { id: 'p2', dishId: 'd-yakisoba', dishName: '焼きそば' },
+    ]
+    expect(planForDish(open, { name: '焼きそば' })?.id).toBe('p2')
+    expect(planForDish(open, { dishId: 'd-yakisoba' })?.id).toBe('p2')
+  })
+
+  test('B-017: 予定にない料理を「作った！」で入れても、残っている予定はそのまま残る', () => {
+    const open = [{ id: 'p1', dishId: 'd-shogayaki', dishName: '豚の生姜焼き' }]
+    expect(planForDish(open, { name: '焼きそば' })).toBeNull()
+    expect(planForDish(open, { dishId: 'd-yakisoba' })).toBeNull()
+  })
 })
 
 const run = { seed: 20261215, numRuns: 300 }
@@ -140,7 +154,7 @@ describe('プロパティ(P)', () => {
   test('P-001: 聞く食事どうしは重ならず、中の予定はどれもその食事の、状態の付いていない過去の予定', () => {
     fc.assert(
       fc.property(fc.array(anyPlan, { maxLength: 30 }), (plans) => {
-        const asked = mealsToAsk(plans, [], TODAY)
+        const asked = mealsToAsk(plans, TODAY)
         const keys = asked.map((m) => `${m.date}|${m.meal}`)
         expect(new Set(keys).size).toBe(keys.length)
         for (const meal of asked) {

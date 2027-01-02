@@ -7,7 +7,7 @@ import { photoUrl } from '~/lib/photos'
 import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import type { Tag } from '~/lib/tags'
 import { canStartCooking } from '~/lib/cooking'
-import { finishProgress, mealStatus, sameMeal } from '~/lib/meals'
+import { asksToStart, finishProgress, sameMeal } from '~/lib/meals'
 import type { LogEntry, MealEntry, Member, PlanEntry } from '~/worker/queries'
 import { houseToday } from '../house-today'
 import { client, errorMessage, getDays, getMe, getMealsToAsk, getTags, lastAnswer, send, showNotice } from '../api'
@@ -270,7 +270,6 @@ function MealFooter(props: {
 }) {
   const me = createMemo(() => getMe(), lastAnswer(getMe))
   const [sheet, setSheet] = createSignal<'start' | 'finish' | 'add' | null>(null)
-  const status = () => mealStatus(props.day, props.meal !== null, props.today)
   const active = () => props.members.filter((m) => !m.archived)
   const progress = () => finishProgress(active().map((m) => m.id), props.meal?.finishedBy ?? [])
   const nameOf = (id: string) => props.members.find((m) => m.id === id)?.name ?? '?'
@@ -290,7 +289,7 @@ function MealFooter(props: {
           料理を始める
         </Button>
       </Show>
-      <Show when={status() === 'open' && props.plans.length > 0}>
+      <Show when={asksToStart(props.day, props.plans.length, props.today)}>
         <Button
           variant={cooking() ? 'secondary' : 'primary'}
           size="lg"
