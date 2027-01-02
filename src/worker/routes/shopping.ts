@@ -2,7 +2,6 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { batchSql, getDb } from '~/db/client'
 import { mealPlans, shoppingItems, shoppingMarks } from '~/db/schema'
-import { todayInJapan } from '~/lib/dates'
 import {
   type AddItemsInput,
   type Mark,
@@ -15,7 +14,7 @@ import {
   portionMarkId,
 } from '~/lib/shopping'
 import { D1_MAX_PARAMS, chunkRows, listPlans, openPlansFrom } from '../queries'
-import { type AppEnv, jsonBody, requireSession } from '../session'
+import { type AppEnv, houseToday, jsonBody, requireSession } from '../session'
 
 type ItemMark = { itemId: string; state: Mark['state']; at: number }
 type PortionMark = { planId: string; key: string; state: Mark['state']; at: number }
@@ -56,7 +55,7 @@ export const shoppingRoutes = new Hono<AppEnv>()
   .use(requireSession)
   .get('/', async (c) => {
     const { householdId } = c.var.auth
-    const today = todayInJapan()
+    const today = houseToday(c)
     const db = getDb()
     const [items, plans, marks] = await Promise.all([
       db

@@ -4,15 +4,14 @@ import { getDb } from '~/db/client'
 import { appOpens } from '~/db/schema'
 import { countsAsOpen } from '~/lib/chef-life'
 import { type SightReport, parseChefName, parseSight } from '~/lib/chef-scenes'
-import { todayInJapan } from '~/lib/dates'
 import { chefPagesOf, markSight, nameChef, viewChef } from '../chef'
-import { type AppEnv, fail, jsonBody, requireSession } from '../session'
+import { type AppEnv, fail, houseToday, jsonBody, requireSession } from '../session'
 
 const ok = { ok: true as const }
 
 export const chefRoutes = new Hono<AppEnv>()
   .use(requireSession)
-  .get('/', async (c) => c.json(await viewChef(getDb(), c.var.auth.householdId, c.var.auth.memberId, todayInJapan()), 200))
+  .get('/', async (c) => c.json(await viewChef(getDb(), c.var.auth.householdId, c.var.auth.memberId, houseToday(c)), 200))
   .get('/pages', async (c) => c.json(await chefPagesOf(getDb(), c.var.auth.householdId), 200))
   .put('/name', jsonBody<{ name: string }, string>((raw) => parseChefName(Object(raw).name)), async (c) => {
     await nameChef(getDb(), c.var.auth.householdId, c.req.valid('json'))

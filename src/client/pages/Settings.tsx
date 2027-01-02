@@ -1,8 +1,10 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
-import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
+import { agoLabel, formatDay } from '~/lib/dates'
 import { MAX_MEMBERS, isOwner } from '~/lib/members'
 import { TAG_KINDS, TAG_KIND_LABELS, canDeleteTag } from '~/lib/tags'
+import { DAY_START_HOURS } from '~/lib/today'
 import type { Member } from '~/worker/queries'
+import { houseToday, rememberDayStart } from '../house-today'
 import {
   client,
   clearOfflineCaches,
@@ -88,6 +90,7 @@ export function SettingsPage() {
           ownerId={me().household.ownerMemberId}
           canManage={isOwner(viewer())}
         />
+        <DayStartSection dayStart={me().household.dayStart} />
         <TagsSection />
         <InviteSection />
         <LogoutSection sessionId={me().session.id} />
@@ -250,6 +253,37 @@ function MembersSection(props: { members: Member[]; ownerId: string | null; canM
   )
 }
 
+function DayStartSection(props: { dayStart: number }) {
+  const { message, busy, run } = useRunner()
+  const save = async (select: HTMLSelectElement) => {
+    const dayStart = Number(select.value)
+    const ok = await run(async () => {
+      await send(() => client.api.household.$patch({ json: { dayStart } }))
+      rememberDayStart(dayStart)
+    }, `1日の始まりを${dayStart}時にしました`)
+    if (!ok) select.value = String(props.dayStart)
+  }
+  return (
+    <section class="mb-8 flex flex-col gap-2">
+      <label class="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-3">
+        <span class="text-sm font-semibold text-stone-600">1日の始まり</span>
+        <select
+          class="min-h-11 bg-transparent text-right text-base font-semibold outline-none"
+          disabled={busy()}
+          value={String(props.dayStart)}
+          onChange={(e) => void save(e.currentTarget)}
+        >
+          <For each={DAY_START_HOURS}>{(hour) => <option value={String(hour)}>{hour}時</option>}</For>
+        </select>
+      </label>
+      <p class="text-xs text-stone-500">
+        この時刻までは、まだ前の日として扱います。家のみんなで同じ設定です。変えても、これまでの記録の日付は動きません
+      </p>
+      <StatusLine message={message()} />
+    </section>
+  )
+}
+
 function TagsSection() {
   const tags = createMemo(() => getTags())
   const remove = (id: string) => send(() => client.api.tags[':id'].$delete({ param: { id } }))
@@ -381,7 +415,7 @@ function SessionsSection(props: { canRevoke: boolean }) {
 
 function SessionList(props: { canRevoke: boolean }) {
   const sessions = createMemo(() => getSessions())
-  const today = todayInJapan()
+  const today = houseToday()
   const revoke = (id: string) => send(() => client.api.sessions[':id'].$delete({ param: { id } }))
   return (
     <ul class="divide-y divide-stone-200 border-t border-stone-200" data-sessions>

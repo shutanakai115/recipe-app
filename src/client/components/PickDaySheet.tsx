@@ -1,6 +1,7 @@
 import { For, Show, createSignal } from 'solid-js'
-import { addDays, formatDay, localToday } from '~/lib/dates'
+import { addDays, formatDay } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
+import { houseToday } from '../house-today'
 import { client, errorMessage, send } from '../api'
 import { Button } from './Button'
 import { ERROR, FIELD, LABEL, toggleChip } from './looks'
@@ -24,7 +25,7 @@ export function PickDaySheet(props: {
 }
 
 export function PickDay(props: { dishId: string; onDone: (date: string) => void }) {
-  const today = localToday()
+  const today = houseToday()
   const quickDays = Array.from({ length: QUICK_DAYS }, (_, i) => addDays(today, i))
   const [date, setDate] = createSignal(today)
   const [busy, setBusy] = createSignal(false)

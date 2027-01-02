@@ -1,12 +1,13 @@
 import { createSignal } from 'solid-js'
 import { type CalendarView, shiftMonth } from '~/lib/calendar'
-import { addDays, localToday } from '~/lib/dates'
+import { addDays } from '~/lib/dates'
+import { houseToday } from '../house-today'
 import { Calendar } from './Calendar'
 
 export const firstMoveDay = (from: string, today: string) => addDays(from < today ? today : from, 1)
 
 export function MoveDayPicker(props: { value: string; onChange: (day: string) => void }) {
-  const today = localToday()
+  const today = houseToday()
   const [view, setView] = createSignal<CalendarView>('month')
   const pick = (day: string) => props.onChange(day < today ? today : day)
   return (

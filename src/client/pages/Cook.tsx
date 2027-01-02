@@ -12,12 +12,13 @@ import {
   servingsNote,
   toggleStep,
 } from '~/lib/cooking'
-import { isIsoDate, localToday } from '~/lib/dates'
+import { isIsoDate } from '~/lib/dates'
 import { formName } from '~/lib/chef-page'
 import { dishLabel } from '~/lib/dishes'
 import { DEFAULT_MEAL_SLOT, MEAL_SLOT_NAMES, type MealSlot, parseMealSlot } from '~/lib/meal-slots'
 import { scaleIngredients } from '~/lib/recipe'
 import type { PlanEntry } from '~/worker/queries'
+import { houseToday } from '../house-today'
 import { getDays, getDish, lastAnswer } from '../api'
 import { canGoBackInApp } from '../back'
 import { Boundary, Title } from '../components/Boundary'
@@ -38,7 +39,7 @@ const homeHref = (day: string, today: string) => (day === today ? '/' : `/?day=$
 export function CookPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const today = localToday()
+  const today = houseToday()
   const day = () => (isIsoDate(params.day) ? params.day : today)
   const slot = (): MealSlot => {
     const parsed = parseMealSlot(params.meal)

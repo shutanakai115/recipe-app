@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { todayInJapan } from '../../src/lib/dates'
+import { todayInJapan } from '../../src/lib/today'
 import { readIngredients } from '../../src/lib/ingredients'
 import { type MarkRow, type StoredState, lineKey, planPortions, portionMarkId } from '../../src/lib/shopping'
 
@@ -11,7 +11,7 @@ const read = (file: string) => JSON.parse(readFileSync(`.cloudflare/migcheck/${f
 const before = read('before.json').tables
 const beforeRatings = read('before-ratings.json').tables
 const after = read('after.json').tables
-const today = todayInJapan()
+const today = todayInJapan(0)
 
 const byId = (rows: Row[], key = 'id') => new Map(rows.map((r) => [String(r[key]), r]))
 const omit = (row: Row, keys: string[]) => Object.fromEntries(Object.entries(row).filter(([k]) => !keys.includes(k)))
@@ -102,7 +102,8 @@ describe('買い物リストの移し替え(0010・0011)', () => {
   })
 
   test('ほかの表の行は変わらない', () => {
-    for (const table of ['households', 'members', 'dishes', 'cook_log_cooks', 'sessions', 'invites']) {
+    expect(after.households).toEqual(before.households!.map((h) => ({ ...h, day_start: 5 })))
+    for (const table of ['members', 'dishes', 'cook_log_cooks', 'sessions', 'invites']) {
       expect(after[table], table).toEqual(before[table])
     }
     expect(after.cook_logs!.map((l) => omit(l, ['meal_id']))).toEqual(before.cook_logs)

@@ -1,6 +1,6 @@
 import { useParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal } from 'solid-js'
-import { agoLabel, formatDay, todayInJapan } from '~/lib/dates'
+import { agoLabel, formatDay } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import { amountLabel } from '~/lib/ingredients'
 import { photoUrl } from '~/lib/photos'
@@ -17,11 +17,12 @@ import { PickDaySheet } from '../components/PickDaySheet'
 import { MyReactionSheet } from '../components/ReactionSheet'
 import { CookCount, TagChip } from '../components/Tags'
 import type { LogEntry } from '~/worker/queries'
+import { houseToday } from '../house-today'
 
 export function DishPage() {
   const params = useParams<{ id: string }>()
   const data = createMemo(() => getDish(params.id))
-  const today = todayInJapan()
+  const today = houseToday()
   const dish = () => data().dish
   const tags = createMemo(() => getTags())
   const me = createMemo(() => getMe())

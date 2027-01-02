@@ -1,9 +1,9 @@
 import { and, eq, gte, isNull, lte, or } from 'drizzle-orm'
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
 import { dishes, mealPlans } from '~/db/schema'
-import { addDays, isIsoDate, todayInJapan } from '~/lib/dates'
+import { addDays, isIsoDate } from '~/lib/dates'
 import {
   type OutcomeRequest,
   type PlanPatch,
@@ -24,11 +24,11 @@ import {
   listPlans,
   listTags,
 } from '../queries'
-import { type AppEnv, fail, jsonBody, requireSession } from '../session'
+import { type AppEnv, fail, houseToday, jsonBody, requireSession } from '../session'
 
 const NOT_FOUND = '予定が見つかりません'
 
-const dateQuery = validator('query', (query) => ({ date: isIsoDate(query.date) ? query.date : todayInJapan() }))
+const dateQuery = validator('query', (query, c: Context<AppEnv>) => ({ date: isIsoDate(query.date) ? query.date : houseToday(c) }))
 
 export const planRoutes = new Hono<AppEnv>()
   .use(requireSession)
@@ -37,7 +37,7 @@ export const planRoutes = new Hono<AppEnv>()
     const { householdId } = c.var.auth
     const db = getDb()
     const [dishRows, nearby, tagList] = await Promise.all([
-      listDishSummaries(db, householdId, todayInJapan()),
+      listDishSummaries(db, householdId, houseToday(c)),
       db
         .select({ dishId: mealPlans.dishId, plannedOn: mealPlans.plannedOn })
         .from(mealPlans)

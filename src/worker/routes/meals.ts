@@ -1,10 +1,10 @@
 import { and, eq, gte, inArray, isNull, lt } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
 import { cookLogCooks, cookLogs, dishes, logComments, logReactions, mealFinishes, mealPlans, meals, members } from '~/db/schema'
-import { addDays, isIsoDate, todayInJapan } from '~/lib/dates'
+import { addDays, isIsoDate } from '~/lib/dates'
 import { type Validation, parseDishName } from '~/lib/log-input'
 import { type ReactionInput, type ValidReaction, parseReaction, reactionTagIds } from '~/lib/reactions'
 import { type PlanFate, canFinishMeal, canStartMeal, coversPlans, mealsToAsk, mealsToFinish } from '~/lib/meals'
@@ -20,7 +20,7 @@ import {
   ownsReactionTags,
 } from '../queries'
 import { cookForMeal } from '../chef'
-import { type AppEnv, fail, jsonBody, requireSession } from '../session'
+import { type AppEnv, fail, houseToday, jsonBody, requireSession } from '../session'
 
 const NOT_FOUND = '食事が見つかりません'
 const CHANGED = '予定が変わりました。開き直してください'
@@ -98,7 +98,7 @@ function parseFinish(raw: unknown): Validation<ValidFinish> {
   return { ok: true, value: { items } }
 }
 
-const dateQuery = validator('query', (query) => ({ date: isIsoDate(query.date) ? query.date : todayInJapan() }))
+const dateQuery = validator('query', (query, c: Context<AppEnv>) => ({ date: isIsoDate(query.date) ? query.date : houseToday(c) }))
 
 type Db = ReturnType<typeof getDb>
 
@@ -174,7 +174,7 @@ export const mealRoutes = new Hono<AppEnv>()
     const input = c.req.valid('json')
     const { householdId, memberId } = c.var.auth
     const db = getDb()
-    const today = todayInJapan()
+    const today = houseToday(c)
     const [open, [existing], dishesOk, activeCooks] = await Promise.all([
       listPlans(db, householdId, and(eq(mealPlans.plannedOn, input.date), eq(mealPlans.meal, input.meal), isNull(mealPlans.outcome))),
       listMeals(db, householdId, and(eq(meals.eatenOn, input.date), eq(meals.meal, input.meal))),
@@ -292,6 +292,6 @@ export const mealRoutes = new Hono<AppEnv>()
         ]
       }),
     ])
-    const chef = await cookForMeal(db, householdId, id, todayInJapan(), Math.random)
+    const chef = await cookForMeal(db, householdId, id, houseToday(c), Math.random)
     return c.json({ ok: true as const, chef }, 200)
   })

@@ -15,8 +15,9 @@ import {
 } from '~/lib/auth'
 import type { Validation } from '~/lib/log-input'
 import type { Permission } from '~/lib/members'
+import { todayInJapan } from '~/lib/today'
 
-export type Auth = { sessionId: string; householdId: string; memberId: string; ownerId: string | null }
+export type Auth = { sessionId: string; householdId: string; memberId: string; ownerId: string | null; dayStart: number }
 
 export type AppEnv = { Variables: { auth: Auth } }
 
@@ -38,6 +39,7 @@ export async function readSession(c: Context): Promise<Auth | null> {
       householdId: sessions.householdId,
       memberId: sessions.memberId,
       ownerId: households.ownerMemberId,
+      dayStart: households.dayStart,
       lastUsedAt: sessions.lastUsedAt,
     })
     .from(sessions)
@@ -49,8 +51,11 @@ export async function readSession(c: Context): Promise<Auth | null> {
     await db.update(sessions).set({ lastUsedAt: now }).where(eq(sessions.id, row.sessionId))
     setSessionCookie(c, token)
   }
-  return { sessionId: row.sessionId, householdId: row.householdId, memberId: row.memberId, ownerId: row.ownerId }
+  const { lastUsedAt: _, ...auth } = row
+  return auth
 }
+
+export const houseToday = (c: Context<AppEnv>) => todayInJapan(c.var.auth.dayStart)
 
 export const UNAUTHORIZED = '招待リンクから開いてください'
 

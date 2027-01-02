@@ -12,6 +12,7 @@ import type { Hidden, Mood, Outcome, Stage, Temper, Way } from '../lib/chef.ts'
 import type { Sight } from '../lib/chef-scenes.ts'
 import type { MealSlot } from '../lib/meal-slots.ts'
 import type { TagKey, TagKind } from '../lib/tags.ts'
+import { DEFAULT_DAY_START } from '../lib/today.ts'
 
 const createdAt = () =>
   integer('created_at')
@@ -22,6 +23,7 @@ export const households = sqliteTable('households', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   ownerMemberId: text('owner_member_id'),
+  dayStart: integer('day_start').notNull().default(DEFAULT_DAY_START),
   createdAt: createdAt(),
 })
 

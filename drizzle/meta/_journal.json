@@ -169,6 +169,13 @@
       "when": 1798642674575,
       "tag": "0023_invite_member",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798880731264,
+      "tag": "0024_day_start",
+      "breakpoints": true
     }
   ]
 }

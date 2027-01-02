@@ -1,9 +1,10 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
-import { agoLabel, todayInJapan } from '~/lib/dates'
+import { agoLabel } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import { type Ingredient, amountLabel } from '~/lib/ingredients'
 import { IMPRESSIONS_SHOWN, impressionLogs, scaleIngredients, visibleImpressions } from '~/lib/recipe'
 import { photoUrl } from '~/lib/photos'
+import { houseToday } from '../house-today'
 import { getDish, getMe, getTags } from '../api'
 import { Boundary } from './Boundary'
 import { Icon } from './Icon'
@@ -82,7 +83,7 @@ function Recipe(props: { dishId: string; servings: number }) {
             <For keyed={(l) => l.id} each={visibleImpressions(impressions(), expanded())}>
               {(log) => (
                 <li class="px-3 py-2" data-impression={log().cookedOn}>
-                  <p class="text-xs font-black text-ink/60">{agoLabel(log().cookedOn, todayInJapan())}</p>
+                  <p class="text-xs font-black text-ink/60">{agoLabel(log().cookedOn, houseToday())}</p>
                   <LogReactions log={log()} members={me().members} tags={tags().tags} />
                 </li>
               )}

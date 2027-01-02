@@ -1,11 +1,12 @@
 import { revalidate } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { Show, createSignal } from 'solid-js'
-import { formatDay, localToday } from '~/lib/dates'
+import { formatDay } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import { MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
 import { skipKind } from '~/lib/plans'
 import type { PlanEntry } from '~/worker/queries'
+import { houseToday } from '../house-today'
 import { client, errorMessage, send, showNotice } from '../api'
 import { vtName, waitFor, withViewTransition } from '../motion'
 import { Button } from './Button'
@@ -122,7 +123,7 @@ export function PlanRow(props: { plan: PlanEntry; showDate: string; past?: boole
 }
 
 function NotMadeSheet(props: { plan: PlanEntry; onClose: () => void }) {
-  const today = localToday()
+  const today = houseToday()
   const [date, setDate] = createSignal(() => firstMoveDay(props.plan.plannedOn, today))
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string | null>(null)

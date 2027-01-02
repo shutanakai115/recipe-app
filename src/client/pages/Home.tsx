@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal } from 'solid-js'
 import { type CalendarView, monthOf, parseHomeSearch, shiftMonth } from '~/lib/calendar'
-import { addDays, agoLabel, formatDay, localToday } from '~/lib/dates'
+import { addDays, agoLabel, formatDay } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
 import { MEAL_SLOTS, MEAL_SLOT_NAMES, type MealSlot } from '~/lib/meal-slots'
@@ -9,6 +9,7 @@ import type { Tag } from '~/lib/tags'
 import { canStartCooking } from '~/lib/cooking'
 import { finishProgress, mealStatus, sameMeal } from '~/lib/meals'
 import type { LogEntry, MealEntry, Member, PlanEntry } from '~/worker/queries'
+import { houseToday } from '../house-today'
 import { client, errorMessage, getDays, getMe, getMealsToAsk, getTags, lastAnswer, send, showNotice } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { Button } from '../components/Button'
@@ -38,7 +39,7 @@ const dayTitle = (day: string, today: string) => {
 
 export function HomePage() {
   const [params, setParams] = useSearchParams()
-  const today = localToday()
+  const today = houseToday()
   const search = createMemo(() => parseHomeSearch({ day: params.day, view: params.view }, today))
   const day = () => search().day
   const view = () => search().view

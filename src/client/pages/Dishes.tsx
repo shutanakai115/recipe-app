@@ -1,11 +1,12 @@
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { For, Show, createMemo, createSignal, flush, onSettled } from 'solid-js'
-import { daysAgoText, daysBetween, formatDay, todayInJapan } from '~/lib/dates'
+import { daysAgoText, daysBetween, formatDay } from '~/lib/dates'
 import { DEFAULT_SORT, type DishesSearch, type SortKey, parseDishesSearch, rankDishes, tagIdsOf } from '~/lib/dishes'
 import { offersBulkImport } from '~/lib/muse-import'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, searchWords } from '~/lib/search'
 import type { DishSummary } from '~/worker/queries'
+import { houseToday } from '../house-today'
 import { getDish, getDishes, getMe, getTags } from '../api'
 import { Boundary, Title } from '../components/Boundary'
 import { BulkImportLink } from '../components/BulkImportLink'
@@ -85,7 +86,7 @@ export function DishesPage() {
   const [sorting, setSorting] = createSignal(false)
   const [planFor, setPlanFor] = createSignal<{ name: string; id: string } | null>(null)
   const navigate = useNavigate()
-  const today = todayInJapan()
+  const today = houseToday()
   let timer: ReturnType<typeof setTimeout> | undefined
 
   onSettled(() => () => clearTimeout(timer))

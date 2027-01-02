@@ -2,9 +2,10 @@ import type { JSX } from '@solidjs/web'
 import { For, Show, createSignal, flush, onSettled, untrack } from 'solid-js'
 import { STAGE_NAME, TEMPER_NAME, formLine, formName, openingPage } from '~/lib/chef-page'
 import { spriteOf } from '~/lib/chef-show'
-import { daysAgoText, formatDay, localToday } from '~/lib/dates'
+import { daysAgoText, formatDay } from '~/lib/dates'
 import { photoUrl } from '~/lib/photos'
 import type { ChefPageView } from '~/worker/chef'
+import { houseToday } from '../house-today'
 import { call, client, errorMessage } from '../api'
 import { Sheet } from '../components/Sheet'
 import { IDLE_A, frameSrc } from './sprites'
@@ -93,7 +94,7 @@ function ChefPageCard(props: { page: ChefPageView }) {
           when={here}
           fallback={<Row term="いっしょにいた">{`${formatDay(page.bornOn)}〜${formatDay(page.leftOn!)}`}</Row>}
         >
-          <Row term="生まれた日">{`${formatDay(page.bornOn)}(${daysAgoText(page.bornOn, localToday())})`}</Row>
+          <Row term="生まれた日">{`${formatDay(page.bornOn)}(${daysAgoText(page.bornOn, houseToday())})`}</Row>
         </Show>
         <Row term="料理した日">{`${page.cookDays}日`}</Row>
         <Show when={here && page.temper}>{(temper) => <Row term="気質">{TEMPER_NAME[temper()]}</Row>}</Show>

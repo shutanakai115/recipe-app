@@ -6,6 +6,7 @@ import { createSignal } from 'solid-js'
 import type { DishesSearch } from '~/lib/dishes'
 import { ReadLimitError } from '~/lib/read-quota'
 import type { AppType } from '~/worker'
+import { rememberDayStart } from './house-today'
 import { forgetMarks } from './sync'
 
 export const client = hc<AppType>('/')
@@ -99,7 +100,11 @@ export function lastAnswer<A extends unknown[], T>(
   return answers.has(key) ? { loadingValue: answers.get(key) as T } : undefined
 }
 
-export const getMe = remembered(() => call(client.api.me.$get()), 'me')
+export const getMe = remembered(async () => {
+  const me = await call(client.api.me.$get())
+  rememberDayStart(me.household.dayStart)
+  return me
+}, 'me')
 
 export const getDishes = query(
   (search: DishesSearch) => call(client.api.dishes.$get({ query: search })),

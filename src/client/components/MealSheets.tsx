@@ -2,13 +2,14 @@ import { revalidate, useLocation } from '@solidjs/router'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 import { cookingForm } from '~/lib/chef-scenes'
 import { spriteOf } from '~/lib/chef-show'
-import { formatDay, localToday } from '~/lib/dates'
+import { formatDay } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import type { MealSlot } from '~/lib/meal-slots'
 import type { PlanFate } from '~/lib/meals'
 import { type ReactionChoice, splitReaction } from '~/lib/reactions'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
 import type { LogEntry, PlanEntry } from '~/worker/queries'
+import { houseToday } from '../house-today'
 import { client, errorMessage, getChef, getChoices, getMe, getMeal, getTags, send, showNotice } from '../api'
 import { forgetCooking } from '../cooking-log'
 import { pullToRoom } from '../room/motion'
@@ -235,7 +236,7 @@ function StartMealForm(props: {
   plans: PlanEntry[]
   onClose: () => void
 }) {
-  const today = localToday()
+  const today = houseToday()
   const me = createMemo(() => getMe())
   const activeMembers = createMemo(() => me().members.filter((m) => !m.archived))
   const [unchecked, setUnchecked] = createSignal<Record<string, Unchecked>>({})
