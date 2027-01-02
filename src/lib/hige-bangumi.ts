@@ -16,13 +16,12 @@ export type Broadcast = {
 
 export type Viewing = { dial: number; at: number }
 export type Step = 1 | -1
-export type Touch = { kind: 'channel'; by: Step } | { kind: 'scene'; by: Step } | { kind: 'rest' }
+export type Touch = { kind: 'channel'; by: Step } | { kind: 'scene'; by: Step }
 
 export const PROGRAM_NAME = 'ハロー！ひげキッチン'
 export const CHANNEL_COUNT = 8
 export const FPS = 24
 export const TITLE_SECONDS = 2
-export const HOLD_MS = 400
 export const SWITCHED_ON: Viewing = { dial: 0, at: 0 }
 
 const HELLO = 'みなさん、こんにちは。'
@@ -202,10 +201,7 @@ export const knobAngle = (viewing: Viewing) =>
 
 const SWIPE_AT = 40
 
-export type Press = { from: number; to: number; heldMs: number }
-
-export function readTouch({ from, to, heldMs }: Press, screen: { left: number; width: number }): Touch {
-  if (heldMs >= HOLD_MS) return { kind: 'rest' }
+export function readTouch({ from, to }: { from: number; to: number }, screen: { left: number; width: number }): Touch {
   const moved = to - from
   if (moved < -SWIPE_AT) return { kind: 'channel', by: 1 }
   if (moved > SWIPE_AT) return { kind: 'channel', by: -1 }

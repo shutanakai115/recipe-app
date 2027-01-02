@@ -136,18 +136,6 @@ body {
   background: #d9a08c;
 }
 
-@utility fast-mark {
-  position: absolute;
-  top: max(calc(64 * var(--drop)), calc(env(safe-area-inset-top) + 8px));
-  left: calc(20 * var(--type));
-  border-radius: 999px;
-  background: rgb(22 17 13 / 0.75);
-  padding: 0.15em 0.7em;
-  color: var(--color-highlight);
-  font-size: calc(14 * var(--type));
-  pointer-events: none;
-}
-
 @utility sound-button {
   position: absolute;
   top: max(calc(104 * var(--drop)), calc(env(safe-area-inset-top) + 40px));

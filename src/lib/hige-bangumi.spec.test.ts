@@ -112,7 +112,7 @@ describe('振る舞い(B)', () => {
 
   test('B-010: 左へ40pxより大きく払うと次のチャンネル、右へ払うと前のチャンネル', () => {
     const screen = { left: 10, width: 300 }
-    const swipe = (to: number) => readTouch({ from: 200, to, heldMs: 399 }, screen)
+    const swipe = (to: number) => readTouch({ from: 200, to }, screen)
     expect(swipe(159)).toEqual({ kind: 'channel', by: 1 })
     expect(swipe(241)).toEqual({ kind: 'channel', by: -1 })
     expect(swipe(160)).toMatchObject({ kind: 'scene' })
@@ -121,40 +121,34 @@ describe('振る舞い(B)', () => {
 
   test('B-011: 画面の右半分を押すと次の場面、左半分を押すと前の場面', () => {
     const screen = { left: 10, width: 300 }
-    expect(readTouch({ from: 161, to: 161, heldMs: 0 }, screen)).toEqual({ kind: 'scene', by: 1 })
-    expect(readTouch({ from: 160, to: 160, heldMs: 0 }, screen)).toEqual({ kind: 'scene', by: -1 })
+    expect(readTouch({ from: 161, to: 161 }, screen)).toEqual({ kind: 'scene', by: 1 })
+    expect(readTouch({ from: 160, to: 160 }, screen)).toEqual({ kind: 'scene', by: -1 })
   })
 
-  test('B-012: 0.4秒以上押していたときは、指を離しても場面もチャンネルも動かない', () => {
-    const screen = { left: 10, width: 300 }
-    expect(readTouch({ from: 161, to: 161, heldMs: 400 }, screen)).toEqual({ kind: 'rest' })
-    expect(readTouch({ from: 200, to: 100, heldMs: 400 }, screen)).toEqual({ kind: 'rest' })
-  })
-
-  test('B-013: つまみの目盛りは1が左端、8が右端で、1つごとに34度', () => {
+  test('B-012: つまみの目盛りは1が左端、8が右端で、1つごとに34度', () => {
     expect(knobAngle(SWITCHED_ON)).toBe(-119)
     expect(knobAngle(tuneTo(2))).toBe(-85)
     expect(knobAngle(tuneTo(8))).toBe(119)
   })
 
-  test('B-014: 番組名は2秒で消え、今日の材料に替わる', () => {
+  test('B-013: 番組名は2秒で消え、今日の材料に替わる', () => {
     expect(at(1, 1.99)).toMatchObject({ title: true, caption: null })
     expect(at(1, 2)).toMatchObject({ title: false, caption: { tab: '今日の材料', lines: ['牛'] } })
     expect(at(1, 5.1)).toMatchObject({ index: 1, title: false, caption: { tab: '作り方', lines: ['砂糖を入れる'] } })
   })
 
-  test('B-015: 字幕は、先生が話している間だけ出る', () => {
+  test('B-014: 字幕は、先生が話している間だけ出る', () => {
     expect([3.87, 3.88, 4.94, 4.95].map((seconds) => at(3, seconds).subtitle)).toEqual([null, 'いたっ！', 'いたっ！', null])
     expect(at(3, 5.35).subtitle).toBe('塩を入れます！')
     const quiet = broadcasts().flatMap((b) => b.scenes.filter((scene) => ['static', 'letter', 'closing'].includes(scene.kind)))
     expect(quiet.map((scene) => scene.subtitles)).toEqual(quiet.map(() => []))
   })
 
-  test('B-016: 番組の長さは、第58回が約32秒、再放送が約28秒', () => {
+  test('B-015: 番組の長さは、第58回が約32秒、再放送が約28秒', () => {
     expect([1, 3, 5, 8].map((c) => Math.round(secondsOf(c)))).toEqual([32, 28, 28, 28])
   })
 
-  test('B-017: 場面を飛ばすと、その場面の頭のコマに着く', () => {
+  test('B-016: 場面を飛ばすと、その場面の頭のコマに着く', () => {
     const next = stepScene(SWITCHED_ON, 1)
     expect(Math.floor(next.at * FPS)).toBe(120)
     expect(Math.floor(stepScene(next, 1).at * FPS)).toBe(230)

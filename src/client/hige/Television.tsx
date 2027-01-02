@@ -1,6 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 import {
-  HOLD_MS,
   SWITCHED_ON,
   type Step,
   broadcastOf,
@@ -30,7 +29,6 @@ export function Television(props: { playing: boolean }) {
   const [paused, setPaused] = createSignal(false)
   const [visible, setVisible] = createSignal(!document.hidden)
   const [inView, setInView] = createSignal(true)
-  const [held, setHeld] = createSignal(false)
   let picture!: HTMLDivElement
 
   const episode = createMemo(() => broadcastOf(viewing())?.episode ?? null)
@@ -38,7 +36,6 @@ export function Television(props: { playing: boolean }) {
   const projector = createProjector({
     episode,
     rolling,
-    fast: held,
     onFrame: (at) => setViewing((now) => playedTo(now, at)),
   })
 
@@ -81,25 +78,14 @@ export function Television(props: { playing: boolean }) {
     projector.seek(next.at)
   }
 
-  let press: { from: number; at: number } | null = null
-  let holding: ReturnType<typeof setTimeout> | undefined
-  const letGo = () => {
-    const ended = press
-    press = null
-    clearTimeout(holding)
-    setHeld(false)
-    return ended
-  }
+  let pressedAt: number | null = null
 
   const release = (e: PointerEvent & { currentTarget: HTMLElement }) => {
-    const ended = letGo()
-    if (!ended) return
-    const touch = readTouch(
-      { from: ended.from, to: e.clientX, heldMs: e.timeStamp - ended.at },
-      e.currentTarget.getBoundingClientRect(),
-    )
+    if (pressedAt === null) return
+    const touch = readTouch({ from: pressedAt, to: e.clientX }, e.currentTarget.getBoundingClientRect())
+    pressedAt = null
     if (touch.kind === 'channel') turn(touch.by)
-    else if (touch.kind === 'scene' && !projector.hushed()) step(touch.by)
+    else if (!projector.hushed()) step(touch.by)
   }
 
   return (
@@ -146,18 +132,14 @@ export function Television(props: { playing: boolean }) {
           class="absolute inset-0 touch-none [-webkit-touch-callout:none]"
           onPointerDown={(e) => {
             if (!e.isPrimary) return
-            press = { from: e.clientX, at: e.timeStamp }
+            pressedAt = e.clientX
             e.currentTarget.setPointerCapture(e.pointerId)
-            holding = setTimeout(() => setHeld(true), HOLD_MS)
           }}
           onPointerUp={release}
-          onPointerCancel={letGo}
+          onPointerCancel={() => (pressedAt = null)}
           onClick={projector.soundOn}
           onContextMenu={(e) => e.preventDefault()}
         />
-        <Show when={held() && rolling() && projector.reel() === 'ready'}>
-          <p class="fast-mark">2倍速</p>
-        </Show>
         <Show when={projector.hushed() && episode() !== null && projector.reel() !== 'failed'}>
           <button type="button" class="sound-button" onClick={projector.soundOn}>
             <MutedIcon />

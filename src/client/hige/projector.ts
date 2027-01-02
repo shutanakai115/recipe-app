@@ -6,7 +6,6 @@ type Reel = 'loading' | 'ready' | 'failed'
 type Show = {
   episode: () => number | null
   rolling: () => boolean
-  fast: () => boolean
   onFrame: (at: number) => void
 }
 
@@ -83,10 +82,6 @@ export function createProjector(show: Show) {
   createEffect(show.rolling, (rolling) => {
     if (rolling) start()
     else stop()
-  })
-
-  createEffect(show.fast, (fast) => {
-    video.playbackRate = fast ? 2 : 1
   })
 
   onSettled(() => {
