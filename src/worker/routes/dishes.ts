@@ -3,14 +3,13 @@ import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { type Db, getDb } from '~/db/client'
 import { cookLogs, dishTags, dishes, mealPlans } from '~/db/schema'
-import { todayInJapan } from '~/lib/dates'
 import { type DishInput, type DishRequest, parseDishInput, parseDishesSearch } from '~/lib/dishes'
 import { ingredientCatalog } from '~/lib/ingredient-catalog'
 import { readIngredients } from '~/lib/ingredients'
 import { chunk, notYetSaved, parseDishImport } from '~/lib/muse-import'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
 import { dishStats, listDishSummaries, listLogs, listPlans, ownsTags } from '../queries'
-import { type AppEnv, fail, jsonBody, requireSession } from '../session'
+import { type AppEnv, fail, houseToday, jsonBody, requireSession } from '../session'
 
 const cookedBy = (memberId: string) =>
   sql`exists (select 1 from cook_log_cooks c join cook_logs l on l.id = c.log_id where l.dish_id = dishes.id and c.member_id = ${memberId})`
@@ -76,7 +75,7 @@ export const dishRoutes = new Hono<AppEnv>()
       const { cook } = c.req.valid('query')
       const { householdId } = c.var.auth
       const db = getDb()
-      const dishList = await listDishSummaries(db, householdId, todayInJapan(), cook ? cookedBy(cook) : undefined)
+      const dishList = await listDishSummaries(db, householdId, houseToday(c), cook ? cookedBy(cook) : undefined)
       return c.json({ dishes: dishList }, 200)
     },
   )
@@ -127,7 +126,7 @@ export const dishRoutes = new Hono<AppEnv>()
     const db = getDb()
     const [dish, [summary], logs, plans] = await Promise.all([
       findDish(householdId, id),
-      listDishSummaries(db, householdId, todayInJapan(), eq(dishes.id, id)),
+      listDishSummaries(db, householdId, houseToday(c), eq(dishes.id, id)),
       listLogs(db, householdId, eq(cookLogs.dishId, id)),
       listPlans(db, householdId, and(eq(mealPlans.dishId, id), isNull(mealPlans.outcome))),
     ])

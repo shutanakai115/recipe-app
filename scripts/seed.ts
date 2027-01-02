@@ -9,6 +9,8 @@ import {
 } from '../src/lib/photos.ts'
 import type { MealSlot } from '../src/lib/meal-slots.ts'
 import { DEFAULT_TAGS, TAG_KINDS, type TagKind } from '../src/lib/tags.ts'
+import { addDays } from '../src/lib/dates.ts'
+import { DEFAULT_DAY_START, localToday } from '../src/lib/today.ts'
 import { inviteSql, q } from './create-household.ts'
 import { d1Exec, r2Put, targetFromArgs } from './cf.ts'
 import { solidJpeg } from './solid-jpeg.ts'
@@ -167,10 +169,7 @@ const seedDishes: SeedDish[] = [
 ]
 
 function daysAgo(days: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - days)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return addDays(localToday(DEFAULT_DAY_START), -days)
 }
 
 function cooksOf(logNumber: number): string[] {

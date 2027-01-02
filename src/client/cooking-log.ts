@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js'
 import { type CookingLog, cookingKey, forgetMeal, keepDay, readCookingLog } from '~/lib/cooking'
-import { localToday } from '~/lib/dates'
 import type { MealSlot } from '~/lib/meal-slots'
+import { houseToday } from './house-today'
 
 const STORAGE_KEY = 'jisui-cooking'
 
@@ -18,7 +18,7 @@ const [cookingLog, setCookingLog] = createSignal<CookingLog>(log)
 export { cookingLog }
 
 export function changeCookingLog(change: (log: CookingLog) => CookingLog) {
-  log = keepDay(change(log), localToday())
+  log = keepDay(change(log), houseToday())
   setCookingLog(log)
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(log))

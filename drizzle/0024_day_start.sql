@@ -1,0 +1,1 @@
+ALTER TABLE `households` ADD `day_start` integer DEFAULT 5 NOT NULL;

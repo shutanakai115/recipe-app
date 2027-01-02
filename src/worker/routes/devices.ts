@@ -13,7 +13,12 @@ export const meRoutes = new Hono<AppEnv>().use(requireSession).get('/', async (c
   const db = getDb()
   const [[household], memberList] = await Promise.all([
     db
-      .select({ id: households.id, name: households.name, ownerMemberId: households.ownerMemberId })
+      .select({
+        id: households.id,
+        name: households.name,
+        ownerMemberId: households.ownerMemberId,
+        dayStart: households.dayStart,
+      })
       .from(households)
       .where(eq(households.id, householdId)),
     listMembers(db, householdId),

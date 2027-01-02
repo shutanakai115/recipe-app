@@ -6,6 +6,7 @@ import {
   clearOfflineCaches,
   client,
   errorMessage,
+  getMe,
   send,
   setSignedOut,
 } from '../api'
@@ -44,6 +45,7 @@ export function JoinFlow(props: {
         { revalidate: false },
       )
       await clearOfflineCaches()
+      await getMe().catch(() => undefined)
       setSignedOut(false)
       navigate('/', { replace: true })
     } catch (e) {

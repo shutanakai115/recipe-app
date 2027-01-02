@@ -6,6 +6,7 @@
 
 - `settings-name`: 「あなた: <名前>… 名前を直す」。
 - `settings-members`: メンバーの一覧と「n/8人」。持ち主以外に「外す」。外したメンバーは「外したメンバー」の「戻す」で戻す。
+- `settings-day-start`: combobox「1日の始まり」(0時〜6時、初めは5時)。選ぶとその場で保存し、「1日の始まりをN時にしました」が出る。アプリ全体の「今日」がこの時刻に切り替わる。
 - `settings-tags`: region「タグ」。品目・反応の見出しごとに、タグと「N件」。「消す」は自分で足したタグにだけ出る(seed 直後は無い)。並べ替えと足すことは、ここではできない(足すのは料理の登録・編集の「<品目>のタグを足す」)。
 - `settings-invite`: 「招待リンクとコードを作る」。
 - `settings-logout`: 「この端末からログアウト」と、折りたたみ「ログイン中の端末」の「ログアウトさせる」。
@@ -19,6 +20,7 @@
 Preconditions: seed 直後に「わたし」(持ち主)で入っている。メンバーは わたし(持ち主)・パートナー・ゲストで「3/8人」。「外す」「戻す」「ログアウトさせる」は持ち主にだけ出る。
 
 - **メンバー**: `const row = (t) => screen.getByRole('listitem').filter({ hasText: t })`。`row('パートナー').getByRole('button', '外す')` が見え、`row('持ち主').getByRole('button', '外す')` は0件(`tests/members.e2e.ts` の B-003)。
+- **1日の始まり**: `screen.getByLabel('1日の始まり').selectOption('0時')`。夜中の見え方は `browser.clock.setFixedTime(...)` で端末の時計を動かして見る(サーバーの時計は動かない)。台本は `tests/day-start.e2e.ts`。D1 では `households.day_start`。
 - **タグ**: `screen.getByRole('region', 'タグ')` に見出し「品目」「反応」があり、行は `主菜 8件` の形。時間のタグは無い。
 - **招待**: `screen.getByRole('button', '招待リンクとコードを作る').tap()`。image「招待リンクの QR コード」、`http://127.0.0.1:<port>/join?t=` で始まるリンクのテキスト、コード、「<日時>まで、1回だけ使えます。」、ボタン「リンクをコピー」「コードをコピー」「閉じる」が出る。D1 の `invites` に行が1つ増える。2026-12-16 に通しで確かめた。
 - **証拠**: 前と後のスクショと、`members`・`invites` の行。

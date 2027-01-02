@@ -1,11 +1,11 @@
 import { useLocation, useNavigate } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { Errored, Loading, Show, createMemo } from 'solid-js'
-import { localToday } from '~/lib/dates'
 import { dishLabel } from '~/lib/dishes'
 import { MEAL_SLOT_NAMES } from '~/lib/meal-slots'
 import { placeDay } from '~/lib/place-day'
 import { shoppingRows } from '~/lib/shopping'
+import { houseToday } from '../house-today'
 import { getShopping, showDone } from '../api'
 import { shoppingRange } from '../shopping-range'
 import { closePlacing, panRoom, pickFromRoom, placing, visitCounter } from '../room/motion'
@@ -22,7 +22,7 @@ const ROOM_TABS = ['/', '/dishes', '/shopping', '/settings'] as const satisfies 
 export const roomTabOf = (pathname: string) => ROOM_TABS.find((tab) => matches(pathname, tab))
 
 export const dayToPlace = (location: { pathname: string; search: string }) =>
-  placeDay(location.pathname, Object.fromEntries(new URLSearchParams(location.search)), localToday())
+  placeDay(location.pathname, Object.fromEntries(new URLSearchParams(location.search)), houseToday())
 
 function ShoppingCount(props: { data: () => Awaited<ReturnType<typeof getShopping>> }) {
   const left = () => shoppingRows(props.data(), pendingMarks(), shoppingRange()).filter((r) => r.state === 'need').length
@@ -124,7 +124,7 @@ export function TabBar() {
             onClose={closePlacing}
             onPlaced={(placed) =>
               showDone(
-                `「${dishLabel(placed.name)}」を${shortDay(placed.date, localToday())}の${MEAL_SLOT_NAMES[placed.meal]}に追加しました`,
+                `「${dishLabel(placed.name)}」を${shortDay(placed.date, houseToday())}の${MEAL_SLOT_NAMES[placed.meal]}に追加しました`,
               )
             }
           />

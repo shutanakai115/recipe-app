@@ -5,6 +5,7 @@ import { chefRoutes, openRoutes } from './routes/chef'
 import { dishRoutes } from './routes/dishes'
 import { higeRoutes } from './routes/hige'
 import { inviteRoutes, meRoutes, sessionRoutes } from './routes/devices'
+import { householdRoutes } from './routes/household'
 import { joinRoutes } from './routes/join'
 import { dayRoutes, logRoutes } from './routes/logs'
 import { mealRoutes } from './routes/meals'
@@ -24,6 +25,7 @@ const app = new Hono()
   .route('/api/sessions', sessionRoutes)
   .route('/api/invites', inviteRoutes)
   .route('/api/members', memberRoutes)
+  .route('/api/household', householdRoutes)
   .route('/api/dishes', dishRoutes)
   .route('/api/days', dayRoutes)
   .route('/api/logs', logRoutes)

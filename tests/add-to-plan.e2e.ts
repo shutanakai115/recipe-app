@@ -1,11 +1,9 @@
 import { test } from '@e2e-dev/web'
 import { expect } from 'e2e'
+import { addDays } from '../src/lib/dates'
+import { DEFAULT_DAY_START, localToday } from '../src/lib/today'
 
-const isoDay = (offset: number) => {
-  const d = new Date()
-  d.setDate(d.getDate() + offset)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+const isoDay = (offset: number) => addDays(localToday(DEFAULT_DAY_START), offset)
 const shortDay = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number)
   const week = '日月火水木金土'[new Date(y!, m! - 1, d!).getDay()]

@@ -1,10 +1,11 @@
 import { For, Show, createMemo, createSignal, flush, untrack } from 'solid-js'
-import { addDays, daysAgoText, formatDay, localToday } from '~/lib/dates'
+import { addDays, daysAgoText, formatDay } from '~/lib/dates'
 import { DEFAULT_SORT, type SortKey, rankDishes } from '~/lib/dishes'
 import { photoUrl } from '~/lib/photos'
 import { filterDishes, foldKana, searchWords } from '~/lib/search'
 import { DEFAULT_MEAL_SLOT, type MealSlot } from '~/lib/meal-slots'
 import type { DishSummary } from '~/worker/queries'
+import { houseToday } from '../house-today'
 import { client, errorMessage, getChoices, send } from '../api'
 import { EASE_OUT, animate } from '../motion'
 import { Boundary } from './Boundary'
@@ -52,7 +53,7 @@ export const shortDay = (day: string, today: string) =>
   day === today ? '今日' : day === addDays(today, 1) ? '明日' : formatDay(day)
 
 function DayPicker(props: { value: string; onChange: (day: string) => void }) {
-  const today = localToday()
+  const today = houseToday()
   const first = untrack(() => props.value)
   const quick = Array.from({ length: QUICK_DAYS }, (_, i) => addDays(today, i))
   const days = quick.includes(first) ? quick : [first, ...quick]
@@ -92,7 +93,7 @@ function DayPicker(props: { value: string; onChange: (day: string) => void }) {
 function PlaceDish(props: { date: string; pickDay: boolean; onDone: (placed: Placed) => void }) {
   const [date, setDate] = createSignal(untrack(() => props.date))
   const data = createMemo(() => getChoices(date()))
-  const today = localToday()
+  const today = houseToday()
   const [query, setQuery] = createSignal('')
   const [tagIds, setTagIds] = createSignal<string[]>([])
   const [sort, setSort] = createSignal<SortKey>(DEFAULT_SORT)

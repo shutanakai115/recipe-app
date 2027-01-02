@@ -1,19 +1,18 @@
 import { and, eq, gte, isNull, lt } from 'drizzle-orm'
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { getDb } from '~/db/client'
 import { cookLogs, logComments, logReactions, mealPlans, meals } from '~/db/schema'
 import { isMonth, monthOf, monthRange } from '~/lib/calendar'
-import { todayInJapan } from '~/lib/dates'
 import { type ReactionInput, type ValidReaction, parseReaction, reactionTagIds } from '~/lib/reactions'
 import { deletePhotoObjects, photoForm, putPhoto } from '../photos'
 import { deleteEmptyMeals, listLogs, listMeals, listPlans, logInHousehold, ownsReactionTags } from '../queries'
-import { type AppEnv, fail, jsonBody, requireSession } from '../session'
+import { type AppEnv, fail, houseToday, jsonBody, requireSession } from '../session'
 
 export const dayRoutes = new Hono<AppEnv>().use(requireSession).get(
     '/',
-    validator('query', (query) => ({
-      month: isMonth(query.month) ? query.month : monthOf(todayInJapan()),
+    validator('query', (query, c: Context<AppEnv>) => ({
+      month: isMonth(query.month) ? query.month : monthOf(houseToday(c)),
     })),
     async (c) => {
       const { month } = c.req.valid('query')

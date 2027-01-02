@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addDays, agoLabel, daysAgoText, formatDay, isIsoDate, todayInJapan } from './dates'
+import { addDays, agoLabel, daysAgoText, formatDay, isIsoDate } from './dates'
 
 test('isIsoDate は実在する日付だけ通す', () => {
   expect(isIsoDate('2026-12-14')).toBe(true)
@@ -29,8 +29,4 @@ test('daysAgoText は日数のまま', () => {
   expect(daysAgoText('2026-09-20', '2026-12-14')).toBe('85日前')
   expect(daysAgoText('2026-12-13', '2026-12-14')).toBe('昨日')
   expect(daysAgoText('2026-12-14', '2026-12-14')).toBe('今日')
-})
-
-test('todayInJapan は UTC の夜でも日本の日付', () => {
-  expect(todayInJapan(new Date('2026-12-14T16:30:00Z'))).toBe('2026-12-15')
 })
