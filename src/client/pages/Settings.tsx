@@ -272,7 +272,6 @@ function DayStartSection(props: { dayStart: number }) {
           disabled={busy()}
           value={String(props.dayStart)}
           onChange={(e) => void save(e.currentTarget)}
-          data-day-start
         >
           <For each={DAY_START_HOURS}>{(hour) => <option value={String(hour)}>{hour}時</option>}</For>
         </select>
