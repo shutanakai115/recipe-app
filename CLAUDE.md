@@ -36,6 +36,12 @@
 
 `src/client` を触る前に `.claude/rules/solid-2.md` を読む。該当するファイルを Read・Edit・Write すると自動で読み込まれるが、`sed` などのコマンドで書き換えるときは読み込まれない。
 
+`solid2-agent-kit` を上げたら、`node_modules/solid2-agent-kit/files/` の `skills/solid-2/` を `.claude/skills/solid-2/` に写し、`shared/rules-body.md` の変わったところを `.claude/rules/solid-2.md` に手で反映する。`solid2-kit init` と `sync` は、この `CLAUDE.md` に規則の全文を書き込むので使わない。
+
+## Cloudflare
+
+操作は `cf` で行う(`pnpm exec cf …`)。設定は `cloudflare.config.ts` だけにあり、`@cloudflare/vite-plugin` 2.x のビルドは wrangler ではデプロイできない。D1・Hono の注意は `.claude/rules/worker.md` にあり、`src/db`・`src/worker`・`drizzle` のファイルを Read・Edit・Write すると読み込まれる。
+
 ## コメント
 
 `pnpm lint` がコメントを落とす。通るのは `lint/allowed-comments.json` に載ったものだけ。そこへ足してよいのは、こちらで変えられない外の事実(ライブラリの公開されていない内部、SQLite・D1・ブラウザの振る舞い、Stryker の除外とその理由)を書いた英語の1行だけで、ほかはコードと名前で言う。
