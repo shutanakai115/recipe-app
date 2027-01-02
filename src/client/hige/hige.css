@@ -1,43 +1,303 @@
 @import '../../styles/app.css';
 
+@theme {
+  --color-tube: #16110d;
+  --color-lettering: #fff3cf;
+}
+
 html,
 body {
   height: 100%;
   overflow: hidden;
 }
 
-@utility hige-pop {
-  animation: hige-pop 0.4s ease-out;
+@utility tube {
+  container-type: size;
+
+  & > * {
+    --type: min(calc(100cqw / 390), calc(100cqh / 560));
+    --drop: calc(100cqh / 769);
+  }
 }
 
-@utility hige-pour {
-  animation: hige-pour 0.9s linear infinite;
+@utility tube-lettering {
+  position: absolute;
+  color: var(--color-lettering);
+  font-family: 'Zen Old Mincho', 'Hiragino Mincho ProN', serif;
+  font-weight: 900;
+  white-space: nowrap;
+  -webkit-text-stroke: calc(6 * var(--type)) #1d1512;
+  paint-order: stroke fill;
+  filter: blur(0.4px);
 }
 
-@utility hige-steam {
-  animation: hige-steam 1.6s linear infinite;
+@utility episode-label {
+  @apply tube-lettering;
+  top: max(calc(66 * var(--drop)), calc(env(safe-area-inset-top) + 8px));
+  right: calc(20 * var(--type));
+  font-size: calc(17 * var(--type));
+  letter-spacing: 0.05em;
 }
 
-@keyframes hige-pop {
-  from {
-    transform: translateY(16px);
+@utility program-logo {
+  @apply tube-lettering;
+  inset-inline: 0;
+  bottom: max(calc(112 * var(--drop)), calc(60 * var(--drop) + 46 * var(--type)));
+  text-align: center;
+  font: 700 calc(56 * var(--type)) / 1 'Kaisei Decol', 'Hiragino Mincho ProN', serif;
+  -webkit-text-stroke: calc(8 * var(--type)) #4a1a0f;
+  text-shadow:
+    2px 2px 0 #4a2417,
+    3px 3px 0 #4a2417,
+    0 0 5px rgb(0 0 0 / 0.4);
+}
+
+@utility program-logo-hello {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4em;
+  margin-bottom: 0.27em;
+  font-size: calc(30 * var(--type));
+  letter-spacing: 0.08em;
+
+  & svg {
+    width: 2.2em;
+    filter: drop-shadow(2px 2px 0 #4a2417);
+  }
+}
+
+@utility caption {
+  @apply tube-lettering;
+  inset-inline: 0;
+  bottom: max(calc(118 * var(--drop)), calc(60 * var(--drop) + 38 * var(--type)));
+  text-align: center;
+}
+
+@utility caption-tab {
+  font-size: calc(18 * var(--type));
+  line-height: 1.3;
+  letter-spacing: 0.2em;
+}
+
+@utility caption-line {
+  font-size: calc(36 * var(--type));
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+}
+
+@utility caption-line-small {
+  font-size: calc(28 * var(--type));
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+}
+
+@utility subtitle {
+  @apply tube-lettering;
+  inset-inline: 0;
+  bottom: calc(60 * var(--drop));
+  text-align: center;
+  font-size: calc(22 * var(--type));
+}
+
+@utility letter-card {
+  position: absolute;
+  top: max(calc(190 * var(--drop)), calc(104 * var(--drop) + 54px));
+  left: 50%;
+  width: calc(322 * var(--type));
+  padding-block: calc(54 * var(--type));
+  background: #f6ecc4;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.6);
+  color: #3a2a1e;
+  font: 900 calc(19 * var(--type)) / 2.2 'Zen Old Mincho', 'Hiragino Mincho ProN', serif;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-2deg);
+  filter: blur(0.4px);
+}
+
+@utility letter-tab {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(20 * var(--type));
+  color: #7a3a28;
+  font-size: calc(16 * var(--type));
+  line-height: 1.3;
+  letter-spacing: 0.15em;
+}
+
+@utility letter-stamp {
+  position: absolute;
+  right: calc(16 * var(--type));
+  bottom: calc(10 * var(--type));
+  width: calc(28 * var(--type));
+  height: calc(33 * var(--type));
+  border: calc(3 * var(--type)) double #a33b2c;
+  background: #d9a08c;
+}
+
+@utility fast-mark {
+  position: absolute;
+  top: max(calc(64 * var(--drop)), calc(env(safe-area-inset-top) + 8px));
+  left: calc(20 * var(--type));
+  border-radius: 999px;
+  background: rgb(22 17 13 / 0.75);
+  padding: 0.15em 0.7em;
+  color: var(--color-highlight);
+  font-size: calc(14 * var(--type));
+  pointer-events: none;
+}
+
+@utility sound-button {
+  position: absolute;
+  top: max(calc(104 * var(--drop)), calc(env(safe-area-inset-top) + 40px));
+  left: 50%;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  border: 2.5px solid var(--color-ink);
+  border-radius: 999px;
+  background: var(--color-highlight);
+  padding-inline: 18px 20px;
+  box-shadow: var(--shadow-hard-sm);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+@utility tube-glass {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 27.5% 14% at 19% 10%, rgb(255 255 255 / 0.06), transparent),
+    repeating-linear-gradient(0deg, rgb(20 10 5 / 0.2) 0, transparent 1.5px, rgb(20 10 5 / 0.2) 3px),
+    radial-gradient(
+      ellipse 70.7% 63.5% at 50% 50%,
+      transparent 35%,
+      rgb(20 10 5 / 0.04) 50%,
+      rgb(20 10 5 / 0.13) 71%,
+      rgb(20 10 5 / 0.24) 85%,
+      rgb(20 10 5 / 0.42) 100%
+    );
+}
+
+@utility tube-band {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 30%;
+  pointer-events: none;
+  background: linear-gradient(transparent, rgb(255 245 225 / 0.07), transparent);
+  transform: translateY(-100%);
+  animation: tube-band 6s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility tube-flicker {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgb(20 10 5);
+  opacity: 0;
+  animation: tube-flicker 0.48s steps(1) infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility film-scratch {
+  position: absolute;
+  inset-block: 0;
+  left: 22%;
+  width: 1px;
+  background: rgb(255 250 235 / 0.16);
+  opacity: 0;
+  animation: film-scratch 7s steps(1) infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility film-dust {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 31% 18%, rgb(230 225 215 / 0.8) 1.2px, transparent 1.8px),
+    radial-gradient(circle at 76% 63%, rgb(40 35 30 / 0.8) 1.4px, transparent 2px);
+  opacity: 0;
+  animation: film-dust 5s steps(1) infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes tube-band {
+  to {
+    transform: translateY(334%);
+  }
+}
+
+@keyframes tube-flicker {
+  25% {
+    opacity: 0.03;
+  }
+  50% {
+    opacity: 0.01;
+  }
+  75% {
+    opacity: 0.035;
+  }
+}
+
+@keyframes film-scratch {
+  12% {
+    opacity: 1;
+  }
+  13% {
+    opacity: 0;
+  }
+  47% {
+    left: 71%;
+    opacity: 1;
+  }
+  49% {
+    opacity: 0;
+  }
+  80% {
+    left: 58%;
+    opacity: 1;
+  }
+  81% {
     opacity: 0;
   }
 }
 
-@keyframes hige-pour {
-  from {
-    transform: translateY(0);
+@keyframes film-dust {
+  20% {
+    opacity: 1;
   }
-  to {
-    transform: translateY(72px);
+  21% {
     opacity: 0;
   }
-}
-
-@keyframes hige-steam {
-  to {
-    transform: translateY(-16px);
+  55% {
+    opacity: 1;
+    transform: translate(-22%, 31%);
+  }
+  56% {
+    opacity: 0;
+  }
+  83% {
+    opacity: 1;
+    transform: translate(17%, -12%);
+  }
+  84% {
     opacity: 0;
   }
 }
