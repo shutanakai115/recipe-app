@@ -85,18 +85,12 @@ export function createProjector(show: Show) {
   })
 
   onSettled(() => {
-    let watching = true
-    const nextFrame = (seen: () => void) =>
-      'requestVideoFrameCallback' in video ? video.requestVideoFrameCallback(seen) : requestAnimationFrame(seen)
-    const watch = () => {
-      if (!watching) return
+    // iOS Safari can leave the picture black while requestVideoFrameCallback is in use
+    let frame = requestAnimationFrame(function watch() {
       follow()
-      nextFrame(watch)
-    }
-    nextFrame(watch)
-    return () => {
-      watching = false
-    }
+      frame = requestAnimationFrame(watch)
+    })
+    return () => cancelAnimationFrame(frame)
   })
 
   return {

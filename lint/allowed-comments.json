@@ -23,6 +23,9 @@
     "A drawer that is open when it mounts skips its entrance animation.",
     "iOS keeps dvh at full height under the keyboard; the drawer sets --available-height to the room above it."
   ],
+  "src/client/hige/projector.ts": [
+    "iOS Safari can leave the picture black while requestVideoFrameCallback is in use"
+  ],
   "src/client/motion.ts": [
     "view-transition-name must be a CSS ident, which cannot start with a digit",
     "Browsers abort a View Transition whose update takes more than a few seconds",
