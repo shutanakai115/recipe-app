@@ -25,6 +25,14 @@ ffmpeg が要る。素材のフォルダには、下の表の名前の mp4(5秒�
 text, captions, logo, watermark, TV frame, scan lines, background music, camera shake, zoom, cut, slow motion, extra fingers, deformed hands, face change, moustache change, objects appearing or disappearing, containers moving, food moving by itself
 ```
 
+## 音楽
+
+4回とも同じ曲。[ACE Music](https://acemusic.ai) v1 Flash で、手元の Mac で作った(seed 222、35秒)。`music.wav` はその曲をモノラルにし、-19.4 LUFS にそろえた物。先生が話す間も下げず、砂嵐の間だけ消す。
+
+```
+Mischievous light comedy swing, staccato upright piano and pizzicato strings, bassoon jokes, xylophone runs, woodblock, upright bass, tiptoeing then skipping, major key, 138 bpm. Instrumental only, no vocals, no singing, no humming. Early-1960s television theme, mono-era studio recording, small live studio band, warm tape sound, dry close room. Light and steady so a talking host stays clear on top. Starts right on the tune with no intro build, ends on a short tidy final chord.
+```
+
 ## 元の絵
 
 ```

@@ -68,10 +68,8 @@ function build(broadcast: Broadcast, source: string, target: string) {
     return sceneGraph(scene, cut, inputs.length - 1, i)
   })
   graph.push(
-    `${broadcast.scenes.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${broadcast.scenes.length}:v=1:a=1[v][said]`,
-    '[said]asplit[voice][key]',
-    `[0:a]atrim=0:${total},highpass=f=250,lowpass=f=4000,vibrato=f=0.9:d=0.09,volume=-7dB,volume='if(${silentSpans(broadcast)},0,1)':eval=frame,afade=t=out:st=${total - 1.3}:d=1.3[tune]`,
-    '[tune][key]sidechaincompress=threshold=0.03:ratio=5:attack=40:release=450[music]',
+    `${broadcast.scenes.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${broadcast.scenes.length}:v=1:a=1[v][voice]`,
+    `[0:a]atrim=0:${total},highpass=f=250,lowpass=f=4000,vibrato=f=0.9:d=0.09,volume=1dB,volume='if(${silentSpans(broadcast)},0,1)':eval=frame,afade=t=out:st=${total - 1.3}:d=1.3[music]`,
     `[voice][music]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.7:level=0,atrim=0:${total}[a]`,
   )
   execFileSync(
