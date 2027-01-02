@@ -7,20 +7,13 @@ export type MealKey = { date: string; meal: MealSlot }
 
 export const sameMeal = (a: MealKey, b: MealKey) => a.date === b.date && a.meal === b.meal
 
-export type MealStatus = 'later' | 'open' | 'eating'
-
-export function mealStatus(date: string, started: boolean, today: string): MealStatus {
-  if (started) return 'eating'
-  return date > today ? 'later' : 'open'
-}
-
 const OK: Permission = { ok: true }
 
-export function canStartMeal(date: string, started: boolean, today: string): Permission {
-  if (date > today) return { ok: false, status: 409, error: '明日からの食事は、その日になってから記録します' }
-  if (started) return { ok: false, status: 409, error: 'この食事はもういただきますしてあります' }
-  return OK
-}
+export const canStartMeal = (date: string, today: string): Permission =>
+  date > today ? { ok: false, status: 409, error: '明日からの食事は、その日になってから記録します' } : OK
+
+export const asksToStart = (date: string, openPlans: number, today: string) =>
+  openPlans > 0 && canStartMeal(date, today).ok
 
 export function canFinishMeal(started: boolean, active: boolean): Permission {
   if (!started) return { ok: false, status: 409, error: 'まだいただきますしていません' }
@@ -37,13 +30,12 @@ const askable = (date: string, today: string) => date < today && daysBetween(dat
 
 export function mealsToAsk<P extends { plannedOn: string; meal: MealSlot; outcome: string | null }>(
   plans: P[],
-  started: MealKey[],
   today: string,
 ): (MealKey & { plans: P[] })[] {
   const groups: (MealKey & { plans: P[] })[] = []
   for (const plan of plans) {
     const key = { date: plan.plannedOn, meal: plan.meal }
-    if (plan.outcome !== null || !askable(key.date, today) || started.some((m) => sameMeal(m, key))) continue
+    if (plan.outcome !== null || !askable(key.date, today)) continue
     const group = groups.find((g) => sameMeal(g, key))
     if (group) group.plans.push(plan)
     else groups.push({ ...key, plans: [plan] })
@@ -67,3 +59,8 @@ export function coversPlans(openPlanIds: string[], fates: PlanFate[]): boolean {
   const given = fates.map((f) => f.planId)
   return given.length === openPlanIds.length && openPlanIds.every((id) => given.includes(id))
 }
+
+export type DishRef = { dishId: string } | { name: string }
+
+export const planForDish = <P extends { dishId: string; dishName: string }>(openPlans: P[], dish: DishRef): P | null =>
+  openPlans.find((p) => ('dishId' in dish ? p.dishId === dish.dishId : p.dishName === dish.name)) ?? null
