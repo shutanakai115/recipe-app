@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onSettled } from 'solid-js'
+import { For, Show, createSignal, flush, onSettled } from 'solid-js'
 import { type PhaseKind, phaseAt, programMove, totalMs } from '~/lib/room-moves'
 import { reducedMotion } from '../motion'
 import { FloorShadow, RoomWalls, TvScreen, assetsReady, box, depthOf } from '../room/Furniture'
@@ -120,7 +120,14 @@ export function Entrance(props: { onReady: () => void }) {
         <Television playing={arrived()} />
       </div>
       <Show when={!arrived()}>
-        <div class="absolute inset-0 z-[10001]" onPointerDown={arrive} data-entrance />
+        <div
+          class="absolute inset-0 z-[10001]"
+          onClick={() => {
+            arrive()
+            flush()
+          }}
+          data-entrance
+        />
       </Show>
     </div>
   )
